@@ -17,6 +17,7 @@ import {
   type AdminFormProps,
 } from "../../components/AdminTable";
 import { inventoryApi } from "../../api/endpoints/inventory";
+import { hasTokenAuthority } from "../../api/session";
 import type { CategoryResponse } from "../../api/types";
 import { mapService } from "../../data/catalog";
 import type { CatalogService } from "../../data/catalog";
@@ -146,6 +147,9 @@ export default function AdminServices() {
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  /** Chỉ admin có `SERVICE_WRITE` mới được bật/ẩn dịch vụ. */
+  const canWrite = hasTokenAuthority("SERVICE_WRITE");
 
   /** Modal tạo nhóm dịch vụ, mở từ nút phụ cạnh dropdown "Danh mục". */
   const [categoryEditorOpen, setCategoryEditorOpen] = useState(false);
@@ -296,6 +300,17 @@ export default function AdminServices() {
           rows: 3,
           placeholder: "Mô tả dịch vụ...",
         },
+        {
+          key: "isActive",
+          label: "Trạng thái hiển thị",
+          type: "select",
+          options: [
+            { value: "true", label: "Bình thường" },
+            { value: "false", label: "Đã ẩn" },
+          ],
+          modes: ["edit"],
+          hint: "Dịch vụ 'Đã ẩn' sẽ không hiện với khách hàng.",
+        },
       ],
       onSubmit: async (values, initial) => {
         const name = String(values.name ?? "").trim();
@@ -319,7 +334,11 @@ export default function AdminServices() {
           duration_minutes: Number(values.durationMin) || 30,
           required_techs: Number(values.requiredTechs) || 1,
           baseLaborPrice: Number(values.priceFrom) || 0,
-          isActive: initial?.isActive ?? true,
+          // Ô trạng thái chỉ có ở chế độ sửa → giữ nguyên giá trị cũ khi thêm.
+          isActive:
+            values.isActive === undefined
+              ? (initial?.isActive ?? true)
+              : String(values.isActive) === "true",
         };
 
         const saved = initial
@@ -366,6 +385,28 @@ export default function AdminServices() {
     [],
   );
 
+  /**
+   * Bật/ẩn dịch vụ ngay tại bảng — không cần mở form sửa.
+   *
+   * <p>Backend `PUT /api/services/{id}` cần payload đầy đủ nên ta dựng lại từ
+   * dòng hiện tại, chỉ đổi cờ `isActive`.
+   */
+  const handleToggleActive = useCallback(
+    async (row: CatalogService, next: boolean) => {
+      const saved = await inventoryApi.setServiceActive(row.id, next, {
+        categoryId: row.categoryId,
+        code: row.code,
+        name: row.name,
+        description: row.description || null,
+        duration_minutes: row.durationMin,
+        required_techs: row.requiredTechs,
+        baseLaborPrice: row.priceFrom,
+      });
+      return mapService(saved);
+    },
+    [],
+  );
+
   return (
     <div className="space-y-3">
       {error && (
@@ -400,6 +441,16 @@ export default function AdminServices() {
         form={form}
         onDelete={handleDelete}
         onDuplicate={(row) => void handleDuplicate(row)}
+        toggleActive={
+          canWrite
+            ? {
+                isActive: (row) => row.isActive !== false,
+                toggle: (row, next) => handleToggleActive(row, next),
+                hideLabel: "Ẩn dịch vụ",
+                showLabel: "Hiện dịch vụ",
+              }
+            : undefined
+        }
         emptyMessage={loading ? "Đang tải..." : "Chưa có dịch vụ nào."}
       />
 

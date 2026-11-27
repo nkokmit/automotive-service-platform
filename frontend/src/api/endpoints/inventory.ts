@@ -100,6 +100,8 @@ export interface SupplierWriteRequest {
   phone: string;
   email?: string | null;
   address?: string | null;
+  /** Trạng thái hiển thị — bỏ trống = giữ nguyên giá trị hiện tại. */
+  isActive?: boolean;
 }
 
 /** Payload thêm/sửa dòng định mức — khớp `ServiceBomRequest.java`. */
@@ -231,6 +233,23 @@ export const inventoryApi = {
     await client.request<void>(`/api/services/${id}`, { method: "DELETE" });
   },
 
+  /**
+   * Bật/ẩn dịch vụ mà không cần mở form sửa.
+   *
+   * <p>Backend `PUT /api/services/{id}` nhận nguyên payload nên ta gửi lại
+   * đủ thông tin của dịch vụ, chỉ đổi cờ `isActive`.
+   */
+  setServiceActive: async (
+    id: string,
+    isActive: boolean,
+    current: Omit<ServiceWriteRequest, "isActive">,
+  ): Promise<ServiceResponse> => {
+    return client.request<ServiceResponse>(`/api/services/${id}`, {
+      method: "PUT",
+      body: { ...current, isActive },
+    });
+  },
+
   // ── Nhóm dịch vụ ────────────────────────────────────────────────────────────
   listServiceCategories: async (
     params: { keyword?: string; page?: number; size?: number } = {},
@@ -297,6 +316,23 @@ export const inventoryApi = {
   /** Vô hiệu hóa phụ tùng (soft delete → isActive = false). Cần `PART_WRITE`. */
   deletePart: async (id: string): Promise<void> => {
     await client.request<void>(`/api/parts/${id}`, { method: "DELETE" });
+  },
+
+  /**
+   * Bật/ẩn phụ tùng mà không cần mở form sửa.
+   *
+   * <p>Backend `PUT /api/parts/{id}` nhận nguyên payload nên ta gửi lại đủ
+   * thông tin của phụ tùng, chỉ đổi cờ `isActive`.
+   */
+  setPartActive: async (
+    id: string,
+    isActive: boolean,
+    current: Omit<PartWriteRequest, "isActive">,
+  ): Promise<PartResponse> => {
+    return client.request<PartResponse>(`/api/parts/${id}`, {
+      method: "PUT",
+      body: { ...current, isActive },
+    });
   },
 
   /** Gắn thêm một dòng xe tương thích. Cần authority `PART_WRITE`. */
@@ -454,6 +490,23 @@ export const inventoryApi = {
   /** Xoá nhà cung cấp (không xoá được nếu đang có đơn nhập hàng). */
   deleteSupplier: async (id: string): Promise<void> => {
     await client.request<void>(`/api/suppliers/${id}`, { method: "DELETE" });
+  },
+
+  /**
+   * Bật/ẩn nhà cung cấp mà không cần mở form sửa.
+   *
+   * <p>Backend `PUT /api/suppliers/{id}` nhận nguyên payload nên ta gửi lại đủ
+   * thông tin của nhà cung cấp, chỉ đổi cờ `isActive`.
+   */
+  setSupplierActive: async (
+    id: string,
+    isActive: boolean,
+    current: Omit<SupplierWriteRequest, "isActive">,
+  ): Promise<SupplierResponse> => {
+    return client.request<SupplierResponse>(`/api/suppliers/${id}`, {
+      method: "PUT",
+      body: { ...current, isActive },
+    });
   },
 
   // ── Đơn nhập hàng (Purchase Order) ────────────────────────────────────────

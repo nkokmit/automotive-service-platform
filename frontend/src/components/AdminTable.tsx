@@ -7,6 +7,7 @@ import {
   IconEdit,
   IconTrash,
   IconEye,
+  IconEyeOff,
   IconClose,
   IconCheck,
   IconMore,
@@ -98,6 +99,31 @@ export interface AdminTableProps<T extends { id: string }> {
   onDelete?: (row: T) => void | T | Promise<void | T>;
   onView?: (row: T) => void;
   /**
+   * Bật/tắt trạng thái hiển thị của một dòng.
+   *
+   * <p>Dùng cho các bản ghi có cờ `isActive` (dịch vụ, phụ tùng, nhà cung cấp):
+   * nút bật/tắt được vẽ ở cột "Hành động" để admin không phải mở form sửa.
+   *
+   * <p>Chỉ cần truyền khi admin **được phép ghi** — nếu không thì nút hiện ra
+   * mà bấm xong không có tác dụng.
+   */
+  toggleActive?: {
+    /** Trạng thái hiện tại của dòng (`true` = đang hiển thị). */
+    isActive: (row: T) => boolean;
+    /**
+     * Đổi trạng thái — nhận giá trị `next` cần đặt.
+     *
+     * <p>Nếu trả về bản ghi đã cập nhật thì dòng trong bảng được thay thế;
+     * nếu trả về `void` thì AdminTable tự cập nhật cờ `isActive` nếu dòng có
+     * trường đó.
+     */
+    toggle: (row: T, next: boolean) => void | T | Promise<void | T>;
+    /** Nhãn nút khi dòng đang ẩn (mặc định "Hiện lại"). */
+    showLabel?: string;
+    /** Nhãn nút khi dòng đang hiển thị (mặc định "Ẩn"). */
+    hideLabel?: string;
+  };
+  /**
    * Nhân bản một dòng.
    *
    * - Nếu hàm trả về `void` → AdminTable tự tạo bản sao cục bộ.
@@ -145,6 +171,7 @@ export function AdminTable<T extends { id: string }>({
   onDelete,
   onView,
   onDuplicate,
+  toggleActive,
   emptyMessage = "Không có dữ liệu phù hợp.",
   readOnly = false,
   onRowsChange,
@@ -287,6 +314,41 @@ export function AdminTable<T extends { id: string }>({
     updateRows((prev) => prev.filter((r) => r.id !== target.id));
     setDeleteConfirm(null);
     t.success(`Đã xoá "${label}"`);
+  };
+
+  /** Bật/tắt trạng thái hiển thị của dòng (dịch vụ / phụ tùng / nhà cung cấp). */
+  const toggleRowActive = async (row: T) => {
+    if (!toggleActive) return;
+    const next = !toggleActive.isActive(row);
+    const label = String(
+      (row as Record<string, unknown>)["name"] ?? row.id,
+    );
+    try {
+      const result = await toggleActive.toggle(row, next);
+      if (result && typeof result === "object" && "id" in result) {
+        updateRows((prev) => prev.map((r) => (r.id === row.id ? result : r)));
+      } else {
+        // Không có bản ghi mới → tự cập nhật cờ `isActive` nếu dòng có trường.
+        updateRows((prev) =>
+          prev.map((r) =>
+            r.id === row.id && "isActive" in (r as object)
+              ? { ...r, isActive: next }
+              : r,
+          ),
+        );
+      }
+      t.success(
+        next
+          ? `Đã hiển thị "${label}"`
+          : `Đã ẩn "${label}"`,
+      );
+    } catch (err) {
+      t.error(
+        err instanceof Error
+          ? err.message
+          : `Không đổi được trạng thái "${label}"`,
+      );
+    }
   };
 
   /** Nhân bản một dòng (More actions → Nhân bản). */
@@ -459,6 +521,16 @@ export function AdminTable<T extends { id: string }>({
                           onEdit={() => handleEditClick(row)}
                           onDelete={() => handleDeleteClick(row)}
                           onDuplicate={() => void duplicateRow(row)}
+                          toggleActive={
+                            toggleActive
+                              ? {
+                                  active: toggleActive.isActive(row),
+                                  onToggle: () => void toggleRowActive(row),
+                                  showLabel: toggleActive.showLabel,
+                                  hideLabel: toggleActive.hideLabel,
+                                }
+                              : undefined
+                          }
                         />
                       </td>
                     )}
@@ -591,11 +663,18 @@ function RowActions({
   onEdit,
   onDelete,
   onDuplicate,
+  toggleActive,
 }: {
   onView?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onDuplicate?: () => void;
+  toggleActive?: {
+    active: boolean;
+    onToggle: () => void;
+    showLabel?: string;
+    hideLabel?: string;
+  };
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -637,6 +716,24 @@ function RowActions({
           title="Sửa"
         >
           <IconEdit size={15} />
+        </button>
+      )}
+      {toggleActive && (
+        <button
+          onClick={toggleActive.onToggle}
+          className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary"
+          title={
+            toggleActive.active
+              ? (toggleActive.hideLabel ?? "Ẩn")
+              : (toggleActive.showLabel ?? "Hiện lại")
+          }
+          aria-label={
+            toggleActive.active
+              ? (toggleActive.hideLabel ?? "Ẩn")
+              : (toggleActive.showLabel ?? "Hiện lại")
+          }
+        >
+          {toggleActive.active ? <IconEyeOff size={15} /> : <IconEye size={15} />}
         </button>
       )}
       {onDelete && (
@@ -696,6 +793,26 @@ function RowActions({
             >
               <IconEye size={14} /> Xem chi tiết
             </button>
+            {toggleActive && (
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  toggleActive.onToggle();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-bgsoft"
+              >
+                {toggleActive.active ? (
+                  <>
+                    <IconEyeOff size={14} /> {toggleActive.hideLabel ?? "Ẩn"}
+                  </>
+                ) : (
+                  <>
+                    <IconEye size={14} /> {toggleActive.showLabel ?? "Hiện lại"}
+                  </>
+                )}
+              </button>
+            )}
             <div className="h-px bg-ink/8 my-1" />
             <button
               role="menuitem"

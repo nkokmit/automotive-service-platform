@@ -177,6 +177,17 @@ export default function AdminSuppliers() {
           rows: 2,
           placeholder: "Số 1, Đường ABC, Quận 1, TP.HCM",
         },
+        {
+          key: "isActive",
+          label: "Trạng thái hiển thị",
+          type: "select",
+          options: [
+            { value: "true", label: "Hoạt động" },
+            { value: "false", label: "Đã ẩn" },
+          ],
+          modes: ["edit"],
+          hint: "Nhà cung cấp 'Đã ẩn' sẽ không xuất hiện khi tạo đơn nhập hàng.",
+        },
       ],
       onSubmit: async (values, initial) => {
         const name = String(values.name ?? "").trim();
@@ -194,6 +205,11 @@ export default function AdminSuppliers() {
           phone,
           email: String(values.email ?? "").trim() || null,
           address: String(values.address ?? "").trim() || null,
+          // Ô trạng thái chỉ có ở chế độ sửa → giữ nguyên giá trị cũ khi thêm.
+          isActive:
+            values.isActive === undefined
+              ? (initial?.isActive ?? true)
+              : String(values.isActive) === "true",
         };
 
         return initial
@@ -225,6 +241,25 @@ export default function AdminSuppliers() {
     });
   }, []);
 
+  /**
+   * Bật/ẩn nhà cung cấp ngay tại bảng — không cần mở form sửa.
+   *
+   * <p>Backend `PUT /api/suppliers/{id}` cần payload đầy đủ nên ta dựng lại từ
+   * dòng hiện tại, chỉ đổi cờ `isActive`.
+   */
+  const handleToggleActive = useCallback(
+    async (row: SupplierResponse, next: boolean) =>
+      await inventoryApi.setSupplierActive(row.id, next, {
+        code: row.code,
+        name: row.name,
+        taxCode: row.taxCode ?? null,
+        phone: row.phone,
+        email: row.email ?? null,
+        address: row.address ?? null,
+      }),
+    [],
+  );
+
   return (
     <div className="space-y-3">
       {error && (
@@ -255,6 +290,16 @@ export default function AdminSuppliers() {
         onDelete={handleDelete}
         onDuplicate={(row) => void handleDuplicate(row)}
         readOnly={!canWriteSupplier}
+        toggleActive={
+          canWriteSupplier
+            ? {
+                isActive: (row) => row.isActive !== false,
+                toggle: (row, next) => handleToggleActive(row, next),
+                hideLabel: "Ẩn nhà cung cấp",
+                showLabel: "Hiện nhà cung cấp",
+              }
+            : undefined
+        }
         emptyMessage={
           loading ? "Đang tải..." : "Chưa có nhà cung cấp nào."
         }
