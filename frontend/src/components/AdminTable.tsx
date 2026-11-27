@@ -12,6 +12,7 @@ import {
   IconCheck,
   IconMore,
   IconCopy,
+  IconRefresh,
 } from "./icons";
 import Card from "./Card";
 import Button from "./Button";
@@ -46,6 +47,13 @@ export interface AdminTableProps<T extends { id: string }> {
   /** Tên trường dùng cho tìm kiếm (VD: "name") */
   searchKey?: keyof T;
   /**
+   * Nhiều trường cùng lúc được tìm (VD: ca làm việc tìm theo "mã" và "tên").
+   *
+   * <p>Khi có, `searchKey` bị bỏ qua. Tìm kiếm vẫn chạy ở client trên tập dữ
+   * liệu đã tải — hợp với các danh sách nhỏ (ca làm việc, nhóm danh mục).
+   */
+  searchKeys?: (keyof T)[];
+  /**
    * Placeholder của ô tìm kiếm trong bảng.
    *
    * <p>Mặc định `Tìm {title.toLowerCase()}...`. Dùng khi tiêu đề bảng không
@@ -70,6 +78,15 @@ export interface AdminTableProps<T extends { id: string }> {
   }[];
   /** Add button label + handler */
   addLabel?: string;
+  /**
+   * Nút "Làm mới" ở góc phải header.
+   *
+   * <p>Các trang dùng `AdminTable` làm bảng duy nhất sẽ có nút làm mới đặt
+   * cạnh nút thêm — đồng nhất với các trang tự dựng bảng.
+   */
+  onRefresh?: () => void;
+  /** Đang tải lại — quay spinner trên nút làm mới. */
+  refreshing?: boolean;
   /**
    * Giá trị khởi tạo cho form khi bấm "Thêm mới".
    *
@@ -122,6 +139,13 @@ export interface AdminTableProps<T extends { id: string }> {
     showLabel?: string;
     /** Nhãn nút khi dòng đang hiển thị (mặc định "Ẩn"). */
     hideLabel?: string;
+    /**
+     * Không hiện toast mặc định của `AdminTable`.
+     *
+     * <p>Dùng khi page cha đã tự hiện toast với ngữ ngữ riêng (VD: ca làm
+     * việc dùng "Tạm ngưng ca" / "Kích hoạt ca" thay vì "Ẩn" / "Hiển thị").
+     */
+    silent?: boolean;
   };
   /**
    * Nhân bản một dòng.
@@ -159,10 +183,13 @@ export function AdminTable<T extends { id: string }>({
   data,
   columns,
   searchKey,
+  searchKeys,
   searchPlaceholder,
   filters = [],
   serverFilters = [],
   addLabel = "Thêm mới",
+  onRefresh,
+  refreshing = false,
   initialValues,
   openAddSignal,
   form,
@@ -215,10 +242,20 @@ export function AdminTable<T extends { id: string }>({
 
   // Filter + search
   const filtered = rows.filter((row) => {
-    // Search
-    if (search && searchKey) {
-      const value = String(row[searchKey] ?? "").toLowerCase();
-      if (!value.includes(search.toLowerCase())) return false;
+    // Search — theo một hoặc nhiều trường.
+    if (search) {
+      const keys = searchKeys?.length
+        ? searchKeys
+        : searchKey
+          ? [searchKey]
+          : [];
+      if (keys.length > 0) {
+        const q = search.toLowerCase();
+        const hit = keys.some((k) =>
+          String(row[k] ?? "").toLowerCase().includes(q),
+        );
+        if (!hit) return false;
+      }
     }
     // Filter
     if (activeFilter !== "all") {
@@ -337,11 +374,13 @@ export function AdminTable<T extends { id: string }>({
           ),
         );
       }
-      t.success(
-        next
-          ? `Đã hiển thị "${label}"`
-          : `Đã ẩn "${label}"`,
-      );
+      if (!toggleActive.silent) {
+        t.success(
+          next
+            ? `Đã hiển thị "${label}"`
+            : `Đã ẩn "${label}"`,
+        );
+      }
     } catch (err) {
       t.error(
         err instanceof Error
@@ -350,7 +389,6 @@ export function AdminTable<T extends { id: string }>({
       );
     }
   };
-
   /** Nhân bản một dòng (More actions → Nhân bản). */
   const duplicateRow = async (row: T) => {
     const label = String((row as Record<string, unknown>)["name"] ?? row.id);
@@ -399,12 +437,20 @@ export function AdminTable<T extends { id: string }>({
             <p className="text-sm text-ink-muted mt-1">{subtitle}</p>
           )}
         </div>
-        {!readOnly && (
-          <Button onClick={handleAddClick}>
-            <IconPlus size={16} />
-            {addLabel}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {onRefresh && (
+            <Button variant="outline" size="sm" onClick={onRefresh}>
+              <IconRefresh size={14} className={refreshing ? "animate-spin" : ""} />
+              Làm mới
+            </Button>
+          )}
+          {!readOnly && (
+            <Button onClick={handleAddClick}>
+              <IconPlus size={16} />
+              {addLabel}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Search + Filters bar */}

@@ -439,6 +439,8 @@ export default function AdminServices() {
         }
         openAddSignal={addServiceSignal}
         form={form}
+        onRefresh={() => void load()}
+        refreshing={loading}
         onDelete={handleDelete}
         onDuplicate={(row) => void handleDuplicate(row)}
         toggleActive={

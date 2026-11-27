@@ -287,6 +287,8 @@ export default function AdminSuppliers() {
         filters={filters}
         addLabel="Thêm nhà cung cấp"
         form={form}
+        onRefresh={() => void load()}
+        refreshing={loading}
         onDelete={handleDelete}
         onDuplicate={(row) => void handleDuplicate(row)}
         readOnly={!canWriteSupplier}

@@ -437,6 +437,8 @@ export default function AdminParts() {
         ]}
         addLabel="Thêm phụ tùng"
         form={form}
+        onRefresh={() => void load()}
+        refreshing={loading}
         onDelete={handleDelete}
         onDuplicate={(row) => void handleDuplicate(row)}
         readOnly={!canWrite}
