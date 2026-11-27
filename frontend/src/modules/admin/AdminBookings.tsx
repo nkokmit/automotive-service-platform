@@ -11,6 +11,7 @@ import {
   IconWarning,
   IconUsers,
   IconWrench,
+  IconPlus,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
@@ -18,6 +19,7 @@ import Card from "../../components/Card";
 import { useToast } from "../../components/Toast";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
+import AddVehicleModal from "./AddVehicleModal";
 import { workOrderApi } from "../../api/endpoints/workOrder";
 import type {
   BookingStatus,
@@ -578,14 +580,42 @@ function BookingCheckInModal({
   const [odometer, setOdometer] = useState("");
   const [condition, setCondition] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Đang mở modal thêm phương tiện mới. */
+  const [addingVehicle, setAddingVehicle] = useState(false);
+
+  /**
+   * Nạp lại danh sách xe khớp biển số của lịch hẹn.
+   *
+   * @param keep Xe vừa tạo — backend tìm xe theo biển số **chính xác**, nên
+   *   nếu admin nhập biển số khác định dạng (VD "30A12346" vs "30A-123.46")
+   *   thì xe mới không xuất hiện trong kết quả → ta giữ lại để không mất.
+   */
+  const loadVehicles = useCallback(
+    async (keep?: VehicleResponse) => {
+      setLoading(true);
+      try {
+        const page = await customerVehicleApi.listVehicles({
+          licensePlate: booking.licensePlateSnapshot,
+          size: 20,
+        });
+        const items = page.items ?? [];
+        setVehicles(
+          keep && !items.some((x) => x.id === keep.id)
+            ? [...items, keep]
+            : items,
+        );
+      } catch {
+        setVehicles(keep ? [keep] : []);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [booking.licensePlateSnapshot],
+  );
 
   useEffect(() => {
-    customerVehicleApi
-      .listVehicles({ licensePlate: booking.licensePlateSnapshot, size: 20 })
-      .then((page) => setVehicles(page.items ?? []))
-      .catch(() => setVehicles([]))
-      .finally(() => setLoading(false));
-  }, [booking.licensePlateSnapshot]);
+    void loadVehicles();
+  }, [loadVehicles]);
 
   const submit = async () => {
     if (!vehicleId) {
@@ -640,10 +670,28 @@ function BookingCheckInModal({
             {loading ? (
               <p className="text-sm text-ink-muted">Đang tải danh sách xe...</p>
             ) : vehicles.length === 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Không tìm thấy xe nào khớp biển số{" "}
-                {booking.licensePlateSnapshot}. Hãy kiểm tra hồ sơ xe trong
-                trang <strong>Khách hàng &amp; Xe</strong> trước.
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                <p className="text-xs text-amber-800">
+                  Không tìm thấy xe nào khớp biển số{" "}
+                  <span className="font-mono font-semibold">
+                    {booking.licensePlateSnapshot}
+                  </span>
+                  .
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAddingVehicle(true)}
+                  >
+                    <IconPlus size={13} />
+                    Thêm xe
+                  </Button>
+                  <span className="text-[11px] text-amber-700">
+                    Thêm nhanh hồ sơ xe ngay tại đây, không cần rời trang.
+                  </span>
+                </div>
               </div>
             ) : (
               <select
@@ -709,6 +757,21 @@ function BookingCheckInModal({
           </Button>
         </div>
       </div>
+
+      {/* Modal thêm phương tiện — mở ngay tại đây khi biển số chưa có trong
+          hồ sơ, để nhân viên không phải quay lại trang "Khách hàng & Xe". */}
+      {addingVehicle && (
+        <AddVehicleModal
+          defaultLicensePlate={booking.licensePlateSnapshot}
+          onClose={() => setAddingVehicle(false)}
+          onCreated={(v) => {
+            // Nạp lại danh sách từ server và chọn luôn xe vừa tạo → nhân viên
+            // bấm "Tiếp nhận xe" là xong.
+            void loadVehicles(v);
+            setVehicleId(v.id);
+          }}
+        />
+      )}
     </div>
   );
 }
