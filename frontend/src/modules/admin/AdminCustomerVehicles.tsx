@@ -24,6 +24,7 @@ import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { hasTokenAuthority } from "../../api/session";
 import AddVehicleModal from "./AddVehicleModal";
 import AddCustomerModal from "./AddCustomerModal";
+import ServiceHistoryDetailModal from "./ServiceHistoryDetailModal";
 import type {
   CustomerResponse,
   ServiceHistoryResponse,
@@ -108,6 +109,10 @@ export default function AdminCustomerVehicles() {
   );
   /** Khách hàng đang chờ xác nhận xoá. */
   const [deletingCustomer, setDeletingCustomer] = useState<CustomerResponse | null>(
+    null,
+  );
+  /** Bản ghi nhật ký bảo dưỡng đang xem chi tiết. */
+  const [detailHistory, setDetailHistory] = useState<ServiceHistoryResponse | null>(
     null,
   );
 
@@ -735,8 +740,16 @@ export default function AdminCustomerVehicles() {
               tone: "default" as const,
             };
             return (
-              <Card key={h.id} hover={false}>
-                <div className="p-4 flex items-start justify-between gap-4 flex-wrap">
+              <Card
+                key={h.id}
+                hover={false}
+                className="cursor-pointer transition-colors hover:border-primary/40"
+              >
+                <button
+                  type="button"
+                  onClick={() => setDetailHistory(h)}
+                  className="w-full text-left p-4 flex items-start justify-between gap-4 flex-wrap"
+                >
                   <div className="space-y-1 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       {h.licensePlate && (
@@ -748,7 +761,9 @@ export default function AdminCustomerVehicles() {
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                     </div>
                     {h.description && (
-                      <p className="text-sm text-ink-light">{h.description}</p>
+                      <p className="text-sm text-ink-light line-clamp-2">
+                        {h.description}
+                      </p>
                     )}
                     <div className="text-xs text-ink-muted flex flex-wrap gap-3 pt-1">
                       <span className="flex items-center gap-1">
@@ -768,7 +783,10 @@ export default function AdminCustomerVehicles() {
                       )}
                     </div>
                   </div>
-                </div>
+                  <span className="text-[11px] text-primary font-medium shrink-0 self-center">
+                    Xem chi tiết
+                  </span>
+                </button>
               </Card>
             );
             })
@@ -905,9 +923,11 @@ export default function AdminCustomerVehicles() {
                     tone: "default" as const,
                   };
                   return (
-                    <div
+                    <button
                       key={h.id}
-                      className="p-3.5 rounded-xl border border-ink/10 space-y-1"
+                      type="button"
+                      onClick={() => setDetailHistory(h)}
+                      className="w-full text-left p-3.5 rounded-xl border border-ink/10 space-y-1 transition-colors hover:border-primary/40"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-ink">
@@ -916,7 +936,9 @@ export default function AdminCustomerVehicles() {
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </div>
                       {h.description && (
-                        <p className="text-xs text-ink-light">{h.description}</p>
+                        <p className="text-xs text-ink-light line-clamp-2">
+                          {h.description}
+                        </p>
                       )}
                       <div className="text-[11px] text-ink-muted flex flex-wrap gap-3 pt-1">
                         <span>Ngày: {fmtDate(h.serviceDate)}</span>
@@ -927,7 +949,7 @@ export default function AdminCustomerVehicles() {
                         )}
                         {h.garageName && <span>Garage: {h.garageName}</span>}
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )}
@@ -981,9 +1003,11 @@ export default function AdminCustomerVehicles() {
                     tone: "default" as const,
                   };
                   return (
-                    <div
+                    <button
                       key={h.id}
-                      className="p-3.5 rounded-xl border border-ink/10 space-y-1"
+                      type="button"
+                      onClick={() => setDetailHistory(h)}
+                      className="w-full text-left p-3.5 rounded-xl border border-ink/10 space-y-1 transition-colors hover:border-primary/40"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-ink">
@@ -992,7 +1016,9 @@ export default function AdminCustomerVehicles() {
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </div>
                       {h.description && (
-                        <p className="text-xs text-ink-light">{h.description}</p>
+                        <p className="text-xs text-ink-light line-clamp-2">
+                          {h.description}
+                        </p>
                       )}
                       <div className="text-[11px] text-ink-muted flex flex-wrap gap-3 pt-1">
                         <span>Ngày: {fmtDate(h.serviceDate)}</span>
@@ -1015,7 +1041,7 @@ export default function AdminCustomerVehicles() {
                           </span>
                         )}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1051,6 +1077,14 @@ export default function AdminCustomerVehicles() {
           customer={editingCustomer}
           onClose={() => setEditingCustomer(null)}
           onSaved={() => void loadAll()}
+        />
+      )}
+
+      {/* Modal: chi tiết một bản ghi nhật ký bảo dưỡng */}
+      {detailHistory && (
+        <ServiceHistoryDetailModal
+          history={detailHistory}
+          onClose={() => setDetailHistory(null)}
         />
       )}
 
