@@ -173,7 +173,8 @@ export interface RefreshTokenRequest {
 /** Khớp CustomerResponse.java — cố ý không có deletedAt. */
 export interface CustomerResponse {
   id: string;
-  userId: string;
+  /** null = hồ sơ chưa gắn tài khoản đăng nhập nào ("chưa liên kết"). */
+  userId: string | null;
   fullName: string | null;
   phone: string | null;
   email: string | null;
@@ -776,6 +777,8 @@ export interface WorkOrderBookingServiceSummary {
 export interface FeedbackEligibleWorkOrderResponse {
   workOrderId: string;
   workOrderCode: string;
+  /** ISO-8601 — ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
+  workOrderCreatedAt: string;
 }
 
 /** Khớp `FeedbackEligiblePageResponse.java` — phân trang 0-based. */

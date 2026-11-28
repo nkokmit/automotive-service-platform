@@ -14,6 +14,10 @@ public enum ErrorCode {
     WORK_ORDER_NOT_FOUND(7105, "Không tìm thấy Work Order hoặc Estimate", HttpStatus.NOT_FOUND),
     WORK_ORDER_SERVICE_UNAVAILABLE(
             7106, "Work Order service hiện không khả dụng", HttpStatus.SERVICE_UNAVAILABLE),
+    CUSTOMER_PROFILE_UNRESOLVED(
+            7107, "Tài khoản chưa được liên kết với hồ sơ khách hàng", HttpStatus.FORBIDDEN),
+    CUSTOMER_SERVICE_UNAVAILABLE(
+            7108, "Không xác định được hồ sơ khách hàng", HttpStatus.SERVICE_UNAVAILABLE),
     PAYMENT_NOT_FOUND(7201, "Không tìm thấy giao dịch thanh toán", HttpStatus.NOT_FOUND),
     PAYMENT_NOT_REFUNDABLE(7202, "Giao dịch thanh toán không thể hoàn tiền", HttpStatus.CONFLICT),
     PAYMENT_EXCEEDS_BALANCE(7203, "Số tiền thanh toán vượt quá số dư hóa đơn", HttpStatus.CONFLICT),

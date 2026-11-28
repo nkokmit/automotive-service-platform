@@ -25,6 +25,12 @@
  * Khi cả hai đều bị từ chối, form báo rõ là chỉ lưu tạm trên thiết bị —
  * không giả vờ đã lưu vào hệ thống.
  *
+ * Về trường "Ghi chú": form này KHÔNG có ô ghi chú. Ghi chú trên hồ sơ
+ * khách hàng (`customers.notes`) là dữ liệu của NHÂN VIÊN xưởng ghi vào để
+ * chuẩn bị cho lần bảo dưỡng tới — khách hàng không nên tự sửa, và ghi đè
+ * nó từ phía khách sẽ xoá mất ghi chú của xưởng. Ô ghi chú của nhân viên
+ * vẫn còn ở màn quản trị (Admin → Hồ sơ Xe & Khách hàng).
+ *
  * Ghi chú cho đội backend: nếu thêm endpoint `PUT /api/customers/me` với
  * quyền `CUSTOMER_UPDATE_SELF`, chỉ cần đổi đường (1) sang endpoint đó —
  * phần còn lại của form không phải sửa.
@@ -53,11 +59,7 @@ export interface UnifiedProfileValues {
   email: string;
   phone: string;
   address: string;
-  notes: string;
 }
-
-/** Bản ghi mà form này ghi được về đâu. */
-type SaveTarget = "customer" | "user" | "none";
 
 export default function UnifiedProfileForm({
   userId,
@@ -87,14 +89,12 @@ export default function UnifiedProfileForm({
 }) {
   const t = useToast();
   const [saving, setSaving] = useState(false);
-  const [savedTarget, setSavedTarget] = useState<SaveTarget>("none");
 
   const [form, setForm] = useState<UnifiedProfileValues>({
     fullName: "",
     email: "",
     phone: "",
     address: "",
-    notes: "",
   });
 
   /**
@@ -111,7 +111,6 @@ export default function UnifiedProfileForm({
           email: customer.email ?? "",
           phone: customer.phone ?? "",
           address: customer.address ?? "",
-          notes: customer.notes ?? "",
         }
       : null;
 
@@ -124,9 +123,7 @@ export default function UnifiedProfileForm({
       email,
       phone,
       address: fromCustomer?.address ?? "",
-      notes: fromCustomer?.notes ?? "",
     });
-    setSavedTarget("none");
   }, [customer, userName, userEmail, userPhone]);
 
   useEffect(() => {
@@ -168,10 +165,8 @@ export default function UnifiedProfileForm({
           phone: phone || null,
           email: email || null,
           address: form.address.trim() || null,
-          notes: form.notes.trim() || null,
         });
         await onCustomerUpdated();
-        setSavedTarget("customer");
         setSaving(false);
         t.success("Đã cập nhật hồ sơ của bạn");
         return;
@@ -201,13 +196,11 @@ export default function UnifiedProfileForm({
         email: updated.email || email,
         phone: updated.phone ?? phone,
       });
-      setSavedTarget("user");
       setSaving(false);
       t.success("Đã cập nhật thông tin tài khoản");
       return;
     } catch (err) {
       if (isAuthError(err)) {
-        setSavedTarget("none");
         setSaving(false);
         t.info(
           "Bạn không có quyền sửa hồ sơ trực tiếp trên máy chủ. Thay đổi đã được lưu tạm trên thiết bị này — vui lòng liên hệ " +
@@ -277,23 +270,14 @@ export default function UnifiedProfileForm({
           </div>
 
           {linked && (
-            <>
-              <Input
-                label="Địa chỉ liên hệ"
-                value={form.address}
-                onChange={(e) =>
-                  setForm({ ...form, address: e.target.value })
-                }
-                leftIcon={<IconMapPin size={16} />}
-              />
-              <Input
-                label="Ghi chú"
-                hint="Ghi chú giúp xưởng chuẩn bị tốt hơn cho lần bảo dưỡng tới"
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                leftIcon={<IconNote size={16} />}
-              />
-            </>
+            <Input
+              label="Địa chỉ liên hệ"
+              value={form.address}
+              onChange={(e) =>
+                setForm({ ...form, address: e.target.value })
+              }
+              leftIcon={<IconMapPin size={16} />}
+            />
           )}
 
           <div className="flex gap-2 pt-2">
@@ -319,13 +303,6 @@ export default function UnifiedProfileForm({
               Huỷ
             </Button>
           </div>
-
-          {savedTarget === "none" && (
-            <p className="text-xs text-ink-muted">
-              Lưu ý: nếu hệ thống từ chối quyền ghi, thay đổi của bạn chỉ được
-              giữ tạm trên thiết bị này và sẽ mất khi đăng nhập lại từ máy khác.
-            </p>
-          )}
         </form>
       </div>
     </Card>

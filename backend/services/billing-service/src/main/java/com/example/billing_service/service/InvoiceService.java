@@ -23,6 +23,16 @@ public interface InvoiceService {
 
     InvoiceResponse get(UUID invoiceId);
 
+    /**
+     * Chi tiết hóa đơn của CHÍNH khách đang đăng nhập.
+     *
+     * <p>Khác {@link #get(UUID)}: bản để quản trị trả về bất kỳ hóa đơn nào,
+     * bản này kiểm tra `invoice.customerId` có khớp hồ sơ của caller hay không
+     * rồi mới trả về — nếu không khớp thì trả 404 (không tiết lộ sự tồn tại
+     * của hóa đơn người khác).
+     */
+    InvoiceResponse getMine(UUID invoiceId, UUID customerId);
+
     InvoicePageResponse getMine(UUID customerId, int page, int size);
 
     InvoiceResponse updateDiscount(UUID invoiceId, BigDecimal discountAmount, String note);

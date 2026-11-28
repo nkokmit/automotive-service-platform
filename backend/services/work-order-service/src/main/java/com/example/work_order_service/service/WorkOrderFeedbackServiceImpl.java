@@ -60,7 +60,7 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
         return new FeedbackEligiblePageResponse(
                 workOrders.getContent().stream()
                         .map(workOrder -> new FeedbackEligibleWorkOrderResponse(
-                                workOrder.getId(), workOrder.getCode()))
+                                workOrder.getId(), workOrder.getCode(), workOrder.getCreatedAt()))
                         .toList(),
                 workOrders.getNumber(),
                 workOrders.getSize(),

@@ -598,6 +598,9 @@ export default function AdminCustomerVehicles() {
                   <th className="px-4 py-3 font-medium">Liên hệ</th>
                   <th className="px-4 py-3 font-medium">Địa chỉ</th>
                   <th className="px-4 py-3 font-medium">Ghi chú</th>
+                  <th className="px-4 py-3 font-medium text-center">
+                    Tài khoản
+                  </th>
                   <th className="px-4 py-3 font-medium text-center">Trạng thái</th>
                   <th className="px-4 py-3 font-medium text-right">Lịch sử bảo dưỡng</th>
                   <th className="px-4 py-3 font-medium text-right">Thao tác</th>
@@ -624,6 +627,13 @@ export default function AdminCustomerVehicles() {
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-xs">
                       {c.notes || "—"}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {c.userId ? (
+                        <Badge tone="accent">Đã liên kết</Badge>
+                      ) : (
+                        <Badge tone="warning">Chưa liên kết</Badge>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {c.isActive ? (

@@ -4,13 +4,15 @@
  * <p>Tách riêng khỏi `AdminCustomerVehicles.tsx` để tái sử dụng được cho màn
  * khác (VD: khi tiếp nhận xe gặp khách chưa có hồ sơ).
  */
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, useEffect } from "react";
 import { IconClose, IconNote } from "../../components/icons";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
-import type { CustomerResponse } from "../../api/types";
+import { adminUserApi } from "../../api/endpoints/user";
+import { hasTokenAuthority } from "../../api/session";
+import type { CustomerResponse, UserResponse } from "../../api/types";
 
 export function emptyCustomerForm() {
   return {
@@ -19,6 +21,7 @@ export function emptyCustomerForm() {
     email: "",
     address: "",
     notes: "",
+    userId: "",
   };
 }
 
@@ -32,6 +35,7 @@ export function customerToForm(c: CustomerResponse): CustomerFormState {
     email: c.email ?? "",
     address: c.address ?? "",
     notes: c.notes ?? "",
+    userId: c.userId ?? "",
   };
 }
 
@@ -52,6 +56,30 @@ export default function AddCustomerModal({
   );
   const [busy, setBusy] = useState(false);
 
+  /**
+   * Danh sách tài khoản để liên kết với hồ sơ.
+   *
+   * <p>Cần authority `USER_READ` — nếu không có thì danh sách rỗng và select
+   * chỉ còn lựa chọn "không liên kết", vẫn dùng được.
+   */
+  const [users, setUsers] = useState<UserResponse[]>([]);
+  const canReadUsers = hasTokenAuthority("USER_READ");
+  useEffect(() => {
+    if (!canReadUsers) return;
+    let cancelled = false;
+    void adminUserApi
+      .listUsers({ page: 0, size: 100 })
+      .then((res) => {
+        if (!cancelled) setUsers(res.items ?? []);
+      })
+      .catch(() => {
+        /* Không đọc được danh sách tài khoản → vẫn sửa được các trường khác. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadUsers]);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form.fullName.trim()) {
@@ -66,6 +94,9 @@ export default function AddCustomerModal({
         email: form.email.trim() || null,
         address: form.address.trim() || null,
         notes: form.notes.trim() || null,
+        // `userId: null` ở update = giữ nguyên liên kết hiện tại (backend
+        // bỏ qua field null), nên chỉ gửi khi admin đã chọn tài khoản.
+        userId: form.userId.trim() || null,
       };
       const saved = isEdit
         ? await customerVehicleApi.updateCustomer(customer!.id, payload)
@@ -142,6 +173,31 @@ export default function AddCustomerModal({
           value={form.notes}
           onChange={(e) => setForm({ ...form, notes: e.target.value })}
         />
+
+        {/* Liên kết tài khoản đăng nhập — đây là thao tác biến tài khoản
+            "chưa liên kết" thành "đã liên kết" trên UI quản trị. */}
+        <div>
+          <label className="text-sm font-medium text-ink mb-2 block">
+            Liên kết tài khoản đăng nhập
+          </label>
+          <select
+            value={form.userId}
+            onChange={(e) => setForm({ ...form, userId: e.target.value })}
+            className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
+          >
+            <option value="">-- Không liên kết --</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.username} · {u.fullName ?? u.email}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-ink-muted mt-1.5">
+            Mỗi tài khoản chỉ được liên kết với một hồ sơ khách hàng. Khách
+            đăng ký mới thường đã có hồ sơ riêng — hãy liên kết đúng tài khoản
+            của khách.
+          </p>
+        </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Huỷ

@@ -5,6 +5,7 @@ app:
   integration:
     work-order-service-url: ${WORK_ORDER_SERVICE_URL:http://localhost:8086}
     inventory-service-url: ${INVENTORY_SERVICE_URL:http://localhost:8084}
+    customer-vehicle-service-url: ${CUSTOMER_VEHICLE_SERVICE_URL:http://localhost:8082}
   kafka:
     consumer:
       group-id: ${KAFKA_CONSUMER_GROUP:billing-service}

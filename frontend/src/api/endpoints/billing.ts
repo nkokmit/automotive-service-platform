@@ -63,7 +63,18 @@ export const billingApi = {
     });
   },
 
-  /** Chi tiết hóa đơn (kèm dòng hàng và lịch sử thanh toán). */
+  /**
+   * Chi tiết hóa đơn của CHÍNH khách hàng đang đăng nhập.
+   *
+   * <p>Dùng endpoint `/api/invoices/me/{id}` (quyền `INVOICE_READ_SELF`) chứ
+   * không phải `/api/invoices/{id}` (quyền `INVOICE_READ` dành cho nhân viên)
+   * — backend tự kiểm tra hóa đơn có thuộc hồ sơ của người gọi hay không.
+   */
+  getMyInvoice: async (id: string): Promise<InvoiceResponse> => {
+    return client.request<InvoiceResponse>(`/api/invoices/me/${id}`);
+  },
+
+  /** Chi tiết hóa đơn (kèm dòng hàng và lịch sử thanh toán) — dành cho staff/admin. */
   getInvoice: async (id: string): Promise<InvoiceResponse> => {
     return client.request<InvoiceResponse>(`/api/invoices/${id}`);
   },
