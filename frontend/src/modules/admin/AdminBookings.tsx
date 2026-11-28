@@ -21,9 +21,12 @@ import { useToast } from "../../components/Toast";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import AddVehicleModal from "./AddVehicleModal";
+import CreateBookingModal from "./CreateBookingModal";
 import { workOrderApi } from "../../api/endpoints/workOrder";
+import { hasTokenAuthority } from "../../api/session";
 import type {
   BookingStatus,
+  BookingSource,
   StaffBookingResponse,
   VehicleResponse,
   WorkOrderListItemResponse,
@@ -42,6 +45,27 @@ const STATUS_FILTERS: { id: "all" | BookingStatus; label: string }[] = [
   { id: "CANCELLED", label: "Đã huỷ" },
   { id: "NO_SHOW", label: "Không đến" },
 ];
+
+/**
+ * Bộ lọc theo kênh tạo lịch hẹn.
+ *
+ * <p>`ONLINE` = khách tự đặt qua web, `PHONE` = nhân viên tạo hộ khi khách gọi
+ * điện, `WALK_IN` = nhân viên tạo hộ khi khách đến quầy. Hai kênh sau chỉ
+ * tạo được qua màn "Thêm lịch hẹn xưởng" (xem `CreateBookingModal`).
+ */
+const SOURCE_FILTERS: { id: "all" | BookingSource; label: string }[] = [
+  { id: "all", label: "Mọi nguồn" },
+  { id: "ONLINE", label: "Online" },
+  { id: "PHONE", label: "Điện thoại" },
+  { id: "WALK_IN", label: "Tại xưởng" },
+];
+
+/** Nhãn hiển thị của từng kênh trong cột "Nguồn". */
+const SOURCE_LABEL: Record<BookingSource, string> = {
+  ONLINE: "Online",
+  PHONE: "Điện thoại",
+  WALK_IN: "Tại xưởng",
+};
 
 const STATUS_TONE: Record<
   BookingStatus,
@@ -79,6 +103,8 @@ export default function AdminBookings() {
   const t = useToast();
   const [search, setSearch] = useState("");
   const [activeStatus, setActiveStatus] = useState<"all" | BookingStatus>("all");
+  /** Lọc theo kênh tạo lịch hẹn — `all` = không lọc. */
+  const [activeSource, setActiveSource] = useState<"all" | BookingSource>("all");
   const [bookings, setBookings] = useState<StaffBookingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +114,17 @@ export default function AdminBookings() {
   const [checkInFor, setCheckInFor] = useState<StaffBookingResponse | null>(null);
   /** Lịch hẹn đang chờ xác nhận huỷ. */
   const [cancelTarget, setCancelTarget] = useState<StaffBookingResponse | null>(null);
+  /** Mở modal tạo lịch hẹn hộ khách (kênh Điện thoại / Tại xưởng). */
+  const [creating, setCreating] = useState(false);
+
+  /**
+   * Quyền tạo lịch hẹn hộ khách — `BOOKING_CREATE`.
+   *
+   * <p>Backend `POST /api/staff/bookings` yêu cầu đúng quyền này (xem
+   * `StaffBookingController.create`). Ẩn nút khi thiếu quyền để tránh bấm
+   * vào rồi nhận 403 — backend vẫn là nơi thực thi thật.
+   */
+  const canCreateBooking = hasTokenAuthority("BOOKING_CREATE");
 
   // Nhận `?q=` từ ô tìm kiếm trên topbar admin
   const [params] = useSearchParams();
@@ -137,18 +174,39 @@ export default function AdminBookings() {
     };
   }, []);
 
+  /**
+   * Lọc theo từ khoá + kênh tạo lịch hẹn.
+   *
+   * <p>Kênh lọc ở client (không gửi `source` lên API) để số đếm trên nút
+   * bộ lọc luôn khớp với danh sách đang hiển thị — nếu gửi lên server thì
+   * số đếm sẽ là tổng toàn hệ thống chứ không phải tập đang lọc theo trạng
+   * thái.
+   */
   const filtered = useMemo(() => {
-    if (!search.trim()) return bookings;
     const s = search.trim().toLowerCase();
-    return bookings.filter(
-      (b) =>
+    return bookings.filter((b) => {
+      if (activeSource !== "all" && b.source !== activeSource) return false;
+      if (!s) return true;
+      return (
         b.licensePlateSnapshot?.toLowerCase().includes(s) ||
         b.customerNote?.toLowerCase().includes(s) ||
         b.services.some((sv) =>
           sv.serviceNameSnapshot?.toLowerCase().includes(s),
-        ),
-    );
-  }, [bookings, search]);
+        )
+      );
+    });
+  }, [bookings, search, activeSource]);
+
+  /** Đếm theo kênh — dùng cho số liệu trên bộ lọc "Nguồn". */
+  const sourceCounts = useMemo(() => {
+    const bySource = new Map<BookingSource, number>();
+    for (const b of bookings) {
+      bySource.set(b.source, (bySource.get(b.source) ?? 0) + 1);
+    }
+    const nonOnline =
+      (bySource.get("PHONE") ?? 0) + (bySource.get("WALK_IN") ?? 0);
+    return { bySource, nonOnline, total: bookings.length };
+  }, [bookings]);
 
   const handleStatus = async (
     booking: StaffBookingResponse,
@@ -289,15 +347,24 @@ export default function AdminBookings() {
             {bookings.length} lịch hẹn · {workOrders.length} work order
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
+            Làm mới
+          </Button>
+          {/* Chỉ hiện khi có `BOOKING_CREATE` — backend chặn 403 nếu không. */}
+          {canCreateBooking && (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <IconPlus size={14} />
+              Thêm lịch hẹn
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Stats */}
@@ -367,6 +434,41 @@ export default function AdminBookings() {
           ))}
         </div>
       </div>
+
+      {/* Lọc theo nguồn — chỉ hiện khi có booking ngoài online, tránh rối. */}
+      {sourceCounts.nonOnline > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-ink-muted">Nguồn:</span>
+          <div className="flex gap-1.5 flex-wrap">
+            {SOURCE_FILTERS.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setActiveSource(s.id)}
+                className={[
+                  "text-xs font-medium px-3 py-1.5 rounded-xl transition-colors inline-flex items-center gap-1.5",
+                  activeSource === s.id
+                    ? "bg-primary text-white"
+                    : "bg-white border border-ink/10 text-ink-muted hover:border-primary/40",
+                ].join(" ")}
+              >
+                {s.label}
+                <span
+                  className={[
+                    "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
+                    activeSource === s.id
+                      ? "bg-white/20 text-white"
+                      : "bg-bgsoft text-ink-muted",
+                  ].join(" ")}
+                >
+                  {s.id === "all"
+                    ? sourceCounts.total
+                    : (sourceCounts.bySource.get(s.id) ?? 0)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white border border-ink/8 rounded-2xl overflow-hidden">
@@ -451,11 +553,7 @@ export default function AdminBookings() {
                       </td>
                       <td className="px-4 py-3 hidden lg:table-cell">
                         <Badge tone="default">
-                          {b.source === "ONLINE"
-                            ? "Online"
-                            : b.source === "PHONE"
-                              ? "Điện thoại"
-                              : "Tại xưởng"}
+                          {SOURCE_LABEL[b.source] ?? b.source}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -582,6 +680,14 @@ export default function AdminBookings() {
           booking={checkInFor}
           onClose={() => setCheckInFor(null)}
           onSubmit={handleCheckIn}
+        />
+      )}
+
+      {/* Modal tạo lịch hẹn hộ khách — nguồn "Điện thoại" / "Tại xưởng". */}
+      {creating && (
+        <CreateBookingModal
+          onClose={() => setCreating(false)}
+          onCreated={() => void load()}
         />
       )}
 
