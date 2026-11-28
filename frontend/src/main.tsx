@@ -12,6 +12,7 @@ import Profile from "./modules/auth/Profile";
 // Commerce module (services)
 import ServicesList from "./modules/commerce/ServicesList";
 import ServiceDetail from "./modules/commerce/ServiceDetail";
+import BookingPage from "./modules/commerce/BookingPage";
 
 // AI module
 import DamageUpload from "./modules/ai/DamageUpload";
@@ -101,6 +102,8 @@ hydrateUser().finally(() => {
               {/* ============ COMMERCE module ============ */}
               <Route path="services" element={<ServicesList />} />
               <Route path="services/:slug" element={<ServiceDetail />} />
+              {/* Trang đặt lịch — dùng các dịch vụ trong giỏ ở header. */}
+              <Route path="booking" element={<BookingPage />} />
 
               {/* ============ AI module ============ */}
               <Route path="ai/damage" element={<DamageUpload />} />

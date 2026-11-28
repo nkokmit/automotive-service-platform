@@ -9,13 +9,16 @@ import {
   IconChat,
   IconArrowRight,
   IconSparkles,
+  IconCart,
 } from "./icons";
 import Button from "./Button";
 import Avatar from "./Avatar";
 import SearchBox from "./SearchBox";
 import NotificationBell from "./NotificationBell";
+import CartButton from "./CartButton";
 import { useToast } from "./Toast";
 import { useAuth } from "../data/authStore";
+import { useBookingCart } from "../data/bookingCart";
 import { useAdminAccess } from "../hooks/useAdminAccess";
 import { GARAGE } from "../config/garage";
 
@@ -212,6 +215,8 @@ export default function Header() {
             <>
               {/* Chuông thông báo — nguồn dữ liệu thật từ notification-service. */}
               <NotificationBell />
+              {/* Giỏ dịch vụ — khách chọn nhiều dịch vụ rồi đặt lịch 1 lần. */}
+              <CartButton />
               <div className="relative">
               <button
                 onClick={() => setUserMenu((v) => !v)}
@@ -402,6 +407,10 @@ export default function Header() {
               ))}
             </div>
 
+            {/* Giỏ dịch vụ — hiện trong mobile menu vì header mobile không
+                có khoảng cho các icon bên phải. */}
+            <MobileCartLink onNavigate={() => setOpen(false)} />
+
             {/* Auth trong mobile menu */}
             {user ? (
               <>
@@ -434,5 +443,30 @@ export default function Header() {
         </div>
       )}
     </header>
+  );
+}
+
+/**
+ * Dòng "giỏ dịch vụ" trong menu mobile.
+ *
+ * <p>Ở mobile, header không có khoảng cho icon giỏ bên phải (chỉ còn nút
+ * hamburger) → giỏ hiện thành một dòng menu, có badge số lượng.
+ */
+function MobileCartLink({ onNavigate }: { onNavigate: () => void }) {
+  const { count } = useBookingCart();
+  return (
+    <Link
+      to="/booking"
+      onClick={onNavigate}
+      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-ink hover:bg-bgsoft"
+    >
+      <IconCart size={16} />
+      <span>Giỏ dịch vụ</span>
+      {count > 0 && (
+        <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
+          {count}
+        </span>
+      )}
+    </Link>
   );
 }
