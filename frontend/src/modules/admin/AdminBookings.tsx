@@ -16,6 +16,7 @@ import {
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
+import { ConfirmModal } from "../../components/AdminTable";
 import { useToast } from "../../components/Toast";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
@@ -85,6 +86,8 @@ export default function AdminBookings() {
   const [workOrders, setWorkOrders] = useState<WorkOrderListItemResponse[]>([]);
   /** Lịch hẹn đang mở modal tiếp nhận xe. */
   const [checkInFor, setCheckInFor] = useState<StaffBookingResponse | null>(null);
+  /** Lịch hẹn đang chờ xác nhận huỷ. */
+  const [cancelTarget, setCancelTarget] = useState<StaffBookingResponse | null>(null);
 
   // Nhận `?q=` từ ô tìm kiếm trên topbar admin
   const [params] = useSearchParams();
@@ -163,6 +166,67 @@ export default function AdminBookings() {
         err instanceof Error
           ? err.message
           : "Không cập nhật được trạng thái lịch hẹn",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /**
+   * Tìm phiếu sửa chữa của một lịch hẹn.
+   *
+   * Ưu tiên `workOrderId` mà booking trả về; nếu chưa có (sự kiện check-in
+   * chưa được xử lý xong) thì tra theo `bookingId` — không phụ thuộc vào
+   * trang danh sách Work Order đang tải (giới hạn 50 bản ghi).
+   */
+  const findWorkOrderOf = async (
+    booking: StaffBookingResponse,
+  ): Promise<WorkOrderListItemResponse | undefined> => {
+    if (booking.workOrderId) {
+      const known = workOrders.find((w) => w.id === booking.workOrderId);
+      if (known) return known;
+    }
+    const page = await workOrderApi.listWorkOrders({
+      bookingId: booking.id,
+      size: 1,
+    });
+    return page.items?.[0];
+  };
+
+  /**
+   * Huỷ lịch hẹn — dùng endpoint RIÊNG `POST /api/staff/bookings/{id}/cancel`.
+   *
+   * KHÔNG dùng `updateStatus("CANCELLED")`: backend cố tình chặn ("Dùng endpoint
+   * hủy lịch hẹn để chuyển sang CANCELLED") nên luôn trả 409.
+   */
+  const handleCancel = async (booking: StaffBookingResponse) => {
+    setBusyId(booking.id);
+    try {
+      // Lịch hẹn đã tiếp nhận xe: phải huỷ phiếu sửa chữa trước, vì backend
+      // chỉ cho huỷ booking khi chưa bắt đầu quy trình tiếp nhận.
+      if (booking.status === "CHECKED_IN") {
+        const workOrder = await findWorkOrderOf(booking);
+        if (!workOrder) {
+          throw new Error(
+            "Chưa tìm thấy phiếu sửa chữa của lịch hẹn này — hãy huỷ phiếu ở màn hình Phiếu sửa chữa trước",
+          );
+        }
+        await workOrderApi.cancelWorkOrder(workOrder.id);
+      }
+
+      const updated = await staffBookingApi.cancelBooking(booking.id);
+      setBookings((prev) =>
+        prev.map((b) => (b.id === booking.id ? { ...b, ...updated } : b)),
+      );
+      setCancelTarget(null);
+      t.success(
+        booking.status === "CHECKED_IN"
+          ? "Đã huỷ nhận xe và lịch hẹn"
+          : "Đã huỷ lịch hẹn",
+      );
+    } catch (err) {
+      t.error(
+        err instanceof Error ? err.message : "Không huỷ được lịch hẹn",
       );
     } finally {
       setBusyId(null);
@@ -426,14 +490,26 @@ export default function AdminBookings() {
                               Hoàn thành
                             </Button>
                           )}
-                          {(b.status === "CONFIRMED" ||
-                            b.status === "CHECKED_IN") && (
+                          {b.status === "CONFIRMED" && (
                             <Button
                               size="sm"
                               variant="outline"
                               className="text-red-500 border-red-200 hover:bg-red-50"
                               disabled={busyId === b.id}
-                              onClick={() => void handleStatus(b, "CANCELLED")}
+                              title="Huỷ lịch hẹn"
+                              onClick={() => setCancelTarget(b)}
+                            >
+                              <IconClose size={12} />
+                            </Button>
+                          )}
+                          {b.status === "CHECKED_IN" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-500 border-red-200 hover:bg-red-50"
+                              disabled={busyId === b.id}
+                              title="Huỷ nhận xe"
+                              onClick={() => setCancelTarget(b)}
                             >
                               <IconClose size={12} />
                             </Button>
@@ -506,6 +582,35 @@ export default function AdminBookings() {
           booking={checkInFor}
           onClose={() => setCheckInFor(null)}
           onSubmit={handleCheckIn}
+        />
+      )}
+
+      {cancelTarget && (
+        <ConfirmModal
+          title={
+            cancelTarget.status === "CHECKED_IN"
+              ? "Huỷ nhận xe?"
+              : "Huỷ lịch hẹn?"
+          }
+          description={
+            <>
+              Bạn có chắc muốn huỷ lịch hẹn của xe{" "}
+              <strong>{cancelTarget.licensePlateSnapshot}</strong> (
+              {fmtTime(cancelTarget.startAt)})?
+              {cancelTarget.status === "CHECKED_IN" && (
+                <>
+                  {" "}
+                  Thao tác này sẽ <strong>huỷ phiếu sửa chữa</strong> đang mở
+                  và đưa lịch hẹn về trạng thái đã huỷ.
+                </>
+              )}
+            </>
+          }
+          confirmLabel="Huỷ"
+          confirmTone="danger"
+          loading={busyId === cancelTarget.id}
+          onClose={() => setCancelTarget(null)}
+          onConfirm={() => void handleCancel(cancelTarget)}
         />
       )}
 
