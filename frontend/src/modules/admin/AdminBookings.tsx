@@ -949,10 +949,7 @@ function BookingCheckInModal({
             />
           </div>
 
-          <p className="text-[11px] text-ink-muted">
-            Lưu ý: backend chỉ cho tiếp nhận xe trong ngày hẹn, và biển số xe
-            phải khớp biển số trên lịch hẹn.
-          </p>
+          
         </div>
 
         <div className="flex gap-2 justify-end mt-5 pt-4 border-t border-ink/8">

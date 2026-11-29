@@ -77,6 +77,29 @@ public class WorkOrderServiceLineTransaction {
         return toResponse(serviceLineRepository.save(line));
     }
 
+    /**
+     * Hoàn tất dòng dịch vụ mà **không** yêu cầu là kỹ thuật viên được phân
+     * công.
+     *
+     * <p>Dành cho tư vấn viên (role SERVICE_ADVISOR) khi kỹ thuật viên đã thực
+     * hiện xong nhưng chưa cập nhật hệ thống. Dòng dịch vụ được phép chuyển
+     * từ {@code APPROVED} hoặc {@code IN_PROGRESS} sang {@code COMPLETED}.
+     */
+    @Transactional
+    public AssignedServiceLineResponse completeForce(UUID serviceLineId, UUID actorId) {
+        WorkOrderServiceLine line = findLineForUpdate(serviceLineId);
+        WorkOrder workOrder = findWorkOrderForUpdate(line);
+        requireWorkOrderInProgress(workOrder);
+        if (line.getStatus() != WorkOrderServiceStatus.APPROVED
+                && line.getStatus() != WorkOrderServiceStatus.IN_PROGRESS) {
+            throw invalidTransition("Chỉ có thể hoàn tất dòng dịch vụ đang APPROVED hoặc IN_PROGRESS");
+        }
+
+        line.setStatus(WorkOrderServiceStatus.COMPLETED);
+        line.setCompletedAt(Instant.now());
+        return toResponse(serviceLineRepository.save(line));
+    }
+
     private WorkOrderServiceLine findLineForUpdate(UUID serviceLineId) {
         return serviceLineRepository.findByIdForUpdate(serviceLineId)
                 .orElseThrow(() -> new ApiException(ErrorCode.SERVICE_LINE_NOT_FOUND));

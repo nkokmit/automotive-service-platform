@@ -41,6 +41,8 @@ class PaymentTransactionTest {
     private OutboxEventService outboxEventService;
     @Spy
     private InvoiceMapper invoiceMapper = new InvoiceMapper();
+    @Mock
+    private DocumentCodeGenerator codeGenerator;
 
     @InjectMocks
     private PaymentTransaction transaction;
@@ -51,6 +53,7 @@ class PaymentTransactionTest {
         when(invoiceRepository.findByIdForUpdate(invoice.getId())).thenReturn(Optional.of(invoice));
         when(paymentRepository.findByIdempotencyKey(any())).thenReturn(Optional.empty());
         when(paymentRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(codeGenerator.nextPaymentCode()).thenReturn("PAY-20261129-0001");
         doAnswer(invocation -> {
             Function<UUID, ?> eventFactory = invocation.getArgument(4);
             PaymentCompletedEvent event = (PaymentCompletedEvent) eventFactory.apply(UUID.randomUUID());

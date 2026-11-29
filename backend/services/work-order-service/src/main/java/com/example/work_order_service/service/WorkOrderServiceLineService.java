@@ -40,6 +40,22 @@ public class WorkOrderServiceLineService {
         return transaction.complete(serviceLineId, mechanicId);
     }
 
+    /**
+     * Đánh dấu hoàn thành một hạng mục dịch vụ **thay kỹ thuật viên** được
+     * phân công.
+     *
+     * <p>Dành cho tư vấn viên khi kỹ thuật viên đã làm xong hạng mục nhưng
+     * chưa cập nhật hệ thống (thợ nghỉ, rời xưởng, hoặc quên bấm nút). Không
+     * yêu cầu tài khoản có hồ sơ nhân viên kỹ thuật vì tư vấn viên không
+     * phải là thợ.
+     *
+     * <p>Yêu cầu authority {@code SERVICE_LINE_COMPLETE_FORCE}.
+     */
+    public AssignedServiceLineResponse completeForce(UUID serviceLineId, Jwt jwt) {
+        UUID actorId = requireUserId(jwt);
+        return transaction.completeForce(serviceLineId, actorId);
+    }
+
     private UUID requireUserId(Jwt jwt) {
         if (jwt == null) {
             throw new ApiException(ErrorCode.UNAUTHENTICATED);

@@ -56,6 +56,8 @@ class WorkOrderServiceImplTest {
     private WorkOrderCompletionTransaction completionTransaction;
     @Mock
     private WorkOrderCancellationTransaction cancellationTransaction;
+    @Mock
+    private WorkOrderDeletionTransaction deletionTransaction;
 
     private WorkOrderServiceImpl service;
 
@@ -70,6 +72,7 @@ class WorkOrderServiceImplTest {
                 diagnosisTransaction,
                 completionTransaction,
                 cancellationTransaction,
+                deletionTransaction,
                 new WorkOrderMapper(),
                 new EstimateMapper());
     }

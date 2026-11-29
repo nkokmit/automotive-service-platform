@@ -15,6 +15,8 @@ public interface EstimateRepository extends JpaRepository<Estimate, UUID> {
 
     List<Estimate> findByWorkOrder_IdOrderByCreatedAtAsc(UUID workOrderId);
 
+    void deleteAllByWorkOrder_Id(UUID workOrderId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select estimate from Estimate estimate where estimate.id = :id")
     Optional<Estimate> findByIdForUpdate(@Param("id") UUID id);

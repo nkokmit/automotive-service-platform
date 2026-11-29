@@ -144,6 +144,36 @@ export const workOrderApi = {
       method: "POST",
     });
   },
+
+  /**
+   * Hoàn thành Work Order **thay kỹ thuật viên**.
+   *
+   * Dành cho tư vấn viên (role SERVICE_ADVISOR): đóng nốt các hạng mục dịch
+   * vụ chưa được kỹ thuật viên bấm "Hoàn thành" rồi chuyển phiếu sang
+   * COMPLETED → PENDING_PAYMENT. Hạng mục khách chưa duyệt được coi là
+   * REJECTED nên không tính tiền.
+   *
+   * Yêu cầu authority: `WORK_ORDER_COMPLETE_FORCE`.
+   */
+  completeWorkOrderForce: async (id: string): Promise<WorkOrderResponse> => {
+    return client.request<WorkOrderResponse>(
+      `/api/work-orders/${id}/complete-force`,
+      { method: "POST" },
+    );
+  },
+
+  /**
+   * Xoá Work Order.
+   *
+   * Chỉ xoá được phiếu chưa bắt đầu sửa xe (CREATED, DIAGNOSING hoặc
+   * PENDING_APPROVAL). Phiếu đã sửa xe phải dùng `cancelWorkOrder` để giữ
+   * dấu vết đối soát.
+   *
+   * Yêu cầu authority: `WORK_ORDER_DELETE`. HTTP 204 khi thành công.
+   */
+  deleteWorkOrder: async (id: string): Promise<void> => {
+    await client.request<void>(`/api/work-orders/${id}`, { method: "DELETE" });
+  },
 };
 
 // =========================
@@ -220,6 +250,21 @@ export const estimateApi = {
     );
   },
 
+  /**
+   * Xoá cả một estimate (kèm các dòng dịch vụ và phụ tùng bên trong).
+   *
+   * Dùng để dọn báo giá bổ sung bị gửi nhầm. Chỉ xoá được estimate ở DRAFT
+   * hoặc PENDING_APPROVAL (khách chưa quyết định); báo giá ban đầu đã dùng
+   * để sửa xe thì không được xoá.
+   *
+   * Yêu cầu authority: `ESTIMATE_DELETE`. HTTP 204 khi thành công.
+   */
+  delete: async (estimateId: string): Promise<void> => {
+    await client.request<void>(`/api/estimates/${estimateId}`, {
+      method: "DELETE",
+    });
+  },
+
   /** Gửi estimate DRAFT để khách duyệt (PENDING_APPROVAL). */
   submit: async (estimateId: string): Promise<EstimateResponse> => {
     return client.request<EstimateResponse>(`/api/estimates/${estimateId}/submit`, {
@@ -290,6 +335,23 @@ export const workOrderServiceLineApi = {
   ): Promise<AssignedServiceLineResponse> => {
     return client.request<AssignedServiceLineResponse>(
       `/api/work-order-service-lines/${serviceLineId}/complete`,
+      { method: "POST" },
+    );
+  },
+
+  /**
+   * Hoàn thành service line **thay kỹ thuật viên** được phân công.
+   *
+   * Dành cho tư vấn viên khi thợ đã làm xong hạng mục nhưng chưa cập nhật
+   * hệ thống. Chuyển APPROVED hoặc IN_PROGRESS → COMPLETED.
+   *
+   * Yêu cầu authority: `SERVICE_LINE_COMPLETE_FORCE`.
+   */
+  completeForce: async (
+    serviceLineId: string,
+  ): Promise<AssignedServiceLineResponse> => {
+    return client.request<AssignedServiceLineResponse>(
+      `/api/work-order-service-lines/${serviceLineId}/complete-force`,
       { method: "POST" },
     );
   },

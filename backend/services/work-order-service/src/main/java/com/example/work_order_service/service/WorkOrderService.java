@@ -17,7 +17,24 @@ public interface WorkOrderService {
 
     WorkOrderResponse complete(UUID id, Jwt jwt);
 
+    /**
+     * Hoàn thành phiếu sửa chữa thay kỹ thuật viên — đóng nốt các hạng mục
+     * chưa được đánh dấu hoàn thành.
+     *
+     * <p>Dành cho tư vấn viên (role SERVICE_ADVISOR) khi kỹ thuật viên đã thực
+     * hiện xong nhưng chưa cập nhật hệ thống. Yêu cầu authority
+     * {@code WORK_ORDER_COMPLETE_FORCE}.
+     */
+    WorkOrderResponse completeForce(UUID id, Jwt jwt);
+
     WorkOrderResponse cancel(UUID id, Jwt jwt);
+
+    /**
+     * Xoá phiếu sửa chữa (chỉ khi phiếu chưa bắt đầu sửa xe).
+     *
+     * <p>Yêu cầu authority {@code WORK_ORDER_DELETE}.
+     */
+    void delete(UUID id, Jwt jwt);
 
     WorkOrderResponse get(UUID id);
 

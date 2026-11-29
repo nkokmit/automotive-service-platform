@@ -12,6 +12,7 @@ import {
   IconPlus,
   IconCheckCircle,
   IconArrowRight,
+  IconTrash,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
@@ -41,6 +42,13 @@ const STATUS_FILTERS: { id: "all" | WorkOrderStatus; label: string }[] = [
   { id: "PENDING_PAYMENT", label: "Chờ thanh toán" },
   { id: "CLOSED", label: "Đã đóng" },
   { id: "CANCELED", label: "Đã huỷ" },
+];
+
+/** Phiếu chưa bắt đầu sửa xe thì mới xoá được (khớp với quy tắc backend). */
+const DELETABLE_STATUSES: WorkOrderStatus[] = [
+  "CREATED",
+  "DIAGNOSING",
+  "PENDING_APPROVAL",
 ];
 
 const STATUS_TONE: Record<
@@ -140,6 +148,37 @@ export default function AdminWorkOrders() {
   }, [items, search]);
 
   const canCreate = hasTokenAuthority("WORK_ORDER_CREATE");
+  // Xoá phiếu: cần authority WORK_ORDER_DELETE và phiếu chưa bắt đầu sửa xe.
+  const canDelete = hasTokenAuthority("WORK_ORDER_DELETE");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const handleDelete = useCallback(
+    async (id: string, code: string) => {
+      if (
+        !window.confirm(
+          `Xoá phiếu ${code}?\n\n` +
+            "Phiếu và toàn bộ báo giá, hạng mục sẽ bị xoá vĩnh viễn. " +
+            "Phụ tùng đang giữ chỗ trong kho sẽ được trả lại.",
+        )
+      )
+        return;
+      setDeletingId(id);
+      try {
+        await workOrderApi.deleteWorkOrder(id);
+        t.success(`Đã xoá phiếu ${code}`);
+        void load();
+      } catch (err) {
+        t.error(
+          err instanceof Error
+            ? err.message
+            : "Không xoá được phiếu sửa chữa. Có thể phiếu đã bắt đầu sửa xe.",
+        );
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [load, t],
+  );
 
   return (
     <div className="space-y-4">
@@ -291,13 +330,30 @@ export default function AdminWorkOrders() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setDetailId(w.id)}
-                      >
-                        Chi tiết
-                      </Button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDetailId(w.id)}
+                        >
+                          Chi tiết
+                        </Button>
+                        {canDelete &&
+                          DELETABLE_STATUSES.includes(w.status) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-600 border-red-200 hover:bg-red-50"
+                              disabled={deletingId === w.id}
+                              title="Xoá phiếu (chỉ khi chưa bắt đầu sửa xe)"
+                              onClick={() =>
+                                void handleDelete(w.id, w.code ?? "phiếu sửa chữa")
+                              }
+                            >
+                              <IconTrash size={13} />
+                            </Button>
+                          )}
+                      </div>
                     </td>
                   </tr>
                 ))}

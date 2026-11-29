@@ -29,9 +29,11 @@ import com.example.work_order_service.mapper.EstimateMapper;
 import com.example.work_order_service.messaging.event.EstimateApprovedEvent;
 import com.example.work_order_service.messaging.event.EstimatePendingApprovalEvent;
 import com.example.work_order_service.messaging.event.PartReservationItem;
+import com.example.work_order_service.messaging.event.PartsReleaseRequestedEvent;
 import com.example.work_order_service.messaging.event.PartsReservationRequestedEvent;
 import com.example.work_order_service.messaging.event.WorkOrderCanceledEvent;
 import com.example.work_order_service.messaging.producer.EstimateEventPublisher;
+import com.example.work_order_service.messaging.producer.PartsReleaseRequestPublisher;
 import com.example.work_order_service.messaging.producer.PartsReservationRequestPublisher;
 import com.example.work_order_service.messaging.producer.WorkOrderCanceledEventPublisher;
 import com.example.work_order_service.repository.EstimateRepository;
@@ -45,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -63,8 +66,10 @@ public class EstimateTransaction {
     private final WorkOrderPartLineRepository partLineRepository;
     private final EstimateMapper mapper;
     private final PartsReservationRequestPublisher reservationRequestPublisher;
+    private final PartsReleaseRequestPublisher releaseRequestPublisher;
     private final WorkOrderCanceledEventPublisher canceledEventPublisher;
     private final EstimateEventPublisher estimateEventPublisher;
+    private final DocumentCodeGenerator codeGenerator;
 
     @Transactional
     public EstimateResponse create(UUID workOrderId, CreateEstimateRequest request, UUID createdBy) {
@@ -80,7 +85,7 @@ public class EstimateTransaction {
                             : "Chỉ có thể tạo Estimate ban đầu khi Work Order đang DIAGNOSING");
         }
         Estimate estimate = estimateRepository.save(Estimate.builder()
-                .code("EST-" + UUID.randomUUID())
+                .code(codeGenerator.nextEstimateCode())
                 .workOrder(workOrder)
                 .type(request.type())
                 .status(EstimateStatus.DRAFT)
@@ -89,12 +94,29 @@ public class EstimateTransaction {
         return toResponse(estimate);
     }
 
+    /**
+     * Danh sách báo giá của một phiếu.
+     *
+     * <p><b>Thứ tự trả về:</b> báo giá bổ sung ({@code SUPPLEMENTARY}) đứng
+     * trước báo giá ban đầu ({@code INITIAL}); trong cùng nhóm thì báo giá tạo
+     * sau đứng trước (mới nhất lên đầu).
+     *
+     * <p>Lý do: báo giá bổ sung là việc đang diễn ra — khách vừa duyệt thêm
+     * hạng mục — nên tư vấn viên cần thấy nó ngay khi mở phiếu, không phải báo
+     * giá ban đầu đã xong từ lâu. Sắp xếp ở backend (thay vì frontend) để mọi
+     * client đều thấy cùng một thứ tự.
+     */
     @Transactional(readOnly = true)
     public List<EstimateSummaryResponse> list(UUID workOrderId) {
         if (!workOrderRepository.existsById(workOrderId)) {
             throw new ApiException(ErrorCode.WORK_ORDER_NOT_FOUND);
         }
         return estimateRepository.findByWorkOrder_IdOrderByCreatedAtAsc(workOrderId).stream()
+                .sorted(Comparator
+                        .comparing((Estimate estimate) ->
+                                estimate.getType() == EstimateType.SUPPLEMENTARY ? 0 : 1)
+                        // createdAt desc → báo giá mới hơn đứng trước.
+                        .thenComparing(Estimate::getCreatedAt, Comparator.reverseOrder()))
                 .map(mapper::toSummary)
                 .toList();
     }
@@ -201,6 +223,92 @@ public class EstimateTransaction {
         partLineRepository.delete(partLine);
         updateTotals(estimate);
         estimateRepository.save(estimate);
+    }
+
+    /**
+     * Xoá cả một Estimate (bao gồm toàn bộ dòng dịch vụ và dòng phụ tùng bên
+     * trong).
+     *
+     * <p>Áp dụng cho <b>báo giá bổ sung</b> (SUPPLEMENTARY) bị gửi nhầm hoặc
+     * khách đã đổi ý — tư vấn viên cần dọn báo giá thừa mà không muốn ảnh
+     * hưởng tới báo giá ban đầu đã duyệt.
+     *
+     * <p>Điều kiện xoá:
+     * <ul>
+     *   <li>Chỉ xoá được Estimate ở {@code DRAFT} hoặc {@code PENDING_APPROVAL}
+     *       — tức là khách chưa quyết định. Đã duyệt rồi thì giữ lại để làm
+     *       căn cứ đối soát.</li>
+     *   <li>Estimate INITIAL không được xoá nếu Work Order đã sang
+     *       {@code IN_PROGRESS}: báo giá ban đầu đã duyệt là căn cứ phát
+     *       hóa đơn, xoá đi sẽ mất dữ liệu tài chính.</li>
+     *   <li>Các dòng phụ tùng đang được giữ chỗ trong kho sẽ được giải phóng
+     *       trước khi xoá để không khoá hàng vô ích.</li>
+     * </ul>
+     */
+    @Transactional
+    public void delete(UUID estimateId, UUID deletedBy) {
+        Estimate estimate = findEstimateForUpdate(estimateId);
+        requireEditableBeforeDecision(estimate);
+
+        WorkOrder workOrder = workOrderRepository.findByIdForUpdate(estimate.getWorkOrder().getId())
+                .orElseThrow(() -> new ApiException(ErrorCode.WORK_ORDER_NOT_FOUND));
+        if (estimate.getType() == EstimateType.INITIAL
+                && workOrder.getStatus() != WorkOrderStatus.DIAGNOSING
+                && workOrder.getStatus() != WorkOrderStatus.PENDING_APPROVAL) {
+            throw new ApiException(ErrorCode.ESTIMATE_NOT_EDITABLE,
+                    "Báo giá ban đầu đã dùng để sửa xe nên không thể xoá. "
+                            + "Chỉ có thể xoá báo giá bổ sung hoặc báo giá chưa được duyệt.");
+        }
+
+        // Giải phóng phụ tùng đang giữ chỗ thuộc CHÍNH báo giá này.
+        //
+        // Ghi chú: không gọi `WorkOrderPartTransaction.releaseOutstandingParts`
+        // vì hàm đó chỉ cho phép chạy khi Work Order đã COMPLETED/CANCELED,
+        // còn báo giá bổ sung thường bị xoá khi phiếu đang IN_PROGRESS. Thay vào
+        // đó gửi event giải phóng theo danh sách dòng phụ tùng cụ thể —
+        // inventory-service xử lý bất đồng bộ và idempotent theo từng dòng.
+        releaseReservedPartsOfEstimate(estimate, deletedBy);
+
+        // Xoá dòng phụ tùng trước rồi tới dòng dịch vụ (dòng phụ tùng có thể
+        // tham chiếu dòng dịch vụ qua source_service_line_id).
+        partLineRepository.deleteAllByEstimate_Id(estimateId);
+        serviceLineRepository.deleteAllByEstimate_Id(estimateId);
+        estimateRepository.delete(estimate);
+    }
+
+    /**
+     * Gửi yêu cầu giải phóng các dòng phụ tùng đang giữ chỗ của một báo giá.
+     *
+     * <p>Chỉ những dòng thực sự đang giữ chỗ mới được gửi đi; dòng chưa
+     * được duyệt hoặc đã trả kho thì bỏ qua.
+     */
+    private void releaseReservedPartsOfEstimate(Estimate estimate, UUID actorId) {
+        List<PartReservationItem> reservedParts =
+                partLineRepository.findByEstimate_IdOrderByCreatedAtAsc(estimate.getId()).stream()
+                        .filter(line -> line.getStatus() == WorkOrderPartStatus.RESERVED
+                                || line.getStatus() == WorkOrderPartStatus.PARTIALLY_RESERVED)
+                        .map(line -> new PartReservationItem(
+                                line.getId(),
+                                line.getPartId(),
+                                remainingReserved(line)))
+                        .filter(item -> item.quantity() > 0)
+                        .toList();
+        if (reservedParts.isEmpty()) {
+            return;
+        }
+        releaseRequestPublisher.publish(new PartsReleaseRequestedEvent(
+                UUID.randomUUID(),
+                estimate.getWorkOrder().getId(),
+                actorId,
+                reservedParts));
+    }
+
+    /** Số lượng còn đang giữ chỗ trong kho. */
+    private int remainingReserved(WorkOrderPartLine line) {
+        int reserved = line.getReservedQuantity() == null ? 0 : line.getReservedQuantity();
+        int issued = line.getIssuedQuantity() == null ? 0 : line.getIssuedQuantity();
+        int released = line.getReleasedQuantity() == null ? 0 : line.getReleasedQuantity();
+        return reserved - issued - released;
     }
 
     @Transactional

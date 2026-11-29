@@ -25,8 +25,10 @@ import com.example.work_order_service.integration.contract.InternalPartCatalogCo
 import com.example.work_order_service.mapper.EstimateMapper;
 import com.example.work_order_service.messaging.event.EstimateApprovedEvent;
 import com.example.work_order_service.messaging.event.EstimatePendingApprovalEvent;
+import com.example.work_order_service.messaging.event.PartsReleaseRequestedEvent;
 import com.example.work_order_service.messaging.event.PartsReservationRequestedEvent;
 import com.example.work_order_service.messaging.producer.EstimateEventPublisher;
+import com.example.work_order_service.messaging.producer.PartsReleaseRequestPublisher;
 import com.example.work_order_service.messaging.producer.PartsReservationRequestPublisher;
 import com.example.work_order_service.messaging.producer.WorkOrderCanceledEventPublisher;
 import com.example.work_order_service.repository.EstimateRepository;
@@ -74,11 +76,15 @@ class EstimateTransactionTest {
     @Mock
     private PartsReservationRequestPublisher reservationRequestPublisher;
     @Mock
+    private PartsReleaseRequestPublisher releaseRequestPublisher;
+    @Mock
     private WorkOrderCanceledEventPublisher canceledEventPublisher;
     @Mock
     private EstimateEventPublisher estimateEventPublisher;
     @Mock
     private WorkOrderPartTransaction workOrderPartTransaction;
+    @Mock
+    private DocumentCodeGenerator codeGenerator;
 
     private EstimateTransaction transaction;
     private Estimate estimate;
@@ -96,8 +102,11 @@ class EstimateTransactionTest {
                 partLineRepository,
                 new EstimateMapper(),
                 reservationRequestPublisher,
+                releaseRequestPublisher,
                 canceledEventPublisher,
-                estimateEventPublisher);
+                estimateEventPublisher,
+                codeGenerator);
+        lenient().when(codeGenerator.nextEstimateCode()).thenReturn("EST-20261129-0001");
         UUID workOrderId = UUID.randomUUID();
         estimate = Estimate.builder()
                 .id(ESTIMATE_ID)
@@ -307,6 +316,66 @@ class EstimateTransactionTest {
         assertEquals("Oil filter", result.partLines().get(0).snapshotName());
         assertEquals(3, result.partLines().get(0).requestedQuantity());
         assertEquals(WorkOrderPartStatus.PENDING, result.partLines().get(0).status());
+    }
+
+    @Test
+    void deletesSupplementaryEstimateAndReleasesReservedParts() {
+        UUID actorId = UUID.randomUUID();
+        WorkOrder workOrder = estimate.getWorkOrder();
+        workOrder.setStatus(WorkOrderStatus.IN_PROGRESS);
+        estimate.setType(EstimateType.SUPPLEMENTARY);
+        estimate.setStatus(EstimateStatus.DRAFT);
+
+        UUID partLineId = UUID.randomUUID();
+        WorkOrderPartLine partLine = WorkOrderPartLine.builder()
+                .id(partLineId)
+                .estimate(estimate)
+                .partId(UUID.randomUUID())
+                .status(WorkOrderPartStatus.RESERVED)
+                .requestedQuantity(3)
+                .reservedQuantity(3)
+                .issuedQuantity(0)
+                .releasedQuantity(0)
+                .totalPrice(BigDecimal.valueOf(75))
+                .build();
+        partLines.add(partLine);
+
+        transaction.delete(ESTIMATE_ID, actorId);
+
+        // Phụ tùng đang giữ chỗ phải được yêu cầu trả lại kho.
+        verify(releaseRequestPublisher).publish(any(PartsReleaseRequestedEvent.class));
+        verify(partLineRepository).deleteAllByEstimate_Id(ESTIMATE_ID);
+        verify(serviceLineRepository).deleteAllByEstimate_Id(ESTIMATE_ID);
+        verify(estimateRepository).delete(estimate);
+    }
+
+    @Test
+    void deletesSupplementaryEstimateWithoutReservedParts() {
+        UUID actorId = UUID.randomUUID();
+        WorkOrder workOrder = estimate.getWorkOrder();
+        workOrder.setStatus(WorkOrderStatus.IN_PROGRESS);
+        estimate.setType(EstimateType.SUPPLEMENTARY);
+        estimate.setStatus(EstimateStatus.PENDING_APPROVAL);
+
+        transaction.delete(ESTIMATE_ID, actorId);
+
+        verify(releaseRequestPublisher, never()).publish(any(PartsReleaseRequestedEvent.class));
+        verify(estimateRepository).delete(estimate);
+    }
+
+    @Test
+    void refusesDeletingInitialEstimateThatWasAlreadyUsedForRepair() {
+        UUID actorId = UUID.randomUUID();
+        WorkOrder workOrder = estimate.getWorkOrder();
+        workOrder.setStatus(WorkOrderStatus.IN_PROGRESS);
+        estimate.setType(EstimateType.INITIAL);
+        estimate.setStatus(EstimateStatus.APPROVED);
+
+        ApiException exception = assertThrows(
+                ApiException.class, () -> transaction.delete(ESTIMATE_ID, actorId));
+
+        assertEquals(ErrorCode.ESTIMATE_NOT_EDITABLE, exception.getErrorCode());
+        verify(estimateRepository, never()).delete(any());
     }
 
     @Test

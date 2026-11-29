@@ -41,7 +41,8 @@ public class EstimateMapper {
                 estimate.getCode(),
                 estimate.getType().name(),
                 estimate.getStatus().name(),
-                estimate.getTotalAmount());
+                estimate.getTotalAmount(),
+                estimate.getCreatedAt());
     }
 
     private WorkOrderServiceLineResponse toResponse(WorkOrderServiceLine line) {

@@ -238,15 +238,39 @@ export default function AdminWorkOrderDetail({
     void load();
   }, [load]);
 
+  // Sắp xếp báo giá: báo giá BỔ SUNG nằm trước báo giá ban đầu.
+  //
+  // Lý do: báo giá bổ sung là việc đang diễn ra (khách vừa duyệt thêm hạng
+  // mục), còn báo giá ban đầu đã xong. Tư vấn viên khi mở phiếu cần thấy
+  // báo giá mới nhất trước tiên, không phải báo giá cũ.
+  //
+  // Backend (`EstimateTransaction.list`) cũng đã sắp xếp sẵn theo đúng quy
+  // tắc này; đoạn dưới chỉ là lớp bảo vệ để UI không phụ thuộc thứ tự do
+  // server trả về. Trong cùng nhóm (cùng loại) thì báo giá mới hơn đứng trước.
+  const sortedEstimates = useMemo(() => {
+    const typeRank = (type: string) => (type === "SUPPLEMENTARY" ? 0 : 1);
+    return [...estimates].sort((a, b) => {
+      const diff = typeRank(a.type) - typeRank(b.type);
+      if (diff !== 0) return diff;
+      const timeDiff =
+        new Date(b.createdAt ?? 0).getTime() -
+        new Date(a.createdAt ?? 0).getTime();
+      return timeDiff !== 0 ? timeDiff : b.id.localeCompare(a.id);
+    });
+  }, [estimates]);
+
   // Mở estimate đầu tiên (nếu có) để người dùng không phải bấm thêm.
   useEffect(() => {
-    if (!activeEstimateId && estimates.length > 0) {
-      setActiveEstimateId(estimates[0].id);
+    if (!activeEstimateId && sortedEstimates.length > 0) {
+      setActiveEstimateId(sortedEstimates[0].id);
     }
-    if (activeEstimateId && !estimates.some((e) => e.id === activeEstimateId)) {
-      setActiveEstimateId(estimates[0]?.id ?? null);
+    if (
+      activeEstimateId &&
+      !sortedEstimates.some((e) => e.id === activeEstimateId)
+    ) {
+      setActiveEstimateId(sortedEstimates[0]?.id ?? null);
     }
-  }, [estimates, activeEstimateId]);
+  }, [sortedEstimates, activeEstimateId]);
 
   const loadEstimate = useCallback(async (estimateId: string) => {
     setEstimateLoading(true);
@@ -364,9 +388,17 @@ export default function AdminWorkOrderDetail({
     order.status === "CREATED" && can("WORK_ORDER_DIAGNOSIS_START");
   const canComplete =
     order.status === "IN_PROGRESS" && can("WORK_ORDER_COMPLETE");
+  // Tư vấn viên hoàn thành hộ thợ: đóng nốt các hạng mục chưa được thợ bấm
+  // "Hoàn thành" rồi chuyển phiếu sang chờ thanh toán.
+  const canCompleteForce =
+    order.status === "IN_PROGRESS" && can("WORK_ORDER_COMPLETE_FORCE");
   const canCancel =
     ["CREATED", "DIAGNOSING", "PENDING_APPROVAL"].includes(order.status) &&
     can("WORK_ORDER_CANCEL");
+  // Xoá phiếu chỉ khi phiếu chưa bắt đầu sửa xe (khớp với quy tắc backend).
+  const canDelete =
+    ["CREATED", "DIAGNOSING", "PENDING_APPROVAL"].includes(order.status) &&
+    can("WORK_ORDER_DELETE");
   const canCreateEstimate =
     ["DIAGNOSING", "IN_PROGRESS"].includes(order.status) &&
     can("ESTIMATE_CREATE");
@@ -469,6 +501,30 @@ export default function AdminWorkOrderDetail({
               <IconCheck size={14} /> Hoàn thành
             </Button>
           )}
+          {canCompleteForce && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Hoàn thành phiếu thay kỹ thuật viên?\n\n" +
+                      "Các hạng mục dịch vụ chưa được kỹ thuật viên bấm 'Hoàn thành' sẽ được đóng nốt. " +
+                      "Hạng mục khách chưa duyệt sẽ bị loại và KHÔNG tính tiền.",
+                  )
+                )
+                  return;
+                void runAction(
+                  () => workOrderApi.completeWorkOrderForce(order.id),
+                  "Đã hoàn thành phiếu sửa chữa thay kỹ thuật viên",
+                );
+              }}
+              title="Dành cho tư vấn viên khi kỹ thuật viên đã làm xong nhưng chưa cập nhật hệ thống"
+            >
+              <IconCheck size={14} /> Hoàn thành thay thợ
+            </Button>
+          )}
           {canCancel && (
             <Button
               size="sm"
@@ -491,6 +547,30 @@ export default function AdminWorkOrderDetail({
               <IconClose size={14} /> Huỷ phiếu
             </Button>
           )}
+          {canDelete && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-red-600 border-red-200 hover:bg-red-50"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Xoá phiếu sửa chữa này?\n\n" +
+                      "Phiếu và toàn bộ báo giá, hạng mục sẽ bị xoá vĩnh viễn. " +
+                      "Phụ tùng đang giữ chỗ trong kho sẽ được trả lại.",
+                  )
+                )
+                  return;
+                void runAction(
+                  () => workOrderApi.deleteWorkOrder(order.id),
+                  "Đã xoá phiếu sửa chữa",
+                );
+              }}
+            >
+              <IconTrash size={14} /> Xoá phiếu
+            </Button>
+          )}
           {canCreateEstimate && (
             <Button
               size="sm"
@@ -499,10 +579,29 @@ export default function AdminWorkOrderDetail({
               onClick={() => {
                 const type: EstimateType =
                   order.status === "DIAGNOSING" ? "INITIAL" : "SUPPLEMENTARY";
-                void runAction(
-                  () => estimateApi.createEstimate(order.id, { type }),
-                  `Đã tạo ${ESTIMATE_TYPE_LABEL[type].toLowerCase()}`,
-                );
+                // Tạo xong nhảy thẳng sang báo giá vừa tạo để tư vấn viên
+                // thêm hạng mục ngay, không phải bấm thêm 1 lần nữa.
+                void (async () => {
+                  setBusy(true);
+                  try {
+                    const created = await estimateApi.createEstimate(order.id, {
+                      type,
+                    });
+                    t.success(`Đã tạo ${ESTIMATE_TYPE_LABEL[type].toLowerCase()}`);
+                    await load();
+                    setActiveEstimateId(created.id);
+                    await loadEstimate(created.id);
+                    onChanged?.();
+                  } catch (err) {
+                    t.error(
+                      err instanceof Error
+                        ? err.message
+                        : "Không tạo được báo giá",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
               }}
             >
               <IconPlus size={14} />
@@ -549,7 +648,7 @@ export default function AdminWorkOrderDetail({
             </div>
           ) : (
             <div className="flex gap-2 flex-wrap mb-3">
-              {estimates.map((e) => (
+              {sortedEstimates.map((e) => (
                 <button
                   key={e.id}
                   onClick={() => setActiveEstimateId(e.id)}
@@ -672,6 +771,18 @@ function EstimatePanel({
   }
 
   const editable = estimate.status === "DRAFT";
+  // Tư vấn viên đánh dấu hoàn thành hạng mục thay kỹ thuật viên.
+  const canCompleteLine = can("SERVICE_LINE_COMPLETE_FORCE");
+  // Báo giá chỉ xoá được khi khách chưa quyết định (DRAFT / PENDING_APPROVAL).
+  // Báo giá ban đầu đã dùng để sửa xe thì backend sẽ từ chối — nên ẩn nút
+  // cho trường hợp đó để tránh bấm nhầm.
+  const deletable =
+    can("ESTIMATE_DELETE") &&
+    (estimate.status === "DRAFT" || estimate.status === "PENDING_APPROVAL") &&
+    (estimate.type === "SUPPLEMENTARY" ||
+      !["IN_PROGRESS", "COMPLETED", "PENDING_PAYMENT", "CLOSED"].includes(
+        workOrder.status,
+      ));
   const pendingItems = [
     ...estimate.serviceLines
       .filter((l) => l.status === "PENDING")
@@ -723,6 +834,30 @@ function EstimatePanel({
           <Button variant="outline" size="sm" onClick={() => void onChanged()}>
             <IconRefresh size={13} />
           </Button>
+          {deletable && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-red-600 border-red-200 hover:bg-red-50"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    `Xoá báo giá ${estimate.code}?\n\n` +
+                      "Toàn bộ hạng mục dịch vụ và phụ tùng trong báo giá này sẽ bị xoá vĩnh viễn.",
+                  )
+                )
+                  return;
+                void act(
+                  () => estimateApi.delete(estimate.id),
+                  "Đã xoá báo giá",
+                );
+              }}
+              title="Xoá báo giá"
+            >
+              <IconTrash size={13} />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -805,6 +940,24 @@ function EstimatePanel({
                   <span className="font-semibold text-xs">
                     {fmtMoney(line.totalPrice)}
                   </span>
+                  {canCompleteLine &&
+                    workOrder.status === "IN_PROGRESS" &&
+                    (line.status === "APPROVED" ||
+                      line.status === "IN_PROGRESS") && (
+                      <button
+                        onClick={() =>
+                          void act(
+                            () =>
+                              workOrderServiceLineApi.completeForce(line.id),
+                            "Đã hoàn thành hạng mục thay kỹ thuật viên",
+                          )
+                        }
+                        className="p-1 rounded-md hover:bg-green-50 text-ink-muted hover:text-green-600"
+                        title="Hoàn thành hạng mục thay kỹ thuật viên"
+                      >
+                        <IconCheck size={13} />
+                      </button>
+                    )}
                   {editable && can("ESTIMATE_UPDATE") && (
                     <button
                       onClick={() =>

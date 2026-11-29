@@ -15,6 +15,8 @@ public interface WorkOrderPartLineRepository extends JpaRepository<WorkOrderPart
 
     List<WorkOrderPartLine> findByEstimate_IdOrderByCreatedAtAsc(UUID estimateId);
 
+    void deleteAllByEstimate_Id(UUID estimateId);
+
     Optional<WorkOrderPartLine> findByIdAndEstimate_Id(UUID id, UUID estimateId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

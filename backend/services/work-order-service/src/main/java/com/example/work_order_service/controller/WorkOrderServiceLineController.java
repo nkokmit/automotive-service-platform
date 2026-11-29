@@ -87,6 +87,20 @@ public class WorkOrderServiceLineController {
         return ApiResponse.success(service.start(serviceLineId, jwt));
     }
 
+    @PostMapping("/api/work-order-service-lines/{serviceLineId}/complete-force")
+    @PreAuthorize("hasAuthority('SERVICE_LINE_COMPLETE_FORCE')")
+    @Operation(summary = "Hoàn thành service line thay kỹ thuật viên",
+            description = "Dành cho tư vấn viên: đánh dấu hoàn thành hạng mục dịch vụ của kỹ thuật viên "
+                    + "được phân công mà chưa cập nhật. Chuyển APPROVED hoặc IN_PROGRESS sang COMPLETED. "
+                    + "Quyền: SERVICE_LINE_COMPLETE_FORCE. Lỗi: 404 (6103), 409 (6106).")
+    public ApiResponse<AssignedServiceLineResponse> completeForce(
+            @PathVariable UUID serviceLineId,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ApiResponse.success("Hoàn thành hạng mục thành công",
+                service.completeForce(serviceLineId, jwt));
+    }
+
     @PostMapping("/api/work-order-service-lines/{serviceLineId}/complete")
     @PreAuthorize("hasAuthority('SERVICE_LINE_COMPLETE')")
     @Operation(summary = "Hoàn thành service line",

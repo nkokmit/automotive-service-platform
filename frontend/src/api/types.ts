@@ -711,6 +711,8 @@ export interface EstimateSummaryResponse {
   /** DRAFT | PENDING_APPROVAL | APPROVED | REJECTED… */
   status: string;
   totalAmount: number;
+  /** ISO timestamp — dùng để sắp xếp báo giá mới nhất lên đầu. */
+  createdAt?: string;
 }
 
 /** Khớp WorkOrderStatusHistoryResponse.java */

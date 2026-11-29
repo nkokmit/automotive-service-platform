@@ -1,9 +1,13 @@
 /**
  * Hiển thị mã hóa đơn / phiếu sửa chữa theo cách đọc được cho khách hàng.
  *
- * Backend vẫn sinh mã dài dạng `INV-<uuid>` và `WO-<uuid>`. Do đó không đổi
- * database, chỉ đổi cách hiển thị ở UI: phần chính là chuỗi ngày tháng
- * ("Hóa đơn ngày 28/11/2026"), mã gốc được giữ lại để đối soát với xưởng.
+ * Backend sinh mã theo quy luật `<TIỀN TỐ>-<yyyyMMdd>-<số thứ tự>`:
+ *   - `WO-20261129-0001`  → phiếu sửa chữa
+ *   - `EST-20261129-0001` → báo giá
+ *   - `INV-20261129-0001` → hóa đơn
+ *
+ * Mã đã ngắn và dễ đọc nên hiển thị trực tiếp; phần chính vẫn là nhãn theo
+ * ngày ("Hóa đơn ngày 28/11/2026") để khách dễ nhận ra chứng từ cần xem.
  */
 import { formatDateVN } from "./format";
 
@@ -28,13 +32,18 @@ export function friendlyDocLabel(
 }
 
 /**
- * Mã rút gọn từ mã đầy đủ, ví dụ `INV-3f2b1c4d-...` → `INV-3f2b`.
+ * Mã rút gọn để hiển thị.
  *
- * <p>Chỉ lấy phần định danh theo dấu `-`, bỏ qua phần UUID còn lại.
+ * <p>Mã mới (`WO-20261129-0001`) đã vừa đủ ngắn nên giữ nguyên. Mã cũ sinh
+ * từ UUID (`WO-3f2b1c4d-…`) vẫn còn trong dữ liệu lịch sử nên được rút gọn
+ * lại cho dễ đọc.
  */
 export function shortCode(code?: string | null): string {
   if (!code) return "";
   const trimmed = code.trim();
+  // Mã theo quy luật mới: giữ nguyên.
+  if (/^[A-Z]{2,4}-\d{8}-\d{4,}$/.test(trimmed)) return trimmed;
+  // Mã cũ dạng UUID: chỉ lấy phần định danh theo dấu `-`.
   const dash = trimmed.indexOf("-");
   if (dash <= 0 || dash === trimmed.length - 1) return trimmed;
   return trimmed.slice(0, dash + 5);

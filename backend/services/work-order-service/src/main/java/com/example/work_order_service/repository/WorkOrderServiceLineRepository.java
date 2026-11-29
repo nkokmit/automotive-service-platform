@@ -17,6 +17,8 @@ public interface WorkOrderServiceLineRepository extends JpaRepository<WorkOrderS
 
     List<WorkOrderServiceLine> findByEstimate_IdOrderByCreatedAtAsc(UUID estimateId);
 
+    void deleteAllByEstimate_Id(UUID estimateId);
+
     List<WorkOrderServiceLine> findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(UUID workOrderId);
 
     @Query("""

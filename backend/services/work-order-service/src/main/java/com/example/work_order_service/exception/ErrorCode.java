@@ -10,6 +10,10 @@ public enum ErrorCode {
     INVALID_WORK_ORDER_STATUS_TRANSITION(6002, "Chuyển trạng thái Work Order không hợp lệ", HttpStatus.CONFLICT),
     WORK_ORDER_FEEDBACK_ALREADY_EXISTS(6003, "Work Order đã được đánh giá", HttpStatus.CONFLICT),
     FEEDBACK_NOT_FOUND(6004, "Không tìm thấy đánh giá", HttpStatus.NOT_FOUND),
+    WORK_ORDER_NOT_DELETABLE(6005, "Không thể xoá Work Order ở trạng thái hiện tại",
+            HttpStatus.CONFLICT),
+    WORK_ORDER_HAS_INVOICE(6006, "Work Order đã phát hành hóa đơn nên không thể xoá",
+            HttpStatus.CONFLICT),
 
     // Estimate và các dòng báo giá (61xx)
     ESTIMATE_NOT_FOUND(6101, "Không tìm thấy Estimate", HttpStatus.NOT_FOUND),
