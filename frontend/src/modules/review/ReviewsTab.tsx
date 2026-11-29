@@ -10,6 +10,7 @@ import ReviewFormModal, {
   type ReviewFormTarget,
 } from "./ReviewFormModal";
 import StarRating from "./StarRating";
+import { friendlyDocLabel, shortCode } from "../../utils/docCode";
 
 export default function ReviewsTab() {
   const t = useToast();
@@ -48,6 +49,7 @@ export default function ReviewsTab() {
     setTarget({
       workOrderId: item.workOrderId,
       workOrderCode: item.workOrderCode,
+      workOrderCreatedAt: item.workOrderCreatedAt,
     });
   };
 
@@ -132,10 +134,17 @@ export default function ReviewsTab() {
               </div>
               <div className="min-w-0">
                 <div className="font-semibold text-ink">
-                  Phiếu sửa chữa {item.workOrderCode}
+                  {friendlyDocLabel(
+                    "workOrder",
+                    item.workOrderCreatedAt,
+                    item.workOrderCode,
+                  )}
                 </div>
                 <div className="text-xs text-ink-muted mt-0.5">
-                  Đã hoàn tất — hãy cho chúng tôi biết trải nghiệm của bạn
+                  Mã phiếu:{" "}
+                  <span className="font-mono">{shortCode(item.workOrderCode)}</span>
+                  {" · "}Đã hoàn tất — hãy cho chúng tôi biết trải nghiệm
+                  của bạn
                 </div>
               </div>
             </div>

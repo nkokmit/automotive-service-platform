@@ -136,9 +136,18 @@ function endOfDayInstant(iso: string): string {
   return `${iso}T23:59:59Z`;
 }
 
-/** `HH:mm:ss` → `HH:mm`. */
+/**
+ * ISO instant → giờ địa phương `HH:mm`.
+ *
+ * <p>Backend trả `Instant` (UTC) theo chuẩn ISO-8601 (`2026-11-23T01:00:00Z`).
+ * Phải quy đổi qua `Date` để hiển thị đúng giờ địa phương — cắt chuỗi thẳng
+ * sẽ ra phần ngày chứ không phải giờ.
+ */
 function shortTime(iso: string): string {
-  return (iso ?? "").slice(0, 5);
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 // =========================
@@ -180,7 +189,17 @@ export default function AdminStaffSchedule() {
 
   // ── Form lịch định kỳ ───────────────────────────────────────────────────
   const [weeklyOpen, setWeeklyOpen] = useState(false);
-  const [weeklyEffectiveFrom, setWeeklyEffectiveFrom] = useState(todayIso());
+  /**
+   * Ngày bắt đầu hiệu lực — mặc định là **đầu tuần** (Thứ Hai) của hôm nay.
+   *
+   * <p>Lý do: lịch định kỳ là lịch "lặp theo tuần". Nếu bắt đầu từ hôm nay
+   * (giữa tuần) thì các ngày đã qua trong tuần hiện tại vẫn giữ lịch cũ →
+   * người dùng thấy bảng "Lịch thực tế" không khớp với "Lịch định kỳ" vừa
+   * lưu. Bắt đầu từ đầu tuần thì lịch áp dụng đồng nhất cho cả tuần.
+   */
+  const [weeklyEffectiveFrom, setWeeklyEffectiveFrom] = useState(() =>
+    startOfWeek(todayIso()),
+  );
   const [weeklyEffectiveTo, setWeeklyEffectiveTo] = useState("");
   /** Map `DAY → shiftIds[]`. */
   const [weekly, setWeekly] = useState<Record<string, string[]>>({});
@@ -258,19 +277,32 @@ export default function AdminStaffSchedule() {
     void load();
   }, [load]);
 
-  /** Nhóm lịch định kỳ theo thứ trong tuần. */
+  /**
+   * Nhom lich dinh ky theo thu trong tuan — CHI giu nhung doan hieu luc
+   * trong khoang ngay dang xem.
+   *
+   * <p>Backend tra ve TAT CA cac doan hieu luc (ke ca nhung doan da het han
+   * trong qua khu). Neu gom tat ca vao cung mot danh sach thi ca bi hien
+   * trung (VD: CA-SANG cu + CA-SANG moi) va mau thu tran khop voi bang
+   * "Lich thuc te". Chi giu doan con hieu luc trong [fromDate, toDate] thi
+   * phan "Lich dinh ky" phan anh dung nhung gi bang "Lich thuc te" hien thi.
+   */
   const weeklyByDay = useMemo(() => {
     const map: Record<string, StaffRecurringScheduleResponse[]> = {};
     for (const r of recurring) {
+      const startsBeforeRangeEnd = r.effectiveFrom <= toDate;
+      const endsAfterRangeStart =
+        r.effectiveTo === null || r.effectiveTo >= fromDate;
+      if (!startsBeforeRangeEnd || !endsAfterRangeStart) continue;
       (map[r.dayOfWeek] ??= []).push(r);
     }
     return map;
-  }, [recurring]);
+  }, [recurring, fromDate, toDate]);
 
-  /** Ca đang dùng trong lịch định kỳ của một ngày trong tuần. */
+  /** Ca dang dung trong lich dinh ky cua mot ngay trong tuan (khong trung id). */
   const recurringShiftIdsOf = useCallback(
     (dayOfWeek: string) =>
-      (weeklyByDay[dayOfWeek] ?? []).map((r) => r.shiftId),
+      Array.from(new Set((weeklyByDay[dayOfWeek] ?? []).map((r) => r.shiftId))),
     [weeklyByDay],
   );
 
@@ -294,7 +326,9 @@ export default function AdminStaffSchedule() {
       init[day] = recurringShiftIdsOf(day);
     }
     setWeekly(init);
-    setWeeklyEffectiveFrom(todayIso());
+    // Mặc định hiệu lực từ **đầu tuần** để lịch định kỳ áp dụng đồng nhất
+    // cho cả tuần (xem ghi chú ở `weeklyEffectiveFrom`).
+    setWeeklyEffectiveFrom(startOfWeek(todayIso()));
     setWeeklyEffectiveTo("");
     setWeeklyOpen(true);
   }, [recurringShiftIdsOf]);
@@ -344,9 +378,15 @@ export default function AdminStaffSchedule() {
     if (!staffId) return;
     setSavingWeekly(true);
     try {
-      // PUT với danh sách rỗng — backend coi là thay thế toàn bộ bằng rỗng.
+      // PUT với danh sách rỗng — backend coi là "xoá mọi lịch chạm vào
+      // khoảng hiệu lực".
+      //
+      // QUAN TRỌNG: `effectiveFrom` phải là ngày sớm nhất có thể (vô thời hạn
+      // về phía quá khứ) để xoá **toàn bộ** lịch định kỳ. Nếu để mặc định là
+      // hôm nay thì lịch cũ trước hôm nay vẫn còn nguyên → người dùng bấm
+      // "Xoá lịch định kỳ" nhưng bảng "Lịch thực tế" không đổi.
       const saved = await staffScheduleApi.replaceRecurringSchedules(staffId, {
-        effectiveFrom: weeklyEffectiveFrom,
+        effectiveFrom: "1970-01-01",
         weeklySchedules: [],
       });
       setRecurring(saved);
@@ -358,7 +398,7 @@ export default function AdminStaffSchedule() {
     } finally {
       setSavingWeekly(false);
     }
-  }, [staffId, weeklyEffectiveFrom, t, load]);
+  }, [staffId, t, load]);
 
   // ── Ngày nghỉ ───────────────────────────────────────────────────────────
   const openAbsenceEditor = useCallback(
@@ -646,7 +686,8 @@ export default function AdminStaffSchedule() {
                       <div className="text-[11px] text-ink-muted">—</div>
                     ) : (
                       <div className="space-y-1">
-                        {list.map((r) => (
+                        {Array.from(new Map(list.map((r) => [r.shiftId, r])).values()).map(
+                          (r) => (
                           <div
                             key={r.scheduleId}
                             className="text-[11px] flex items-center gap-1.5"
@@ -659,7 +700,8 @@ export default function AdminStaffSchedule() {
                               {shiftById[r.shiftId]?.name}
                             </span>
                           </div>
-                        ))}
+                          ),
+                        )}
                       </div>
                     )}
                     {list[0]?.effectiveFrom && (

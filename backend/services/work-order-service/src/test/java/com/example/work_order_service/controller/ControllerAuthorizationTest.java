@@ -12,26 +12,35 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ControllerAuthorizationTest {
 
+    private static final Pattern QUOTED_PERMISSION = Pattern.compile("'([A-Z_]+)'");
+
     private static final Set<String> WORK_ORDER_PERMISSIONS = Set.of(
             "WORK_ORDER_READ",
+            "STAFF_SCHEDULE_READ",
             "WORK_ORDER_CREATE",
             "WORK_ORDER_DIAGNOSIS_START",
             "WORK_ORDER_COMPLETE",
+            "WORK_ORDER_COMPLETE_FORCE",
             "WORK_ORDER_CANCEL",
+            "WORK_ORDER_DELETE",
             "ESTIMATE_READ",
             "ESTIMATE_CREATE",
             "ESTIMATE_UPDATE",
+            "ESTIMATE_DELETE",
             "ESTIMATE_SUBMIT",
             "ESTIMATE_DECISION_RECORD",
             "SERVICE_LINE_ASSIGN",
             "SERVICE_LINE_READ_ASSIGNED",
             "SERVICE_LINE_START",
             "SERVICE_LINE_COMPLETE",
+            "SERVICE_LINE_COMPLETE_FORCE",
             "PART_ISSUE",
             "PART_RELEASE");
 
@@ -46,20 +55,31 @@ class ControllerAuthorizationTest {
         Set<String> actualPermissions = API_CONTROLLERS.stream()
                 .flatMap(controller -> Arrays.stream(controller.getDeclaredMethods()))
                 .filter(ControllerAuthorizationTest::isApiEndpoint)
-                .map(this::requiredPermission)
+                .flatMap(method -> requiredPermissions(method).stream())
                 .collect(java.util.stream.Collectors.toSet());
 
         assertThat(actualPermissions).containsExactlyInAnyOrderElementsOf(WORK_ORDER_PERMISSIONS);
     }
 
-    private String requiredPermission(Method method) {
+    /**
+     * Đọc các quyền từ {@code hasAuthority('X')} hoặc {@code hasAnyAuthority('X', 'Y', ...)}.
+     */
+    private Set<String> requiredPermissions(Method method) {
         PreAuthorize authorization = method.getAnnotation(PreAuthorize.class);
         assertThat(authorization)
                 .as("%s.%s must have method-level permission authorization",
                         method.getDeclaringClass().getSimpleName(), method.getName())
                 .isNotNull();
-        assertThat(authorization.value()).matches("hasAuthority\\('[A-Z_]+'\\)");
-        return authorization.value().substring("hasAuthority('".length(), authorization.value().length() - 2);
+        String expression = authorization.value();
+        assertThat(expression).matches(
+                "hasAuthority\\('[A-Z_]+'\\)|hasAnyAuthority\\('[A-Z_]+'(, '[A-Z_]+')*\\)");
+
+        Matcher matcher = QUOTED_PERMISSION.matcher(expression);
+        Set<String> permissions = new java.util.LinkedHashSet<>();
+        while (matcher.find()) {
+            permissions.add(matcher.group(1));
+        }
+        return permissions;
     }
 
     private static boolean isApiEndpoint(Method method) {

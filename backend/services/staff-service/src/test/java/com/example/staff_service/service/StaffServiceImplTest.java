@@ -39,7 +39,7 @@ class StaffServiceImplTest {
 
     @Test
     void createStaffRejectsDuplicateEmployeeCode() {
-        StaffCreateRequest request = new StaffCreateRequest(null, "EMP-001", "Nguyen Van A", null, null, null, null);
+        StaffCreateRequest request = new StaffCreateRequest(null, "EMP-001", "Nguyen Van A", null, null, null, null, null);
         given(staffMemberRepository.countByEmployeeCodeIncludingDeleted("EMP-001")).willReturn(1L);
 
         assertThatThrownBy(() -> staffService.createStaff(request))
@@ -53,7 +53,7 @@ class StaffServiceImplTest {
     void createStaffRejectsUserAlreadyLinkedToAnotherStaff() {
         UUID userId = UUID.randomUUID();
         StaffCreateRequest request = new StaffCreateRequest(
-                userId, "EMP-002", "Nguyen Van B", null, null, null, null);
+                userId, "EMP-002", "Nguyen Van B", null, null, null, null, null);
         given(staffMemberRepository.countByEmployeeCodeIncludingDeleted("EMP-002")).willReturn(0L);
         given(staffMemberRepository.countByUserIdIncludingDeleted(userId.toString())).willReturn(1L);
 
@@ -80,7 +80,7 @@ class StaffServiceImplTest {
         UUID userId = UUID.randomUUID();
         StaffMember staffMember = StaffMember.builder().id(UUID.randomUUID()).userId(userId).build();
         StaffResponse response = new StaffResponse(
-                staffMember.getId(), userId, "EMP-003", "Nguyen Van C", null, null, null, true, null, null);
+                staffMember.getId(), userId, "EMP-003", "Nguyen Van C", null, null, null, true, true, null, null);
         given(staffMemberRepository.findByUserId(userId)).willReturn(Optional.of(staffMember));
         given(staffMapper.toStaffResponse(staffMember)).willReturn(response);
 

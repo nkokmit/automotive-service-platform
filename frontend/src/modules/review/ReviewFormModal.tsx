@@ -2,6 +2,7 @@ import { useState } from "react";
 import { IconClose, IconWrench } from "../../components/icons";
 import Button from "../../components/Button";
 import StarRating from "./StarRating";
+import { friendlyDocLabel } from "../../utils/docCode";
 
 /** Nhãn mô tả mức điểm — giúp khách hiểu mình đang chọn gì. */
 const RATING_LABELS: Record<number, string> = {
@@ -18,6 +19,8 @@ const MAX_COMMENT_LENGTH = 1000;
 export interface ReviewFormTarget {
   workOrderId: string;
   workOrderCode: string;
+  /** ISO-8601 — ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
+  workOrderCreatedAt?: string;
 }
 
 export default function ReviewFormModal({
@@ -63,10 +66,11 @@ export default function ReviewFormModal({
           <div>
             <h3 className="font-semibold text-ink">Đánh giá trải nghiệm</h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Phiếu sửa chữa{" "}
-              <span className="font-mono font-medium text-ink">
-                {target.workOrderCode}
-              </span>
+              {friendlyDocLabel(
+                "workOrder",
+                target.workOrderCreatedAt,
+                target.workOrderCode,
+              )}
             </p>
           </div>
           <button

@@ -7,10 +7,12 @@ import {
   IconEdit,
   IconTrash,
   IconEye,
+  IconEyeOff,
   IconClose,
   IconCheck,
   IconMore,
   IconCopy,
+  IconRefresh,
 } from "./icons";
 import Card from "./Card";
 import Button from "./Button";
@@ -45,6 +47,13 @@ export interface AdminTableProps<T extends { id: string }> {
   /** Tên trường dùng cho tìm kiếm (VD: "name") */
   searchKey?: keyof T;
   /**
+   * Nhiều trường cùng lúc được tìm (VD: ca làm việc tìm theo "mã" và "tên").
+   *
+   * <p>Khi có, `searchKey` bị bỏ qua. Tìm kiếm vẫn chạy ở client trên tập dữ
+   * liệu đã tải — hợp với các danh sách nhỏ (ca làm việc, nhóm danh mục).
+   */
+  searchKeys?: (keyof T)[];
+  /**
    * Placeholder của ô tìm kiếm trong bảng.
    *
    * <p>Mặc định `Tìm {title.toLowerCase()}...`. Dùng khi tiêu đề bảng không
@@ -69,6 +78,15 @@ export interface AdminTableProps<T extends { id: string }> {
   }[];
   /** Add button label + handler */
   addLabel?: string;
+  /**
+   * Nút "Làm mới" ở góc phải header.
+   *
+   * <p>Các trang dùng `AdminTable` làm bảng duy nhất sẽ có nút làm mới đặt
+   * cạnh nút thêm — đồng nhất với các trang tự dựng bảng.
+   */
+  onRefresh?: () => void;
+  /** Đang tải lại — quay spinner trên nút làm mới. */
+  refreshing?: boolean;
   /**
    * Giá trị khởi tạo cho form khi bấm "Thêm mới".
    *
@@ -97,6 +115,38 @@ export interface AdminTableProps<T extends { id: string }> {
    */
   onDelete?: (row: T) => void | T | Promise<void | T>;
   onView?: (row: T) => void;
+  /**
+   * Bật/tắt trạng thái hiển thị của một dòng.
+   *
+   * <p>Dùng cho các bản ghi có cờ `isActive` (dịch vụ, phụ tùng, nhà cung cấp):
+   * nút bật/tắt được vẽ ở cột "Hành động" để admin không phải mở form sửa.
+   *
+   * <p>Chỉ cần truyền khi admin **được phép ghi** — nếu không thì nút hiện ra
+   * mà bấm xong không có tác dụng.
+   */
+  toggleActive?: {
+    /** Trạng thái hiện tại của dòng (`true` = đang hiển thị). */
+    isActive: (row: T) => boolean;
+    /**
+     * Đổi trạng thái — nhận giá trị `next` cần đặt.
+     *
+     * <p>Nếu trả về bản ghi đã cập nhật thì dòng trong bảng được thay thế;
+     * nếu trả về `void` thì AdminTable tự cập nhật cờ `isActive` nếu dòng có
+     * trường đó.
+     */
+    toggle: (row: T, next: boolean) => void | T | Promise<void | T>;
+    /** Nhãn nút khi dòng đang ẩn (mặc định "Hiện lại"). */
+    showLabel?: string;
+    /** Nhãn nút khi dòng đang hiển thị (mặc định "Ẩn"). */
+    hideLabel?: string;
+    /**
+     * Không hiện toast mặc định của `AdminTable`.
+     *
+     * <p>Dùng khi page cha đã tự hiện toast với ngữ ngữ riêng (VD: ca làm
+     * việc dùng "Tạm ngưng ca" / "Kích hoạt ca" thay vì "Ẩn" / "Hiển thị").
+     */
+    silent?: boolean;
+  };
   /**
    * Nhân bản một dòng.
    *
@@ -133,10 +183,13 @@ export function AdminTable<T extends { id: string }>({
   data,
   columns,
   searchKey,
+  searchKeys,
   searchPlaceholder,
   filters = [],
   serverFilters = [],
   addLabel = "Thêm mới",
+  onRefresh,
+  refreshing = false,
   initialValues,
   openAddSignal,
   form,
@@ -145,6 +198,7 @@ export function AdminTable<T extends { id: string }>({
   onDelete,
   onView,
   onDuplicate,
+  toggleActive,
   emptyMessage = "Không có dữ liệu phù hợp.",
   readOnly = false,
   onRowsChange,
@@ -188,10 +242,20 @@ export function AdminTable<T extends { id: string }>({
 
   // Filter + search
   const filtered = rows.filter((row) => {
-    // Search
-    if (search && searchKey) {
-      const value = String(row[searchKey] ?? "").toLowerCase();
-      if (!value.includes(search.toLowerCase())) return false;
+    // Search — theo một hoặc nhiều trường.
+    if (search) {
+      const keys = searchKeys?.length
+        ? searchKeys
+        : searchKey
+          ? [searchKey]
+          : [];
+      if (keys.length > 0) {
+        const q = search.toLowerCase();
+        const hit = keys.some((k) =>
+          String(row[k] ?? "").toLowerCase().includes(q),
+        );
+        if (!hit) return false;
+      }
     }
     // Filter
     if (activeFilter !== "all") {
@@ -289,6 +353,42 @@ export function AdminTable<T extends { id: string }>({
     t.success(`Đã xoá "${label}"`);
   };
 
+  /** Bật/tắt trạng thái hiển thị của dòng (dịch vụ / phụ tùng / nhà cung cấp). */
+  const toggleRowActive = async (row: T) => {
+    if (!toggleActive) return;
+    const next = !toggleActive.isActive(row);
+    const label = String(
+      (row as Record<string, unknown>)["name"] ?? row.id,
+    );
+    try {
+      const result = await toggleActive.toggle(row, next);
+      if (result && typeof result === "object" && "id" in result) {
+        updateRows((prev) => prev.map((r) => (r.id === row.id ? result : r)));
+      } else {
+        // Không có bản ghi mới → tự cập nhật cờ `isActive` nếu dòng có trường.
+        updateRows((prev) =>
+          prev.map((r) =>
+            r.id === row.id && "isActive" in (r as object)
+              ? { ...r, isActive: next }
+              : r,
+          ),
+        );
+      }
+      if (!toggleActive.silent) {
+        t.success(
+          next
+            ? `Đã hiển thị "${label}"`
+            : `Đã ẩn "${label}"`,
+        );
+      }
+    } catch (err) {
+      t.error(
+        err instanceof Error
+          ? err.message
+          : `Không đổi được trạng thái "${label}"`,
+      );
+    }
+  };
   /** Nhân bản một dòng (More actions → Nhân bản). */
   const duplicateRow = async (row: T) => {
     const label = String((row as Record<string, unknown>)["name"] ?? row.id);
@@ -337,12 +437,20 @@ export function AdminTable<T extends { id: string }>({
             <p className="text-sm text-ink-muted mt-1">{subtitle}</p>
           )}
         </div>
-        {!readOnly && (
-          <Button onClick={handleAddClick}>
-            <IconPlus size={16} />
-            {addLabel}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {onRefresh && (
+            <Button variant="outline" size="sm" onClick={onRefresh}>
+              <IconRefresh size={14} className={refreshing ? "animate-spin" : ""} />
+              Làm mới
+            </Button>
+          )}
+          {!readOnly && (
+            <Button onClick={handleAddClick}>
+              <IconPlus size={16} />
+              {addLabel}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Search + Filters bar */}
@@ -459,6 +567,16 @@ export function AdminTable<T extends { id: string }>({
                           onEdit={() => handleEditClick(row)}
                           onDelete={() => handleDeleteClick(row)}
                           onDuplicate={() => void duplicateRow(row)}
+                          toggleActive={
+                            toggleActive
+                              ? {
+                                  active: toggleActive.isActive(row),
+                                  onToggle: () => void toggleRowActive(row),
+                                  showLabel: toggleActive.showLabel,
+                                  hideLabel: toggleActive.hideLabel,
+                                }
+                              : undefined
+                          }
                         />
                       </td>
                     )}
@@ -591,11 +709,18 @@ function RowActions({
   onEdit,
   onDelete,
   onDuplicate,
+  toggleActive,
 }: {
   onView?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onDuplicate?: () => void;
+  toggleActive?: {
+    active: boolean;
+    onToggle: () => void;
+    showLabel?: string;
+    hideLabel?: string;
+  };
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -637,6 +762,24 @@ function RowActions({
           title="Sửa"
         >
           <IconEdit size={15} />
+        </button>
+      )}
+      {toggleActive && (
+        <button
+          onClick={toggleActive.onToggle}
+          className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary"
+          title={
+            toggleActive.active
+              ? (toggleActive.hideLabel ?? "Ẩn")
+              : (toggleActive.showLabel ?? "Hiện lại")
+          }
+          aria-label={
+            toggleActive.active
+              ? (toggleActive.hideLabel ?? "Ẩn")
+              : (toggleActive.showLabel ?? "Hiện lại")
+          }
+        >
+          {toggleActive.active ? <IconEyeOff size={15} /> : <IconEye size={15} />}
         </button>
       )}
       {onDelete && (
@@ -696,6 +839,26 @@ function RowActions({
             >
               <IconEye size={14} /> Xem chi tiết
             </button>
+            {toggleActive && (
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  toggleActive.onToggle();
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-bgsoft"
+              >
+                {toggleActive.active ? (
+                  <>
+                    <IconEyeOff size={14} /> {toggleActive.hideLabel ?? "Ẩn"}
+                  </>
+                ) : (
+                  <>
+                    <IconEye size={14} /> {toggleActive.showLabel ?? "Hiện lại"}
+                  </>
+                )}
+              </button>
+            )}
             <div className="h-px bg-ink/8 my-1" />
             <button
               role="menuitem"

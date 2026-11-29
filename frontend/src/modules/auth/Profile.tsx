@@ -6,12 +6,9 @@ import {
   IconCar,
   IconCheckCircle,
   IconClock,
-  IconArrowRight,
-  IconNote,
   IconShield,
   IconStar,
   IconCash,
-  IconTruck,
   IconClose,
   IconRefresh,
   IconArrowLeft,
@@ -24,7 +21,6 @@ import Card from "../../components/Card";
 import Avatar from "../../components/Avatar";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
-import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
 import { useAuth } from "../../data/authStore";
 import type {
@@ -43,27 +39,13 @@ import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import ReviewsTab from "../review/ReviewsTab";
 import { GARAGE } from "../../config/garage";
 import UnifiedProfileForm from "./UnifiedProfileForm";
-import {
-  buildMyVehicles,
-  vehicleLabel,
-  type MyVehicle,
-} from "./myVehicles";
-import {
-  formatCompactVND,
-  formatDateVN,
-  formatFullVND,
-} from "../../utils/format";
+import { formatCompactVND, formatFullVND } from "../../utils/format";
+import { friendlyDocLabel, shortCode } from "../../utils/docCode";
 
 // =========================
 // Tab definitions
 // =========================
-type TabId =
-  | "info"
-  | "bookings"
-  | "history"
-  | "reviews"
-  | "invoices"
-  | "vehicles";
+type TabId = "info" | "bookings" | "history" | "reviews" | "invoices";
 
 const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "info", label: "Thông tin", icon: <IconUser size={18} /> },
@@ -71,7 +53,6 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "history", label: "Bảo dưỡng", icon: <IconWrench size={18} /> },
   { id: "reviews", label: "Đánh giá", icon: <IconStar size={18} /> },
   { id: "invoices", label: "Hóa đơn", icon: <IconCash size={18} /> },
-  { id: "vehicles", label: "Xe của tôi", icon: <IconCar size={18} /> },
 ];
 
 /**
@@ -108,10 +89,6 @@ export default function Profile() {
   // Pre-fetch per-user data.
   // Hook phải nằm TRƯỚC early-return để không vi phạm rules of hooks
   // (user có thể trở thành null sau khi logout → số hook thay đổi giữa các lần render).
-  //
-  // Danh sách xe KHÔNG pre-fetch ở đây: `VehiclesTab` tự tải
-  // `GET /api/service-history/me` và gom thành danh sách xe. Xem
-  // `myVehicles.ts` để hiểu vì sao không có endpoint "xe của tôi".
 
   // Số liệu tổng quan: lịch hẹn + tổng chi tiêu.
   const [bookingsCount, setBookingsCount] = useState(0);
@@ -144,9 +121,17 @@ export default function Profile() {
       try {
         const page = await customerVehicleApi.getMyServiceHistory(0, 100);
         if (cancelled) return;
-        setVehiclesCount(buildMyVehicles(page.items ?? []).length);
+        // Backend đã bỏ khái niệm "xe của khách" (không có `vehicles.customer_id`),
+        // nên số xe chỉ suy ra từ các lần khách mang xe đến tiếp nhận: đếm
+        // theo `vehicleId` để không đếm trùng mỗi lần bảo dưỡng.
+        const distinctVehicles = new Set(
+          (page.items ?? [])
+            .map((h) => h.vehicleId)
+            .filter((id): id is string => !!id),
+        );
+        setVehiclesCount(distinctVehicles.size);
       } catch {
-        // Không tải được lịch sử → để 0, tab "Xe của tôi" tự hiển thị lỗi.
+        // Không tải được lịch sử → để 0.
       }
     })();
 
@@ -193,20 +178,11 @@ export default function Profile() {
               className="border-4 border-white/20 shadow-cardHover"
             />
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <h1 className="text-2xl md:text-3xl font-bold">
-                  {user.name}
-                </h1>
-                <TierBadge tier={user.tier} />
-              </div>
-              <div className="text-white/85 text-sm mb-4">
+              <h1 className="text-2xl md:text-3xl font-bold mb-1">
+                {user.name}
+              </h1>
+              <div className="text-white/85 text-sm">
                 {user.email} · {user.phone}
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-white/85">
-                <div className="flex items-center gap-1">
-                  <IconStar size={14} className="text-accent" />
-                  {user.loyaltyPoints.toLocaleString("vi-VN")} điểm thưởng
-                </div>
               </div>
             </div>
             <div className="flex gap-2 shrink-0">
@@ -277,7 +253,6 @@ export default function Profile() {
         {activeTab === "history" && <ServiceHistoryTab />}
         {activeTab === "reviews" && <ReviewsTab />}
         {activeTab === "invoices" && <InvoicesTab />}
-        {activeTab === "vehicles" && <VehiclesTab />}
       </div>
     </div>
   );
@@ -306,21 +281,6 @@ function Stat({
         <div className="font-bold text-lg text-ink">{value}</div>
       </div>
     </div>
-  );
-}
-
-function TierBadge({ tier }: { tier: "Thành viên" | "Bạc" | "Vàng" | "Bạch kim" }) {
-  const styles: Record<typeof tier, string> = {
-    "Thành viên": "bg-white/20 text-white",
-    "Bạc": "bg-gray-300/30 text-white",
-    "Vàng": "bg-accent text-ink",
-    "Bạch kim": "bg-gradient-to-r from-purple-400 to-pink-400 text-white",
-  };
-  return (
-    <span className={["px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide", styles[tier]].join(" ")}>
-      <IconShield size={11} className="inline -mt-0.5 mr-0.5" />
-      {tier}
-    </span>
   );
 }
 
@@ -415,7 +375,7 @@ function InfoTab() {
         </div>
       </div>
 
-      {/* Cột phải: security, tier, trạng thái hồ sơ */}
+      {/* Cột phải: bảo mật + trạng thái hồ sơ khách hàng */}
       <div className="space-y-4">
         <Card>
           <div className="p-5">
@@ -439,24 +399,6 @@ function InfoTab() {
                 <span className="text-xs text-ink-muted">1 thiết bị</span>
               </li>
             </ul>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="p-5">
-            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-              <IconStar size={16} className="text-accent" />
-              Ưu đãi thành viên
-            </h3>
-            <p className="text-sm text-ink-light mb-3">
-              Tích luỹ điểm thưởng qua mỗi lần đặt lịch sửa chữa. Đổi điểm
-              lấy voucher, giảm giá dịch vụ hoặc ưu đãi bảo dưỡng định kỳ.
-            </p>
-            <Link to="/services">
-              <Button variant="outline" size="sm" fullWidth>
-                Khám phá ưu đãi <IconArrowRight size={14} />
-              </Button>
-            </Link>
           </div>
         </Card>
 
@@ -1081,7 +1023,7 @@ function InvoicesTab() {
     setDetail(null);
     setDetailLoading(true);
     try {
-      setDetail(await billingApi.getInvoice(inv.id));
+      setDetail(await billingApi.getMyInvoice(inv.id));
     } catch (err) {
       t.error(
         err instanceof Error ? err.message : "Không tải được chi tiết hóa đơn",
@@ -1141,10 +1083,14 @@ function InvoicesTab() {
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-1">
-                <span className="font-mono font-bold text-primary">{inv.code}</span>
+                <span className="font-bold text-primary">
+                  {friendlyDocLabel("invoice", inv.issuedAt, inv.code)}
+                </span>
                 <InvoiceStatusBadge status={inv.status} />
               </div>
               <div className="text-xs text-ink-muted">
+                Mã: <span className="font-mono">{shortCode(inv.code)}</span>
+                {" · "}
                 Phát hành:{" "}
                 {new Date(inv.issuedAt).toLocaleDateString("vi-VN")}
                 {inv.paidAt &&
@@ -1175,8 +1121,18 @@ function InvoicesTab() {
           >
             <div className="flex items-start justify-between gap-3 border-b border-ink/8 pb-4 mb-4">
               <div>
-                <div className="text-xs text-ink-muted mb-1">Mã hóa đơn</div>
-                <h3 className="font-mono font-bold text-lg">{selected.code}</h3>
+                <div className="text-xs text-ink-muted mb-1">Hóa đơn</div>
+                <h3 className="font-bold text-lg">
+                  {friendlyDocLabel(
+                    "invoice",
+                    selected.issuedAt,
+                    selected.code,
+                  )}
+                </h3>
+                <div className="text-xs text-ink-muted mt-1">
+                  Mã hóa đơn:{" "}
+                  <span className="font-mono">{shortCode(selected.code)}</span>
+                </div>
               </div>
               <button
                 onClick={() => setSelected(null)}
@@ -1290,189 +1246,4 @@ function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
     label: status,
   };
   return <Badge tone={c.tone}>{c.label}</Badge>;
-}
-
-// Tab: Xe của tôi (xe đã từng mang đến xưởng)
-//
-// Nguồn dữ liệu: GET /api/service-history/me — lịch sử bảo dưỡng của CHÍNH
-// người đang đăng nhập, rồi gom theo xe (xem `myVehicles.ts`).
-//
-// Vì sao không có nút "Thêm xe"?
-// --------------------------------
-// Backend đã bỏ khái niệm sở hữu xe: `vehicles.customer_id` bị DROP ở
-// migration V3, và role CUSTOMER không có `VEHICLE_CREATE` / `VEHICLE_UPDATE`
-// (V5 cấp các quyền này cho ADMIN/MANAGER/MECHANIC). Gọi API thêm/sửa xe từ
-// phía khách luôn trả 1403 — nên UI không nên giữ một nút thao tác chắc chắn
-// thất bại. Xe của khách được xưởng ghi nhận khi khách mang đến tiếp nhận.
-function VehiclesTab() {
-  const [vehicles, setVehicles] = useState<MyVehicle[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const page = await customerVehicleApi.getMyServiceHistory(0, 100);
-      setVehicles(buildMyVehicles(page.items ?? []));
-    } catch (err) {
-      setVehicles([]);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Không tải được danh sách xe từ máy chủ",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (loading) {
-    return (
-      <div className="grid sm:grid-cols-2 gap-4">
-        {[1, 2].map((i) => (
-          <div key={i} className="h-48 bg-bgsoft rounded-2xl animate-pulse" />
-        ))}
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card>
-        <div className="p-10 text-center">
-          <p className="font-semibold mb-2">Không tải được danh sách xe</p>
-          <p className="text-sm text-ink-light mb-5">{error}</p>
-          <Button variant="outline" onClick={() => void load()}>
-            <IconRefresh size={14} /> Thử lại
-          </Button>
-        </div>
-      </Card>
-    );
-  }
-
-  if (vehicles.length === 0) {
-    return (
-      <Card>
-        <div className="p-12 text-center">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-bgsoft flex items-center justify-center mb-4">
-            <IconCar size={32} className="text-ink-muted" />
-          </div>
-          <p className="font-semibold text-lg mb-1">Chưa có xe nào</p>
-          <p className="text-sm text-ink-light mb-5 max-w-sm mx-auto">
-            Khi bạn mang xe đến {GARAGE.name}, xe đó sẽ được xưởng ghi nhận và
-            xuất hiện tại đây kèm lịch sử bảo dưỡng.
-          </p>
-          <Link to="/services">
-            <Button>
-              <IconCalendar size={16} />
-              Đặt lịch bảo dưỡng
-            </Button>
-          </Link>
-        </div>
-      </Card>
-    );
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-lg font-bold">
-            Xe đã từng mang đến ({vehicles.length})
-          </h2>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Danh sách dựa trên các lần tiếp nhận xe của bạn tại {GARAGE.name}.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void load()}>
-          <IconRefresh size={14} />
-          Làm mới
-        </Button>
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-4">
-        {vehicles.map((v) => (
-          <Card key={v.id ?? v.plate} className="overflow-hidden">
-            <div className="p-4">
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-ink truncate">
-                    {vehicleLabel(v)}
-                  </h3>
-                  {v.brand || v.model ? (
-                    <div className="text-sm text-ink-light truncate">
-                      {[v.brand, v.model].filter(Boolean).join(" ")}
-                    </div>
-                  ) : null}
-                </div>
-                <span className="font-mono font-bold text-primary bg-primary/10 px-2 py-1 rounded-lg text-xs shrink-0">
-                  {v.plate}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <Info
-                  label="Số lần bảo dưỡng"
-                  value={`${v.serviceCount} lần`}
-                />
-                <Info
-                  label="Odo gần nhất"
-                  value={
-                    v.lastOdometerKm != null
-                      ? `${v.lastOdometerKm.toLocaleString("vi-VN")} km`
-                      : "Chưa ghi nhận"
-                  }
-                />
-                {v.lastServiceDate && (
-                  <Info
-                    label="Bảo dưỡng gần nhất"
-                    value={formatDateVN(v.lastServiceDate)}
-                    full
-                  />
-                )}
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-ink/8 flex gap-2">
-                <Link to="/services" className="flex-1">
-                  <Button variant="outline" size="sm" fullWidth>
-                    Đặt lịch
-                  </Button>
-                </Link>
-                <Link to="/profile?tab=history" className="flex-1">
-                  <Button variant="ghost" size="sm" fullWidth>
-                    <IconWrench size={15} />
-                    Lịch sử
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Info({
-  label,
-  value,
-  full,
-}: {
-  label: string;
-  value: string;
-  full?: boolean;
-}) {
-  return (
-    <div className={full ? "col-span-2" : ""}>
-      <div className="text-[11px] uppercase tracking-wide text-ink-muted mb-0.5">
-        {label}
-      </div>
-      <div className="text-ink font-medium">{value}</div>
-    </div>
-  );
 }

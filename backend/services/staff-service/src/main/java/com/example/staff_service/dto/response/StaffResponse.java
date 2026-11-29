@@ -11,6 +11,7 @@ public record StaffResponse(
         String phone,
         String email,
         String position,
+        Boolean isMechanic,
         Boolean isActive,
         Instant createdAt,
         Instant updatedAt

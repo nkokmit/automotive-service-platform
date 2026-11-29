@@ -391,6 +391,15 @@ export const IconEdit = ({ size, ...p }: IconProps) => (
   </svg>
 );
 
+/** Con mắt có gạch — dùng cho nút "Ẩn" (đưa bản ghi về trạng thái ẩn). */
+export const IconEyeOff = ({ size, ...p }: IconProps) => (
+  <svg {...base(size)} {...p}>
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="m2 2 20 20" />
+  </svg>
+);
+
 /** Trái tim — dùng cho nút thích bình luận. */
 export const IconHeart = ({ size, filled, ...p }: IconProps & { filled?: boolean }) => (
   <svg

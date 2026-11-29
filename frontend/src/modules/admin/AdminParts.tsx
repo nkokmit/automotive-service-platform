@@ -293,6 +293,17 @@ export default function AdminParts() {
           placeholder: "10",
           hint: "Cảnh báo sắp hết khi tồn khả dụng <= mức này.",
         },
+        {
+          key: "isActive",
+          label: "Trạng thái hiển thị",
+          type: "select",
+          options: [
+            { value: "true", label: "Bình thường" },
+            { value: "false", label: "Đã ẩn" },
+          ],
+          modes: ["edit"],
+          hint: "Phụ tùng 'Đã ẩn' sẽ không hiện với khách hàng.",
+        },
       ],
       onSubmit: async (values, initial) => {
         const name = String(values.name ?? "").trim();
@@ -318,7 +329,11 @@ export default function AdminParts() {
             values.minStockLevel === undefined || values.minStockLevel === ""
               ? undefined
               : Number(values.minStockLevel),
-          isActive: initial?.isActive ?? true,
+          // Ô trạng thái chỉ có ở chế độ sửa → giữ nguyên giá trị cũ khi thêm.
+          isActive:
+            values.isActive === undefined
+              ? (initial?.isActive ?? true)
+              : String(values.isActive) === "true",
         };
 
         const saved = initial
@@ -359,6 +374,30 @@ export default function AdminParts() {
     return saved;
   }, []);
 
+  /**
+   * Bật/ẩn phụ tùng ngay tại bảng — không cần mở form sửa.
+   *
+   * <p>Backend `PUT /api/parts/{id}` cần payload đầy đủ nên ta dựng lại từ
+   * dòng hiện tại, chỉ đổi cờ `isActive`.
+   */
+  const handleToggleActive = useCallback(
+    async (row: PartResponse, next: boolean) => {
+      const saved = await inventoryApi.setPartActive(row.id, next, {
+        categoryId: row.categoryId,
+        sku: row.sku,
+        oemCode: row.oemCode ?? null,
+        name: row.name,
+        brand: row.brand ?? null,
+        unit: row.unit || "cái",
+        sellingPrice: Number(row.sellingPrice ?? 0),
+        minStockLevel: Number(row.minStockLevel ?? 0),
+      });
+      notifyCatalogChanged();
+      return saved;
+    },
+    [],
+  );
+
   return (
     <div className="space-y-3">
       {error && (
@@ -398,9 +437,21 @@ export default function AdminParts() {
         ]}
         addLabel="Thêm phụ tùng"
         form={form}
+        onRefresh={() => void load()}
+        refreshing={loading}
         onDelete={handleDelete}
         onDuplicate={(row) => void handleDuplicate(row)}
         readOnly={!canWrite}
+        toggleActive={
+          canWrite
+            ? {
+                isActive: (row) => row.isActive !== false,
+                toggle: (row, next) => handleToggleActive(row, next),
+                hideLabel: "Ẩn phụ tùng",
+                showLabel: "Hiện phụ tùng",
+              }
+            : undefined
+        }
         emptyMessage={loading ? "Đang tải..." : "Chưa có phụ tùng nào."}
       />
     </div>

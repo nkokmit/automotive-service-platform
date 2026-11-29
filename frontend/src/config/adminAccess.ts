@@ -61,7 +61,13 @@ export const REPORT_READ = "REPORT_READ";
 
 /** Khach hang, xe, lich su bao duong. */
 export const CUSTOMER_READ = "CUSTOMER_READ";
+export const CUSTOMER_CREATE = "CUSTOMER_CREATE";
+export const CUSTOMER_UPDATE = "CUSTOMER_UPDATE";
+export const CUSTOMER_DELETE = "CUSTOMER_DELETE";
 export const VEHICLE_READ = "VEHICLE_READ";
+export const VEHICLE_CREATE = "VEHICLE_CREATE";
+export const VEHICLE_UPDATE = "VEHICLE_UPDATE";
+export const VEHICLE_DELETE = "VEHICLE_DELETE";
 export const SERVICE_HISTORY_READ = "SERVICE_HISTORY_READ";
 
 /** Tai khoan, vai tro, quyen, thong bao. */

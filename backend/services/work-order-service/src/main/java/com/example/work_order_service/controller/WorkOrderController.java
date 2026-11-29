@@ -25,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -132,6 +133,23 @@ public class WorkOrderController {
         return ApiResponse.success("Hoàn thành Work Order thành công", workOrderService.complete(id, jwt));
     }
 
+    @PostMapping("/{id}/complete-force")
+    @PreAuthorize("hasAuthority('WORK_ORDER_COMPLETE_FORCE')")
+    @Operation(summary = "Hoàn thành Work Order thay kỹ thuật viên",
+            description = "Dành cho tư vấn viên: đóng nốt các hạng mục dịch vụ chưa được kỹ thuật viên "
+                    + "bấm 'Hoàn thành' rồi chuyển Work Order sang COMPLETED → PENDING_PAYMENT. "
+                    + "Hạng mục khách chưa duyệt (PENDING) được coi là REJECTED nên không tính tiền. "
+                    + "Quyền: WORK_ORDER_COMPLETE_FORCE. Lỗi: 404 (6001), 409 (6002).")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Phiếu đã hoàn thành và chuyển sang chờ thanh toán")
+    public ApiResponse<WorkOrderResponse> completeForce(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ApiResponse.success("Hoàn thành Work Order thành công",
+                workOrderService.completeForce(id, jwt));
+    }
+
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAuthority('WORK_ORDER_CANCEL')")
     @Operation(summary = "Hủy Work Order",
@@ -143,6 +161,22 @@ public class WorkOrderController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ApiResponse.success("Hủy Work Order thành công", workOrderService.cancel(id, jwt));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('WORK_ORDER_DELETE')")
+    @Operation(summary = "Xóa Work Order",
+            description = "Chỉ xóa được phiếu chưa bắt đầu sửa xe (CREATED, DIAGNOSING hoặc "
+                    + "PENDING_APPROVAL). Phiếu đã sửa xe phải dùng 'Huỷ phiếu' để giữ dấu vết đối soát. "
+                    + "Phụ tùng đang giữ chỗ được giải phóng. Quyền: WORK_ORDER_DELETE. "
+                    + "Lỗi: 404 (6001), 409 (6005).")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Đã xóa")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        workOrderService.delete(id, jwt);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}")

@@ -32,6 +32,7 @@ public class InvoiceCreationTransaction {
     private final InvoiceItemRepository invoiceItemRepository;
     private final PaymentRepository paymentRepository;
     private final InvoiceMapper invoiceMapper;
+    private final DocumentCodeGenerator codeGenerator;
 
     @Transactional
     public InvoiceResponse create(WorkOrderContract workOrder, List<EstimateContract> estimates, UUID issuedBy) {
@@ -178,7 +179,7 @@ public class InvoiceCreationTransaction {
         subtotalParts = amount(subtotalParts);
         BigDecimal grandTotal = subtotalLabor.add(subtotalParts).setScale(2, RoundingMode.HALF_UP);
         Invoice invoice = invoiceRepository.saveAndFlush(Invoice.builder()
-                .code("INV-" + UUID.randomUUID())
+                .code(codeGenerator.nextInvoiceCode())
                 .workOrderId(workOrderId)
                 .customerId(customerId)
                 .vehicleId(vehicleId)

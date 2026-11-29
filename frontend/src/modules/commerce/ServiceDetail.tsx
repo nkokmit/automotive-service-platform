@@ -13,6 +13,8 @@ import {
   IconRefresh,
   IconWarning,
   IconPackage,
+  IconPlus,
+  IconCartPlus,
 } from "../../components/icons";
 import Card from "../../components/Card";
 import Badge from "../../components/Badge";
@@ -29,6 +31,8 @@ import type {
   ServiceBomResponse,
 } from "../../api/types";
 import { useAuth } from "../../data/authStore";
+import { useBookingCart } from "../../data/bookingCart";
+import { isUuid } from "../../utils/uuid";
 
 const formatVND = (n: number) =>
   new Intl.NumberFormat("vi-VN").format(n) + "đ";
@@ -82,12 +86,6 @@ const AVAILABILITY_WINDOW_DAYS = 7;
  * Kiểm tra ở frontend để không gửi request chắc chắn thất bại, thay vì để
  * người dùng thấy thông báo lỗi kỹ thuật.
  */
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isUuid(value: string | null | undefined): boolean {
-  return typeof value === "string" && UUID_PATTERN.test(value);
-}
 
 /** Sinh danh sách N ngày tới (bắt đầu từ hôm nay). */
 function getNextDays(count: number) {
@@ -129,6 +127,42 @@ export default function ServiceDetail() {
   const [customerNote, setCustomerNote] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  /**
+   * Dịch vụ khách đang xem. Trang này giữ form đặt lịch gốc (1 dịch vụ) —
+   * khách muốn nhiều dịch vụ thì bấm "Thêm vào giỏ" rồi đặt từ `/booking`.
+   */
+  const selectedServiceIds = useMemo(
+    () => (service ? [service.id] : []),
+    [service],
+  );
+
+  /**
+   * Giỏ dịch vụ — dùng chung với icon giỏ ở header.
+   *
+   * <p>Backend `POST /api/bookings` nhận `serviceIds: List<UUID>` và lưu mỗi
+   * dịch vụ thành một dòng `booking_services` (kèm `sequence_number`) — tức là
+   * đặt nhiều dịch vụ trong một lịch hẹn là hoàn toàn được hỗ trợ. Phía khách
+   * trước đây chỉ gửi `[service.id]` nên giao diện bị giới hạn còn 1 dịch
+   * vụ; đây là phần bù lại cho phía UI.
+   */
+  const { items: cartItems, count: cartCount, add: addToCart } =
+    useBookingCart();
+
+  /** Dịch vụ này đã nằm trong giỏ chưa. */
+  const inCart = cartItems.some((i) => i.id === service?.id);
+
+  /**
+   * Dịch vụ khác (không tính dịch vụ của trang này) — chỉ dùng để biết có
+   * nên hiện nút "Thêm vào giỏ" hay không.
+   */
+  const hasOtherServices = useMemo(
+    () =>
+      services.some(
+        (s) => s.id !== service?.id && s.isActive !== false && isUuid(s.id),
+      ),
+    [services, service],
+  );
 
   const days = useMemo(() => getNextDays(AVAILABILITY_WINDOW_DAYS), []);
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([]);
@@ -188,14 +222,14 @@ export default function ServiceDetail() {
         setSlotsLoading(false);
         return;
       }
-      // `service.id` phải là UUID mới gọi được API: backend nhận
+      // Mọi id dịch vụ được chọn phải là UUID mới gọi được API: backend nhận
       // `@RequestParam("serviceIds") List<UUID>`, và khi catalog rơi về dữ liệu
       // mẫu thì `service.id` là chuỗi kiểu "sv1" — Spring không bind được và
       // trả 400 "Tham số 'serviceIds' phải là List" (lỗi kỹ thuật lộ ra
       // nguyên văn cho người dùng). Kiểm tra `isUuid` chính xác hơn cờ
       // `usingFallback` — cờ đó còn bật khi chỉ phụ tùng rơi về dữ liệu mẫu,
       // trong khi dịch vụ vẫn thật và đặt lịch vẫn hợp lệ.
-      if (!isUuid(service.id)) {
+      if (!selectedServiceIds.every((id) => isUuid(id))) {
         setSlots([]);
         setSlotsError(null);
         setSlotsLoading(false);
@@ -207,7 +241,10 @@ export default function ServiceDetail() {
         const data = await bookingApi.getAvailability({
           from: date,
           to: date,
-          serviceIds: [service.id],
+          // Truyền TOÀN BỘ dịch vụ đang chọn — backend tính sức chứa cho cả
+          // chuỗi dịch vụ (thời lượng cộng dồn), nên khung giờ trống phản ánh
+          // đúng việc làm nhiều dịch vụ trong một lịch hẹn.
+          serviceIds: selectedServiceIds,
         });
         setSlots(data);
       } catch (err) {
@@ -221,7 +258,7 @@ export default function ServiceDetail() {
         setSlotsLoading(false);
       }
     },
-    [service, usingFallback, user],
+    [service, selectedServiceIds, user],
   );
 
   useEffect(() => {
@@ -306,10 +343,10 @@ export default function ServiceDetail() {
       navigate("/login", { state: { from: `/services/${slug}` } });
       return;
     }
-    // `service.id` phải là UUID mới đặt lịch được (backend nhận
+    // Mọi id dịch vụ phải là UUID mới đặt lịch được (backend nhận
     // `List<UUID>`). Khi catalog rơi về dữ liệu mẫu thì id là "sv1" — chặn
     // ở đây để không gửi request chắc chắn thất bại.
-    if (!isUuid(service.id)) {
+    if (!selectedServiceIds.every((id) => isUuid(id))) {
       t.error(
         "Chưa tải được thông tin dịch vụ từ máy chủ, không thể đặt lịch. Vui lòng tải lại trang.",
       );
@@ -328,7 +365,8 @@ export default function ServiceDetail() {
     try {
       await bookingApi.createBooking({
         startAt: selectedSlot,
-        serviceIds: [service.id],
+        // Trang này đặt 1 dịch vụ — giỏ nhiều dịch vụ dùng trang `/booking`.
+        serviceIds: selectedServiceIds,
         licensePlate: licensePlate.trim(),
         customerNote: customerNote.trim() || undefined,
       });
@@ -654,6 +692,50 @@ export default function ServiceDetail() {
               </div>
               <div className="text-2xl font-bold text-primary mb-4">
                 {formatVND(service.priceFrom)}
+              </div>
+
+              {/* Thêm vào giỏ — khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
+                  đặt lịch 1 lần từ trang `/booking`. */}
+              <div className="mb-4">
+                {inCart ? (
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-bgsoft text-sm">
+                    <IconCheck size={15} className="text-primary shrink-0" />
+                    <span className="flex-1 text-ink-light">
+                      Đã có trong giỏ ({cartCount} dịch vụ)
+                    </span>
+                    <Link
+                      to="/booking"
+                      className="text-primary font-medium hover:underline shrink-0"
+                    >
+                      Xem giỏ
+                    </Link>
+                  </div>
+                ) : (
+                  <Button
+                    fullWidth
+                    variant="outline"
+                    onClick={() => {
+                      if (!service) return;
+                      addToCart(service);
+                      t.success(`Đã thêm "${service.name}" vào giỏ`);
+                    }}
+                  >
+                    <IconCartPlus size={16} />
+                    Thêm vào giỏ
+                  </Button>
+                )}
+
+                {hasOtherServices && (
+                  <Link
+                    to="/services"
+                    className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-ink/20 text-sm text-ink-light hover:border-primary/50 hover:text-primary transition-colors"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <IconPlus size={14} />
+                      Xem thêm dịch vụ khác
+                    </span>
+                  </Link>
+                )}
               </div>
 
               {/* Date picker */}

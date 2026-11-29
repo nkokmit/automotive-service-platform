@@ -5,9 +5,9 @@
  * Backend van la noi thuc thi that — hook nay chi dung de AN/HIEN menu va
  * chan route, khong thay the co che bao ve phia server.
  */
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { hasTokenAuthority } from "../api/session";
+import { TOKEN_EVENT, hasTokenAuthority } from "../api/session";
 import {
   ADMIN_ACCESS_RULES,
   ADMIN_ENTRY_AUTHORITIES,
@@ -39,9 +39,28 @@ export interface AdminAccess {
 export function useAdminAccess(): AdminAccess {
   const location = useLocation();
 
+  /**
+   * Token đổi (đăng nhập / đăng xuất / refresh) → phải tính lại quyền.
+   *
+   * <p>Quyền đọc từ claim `authorities` trong access token. Nếu không có
+   * `tokenVersion` này thì sau khi đăng nhập lại, `useMemo` vẫn giữ kết quả
+   * tính từ token cũ (rỗng) → link "Admin Panel" không hiện, phải F5 mới
+   * thấy. `TOKEN_EVENT` được bắn ra mỗi khi token trong localStorage đổi.
+   */
+  const [tokenVersion, setTokenVersion] = useState(0);
+
+  useEffect(() => {
+    const onTokenChanged = () => setTokenVersion((version) => version + 1);
+    window.addEventListener(TOKEN_EVENT, onTokenChanged);
+    return () => window.removeEventListener(TOKEN_EVENT, onTokenChanged);
+  }, []);
+
   const can = useCallback(
     (authority: string) => hasTokenAuthority(authority),
-    [],
+    // `tokenVersion` là dependency thật: đổi token → hàm `can` mới → các
+    // `useMemo` bên dưới tính lại với quyền mới.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tokenVersion],
   );
 
   const canAccessPath = useCallback(

@@ -21,6 +21,7 @@ import {
   IconEye,
   IconEdit,
   IconSearch,
+  IconCheck,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
@@ -46,6 +47,7 @@ import {
   PO_STATUS_TONE,
   PurchaseOrderDetailModal,
   PurchaseOrderEditor,
+  canReceivePo,
 } from "./AdminPurchaseOrderForms";
 
 // =========================
@@ -310,7 +312,11 @@ export default function AdminPurchaseOrders() {
       setBusy(true);
       try {
         const updated = await inventoryApi.approvePurchaseOrder(po.id);
-        setDetail(updated);
+        // Chỉ cập nhật modal nếu nó đang mở cho đơn này — bấm nút ở bảng
+        // không nên làm bật modal chi tiết lên.
+        setDetail((prev) =>
+          prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
+        );
         setOrders((prev) => prev.map((o) => (o.id === po.id ? updated : o)));
         t.success(`Đã duyệt đơn ${updated.code}`);
       } catch (err) {
@@ -329,7 +335,9 @@ export default function AdminPurchaseOrders() {
       setBusy(true);
       try {
         const updated = await inventoryApi.completePurchaseOrder(po.id);
-        setDetail(updated);
+        setDetail((prev) =>
+          prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
+        );
         setOrders((prev) => prev.map((o) => (o.id === po.id ? updated : o)));
         t.success(`Đã nhập kho đơn ${updated.code}`);
       } catch (err) {
@@ -530,6 +538,26 @@ export default function AdminPurchaseOrders() {
                         >
                           <IconEye size={15} />
                         </button>
+                        {canWrite && po.status === "DRAFT" && (
+                          <button
+                            onClick={() => void handleApprove(po)}
+                            disabled={busy}
+                            className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary disabled:opacity-50"
+                            title="Duyệt đơn (DRAFT → Đã duyệt)"
+                          >
+                            <IconCheck size={15} />
+                          </button>
+                        )}
+                        {canWrite && canReceivePo(po.status) && (
+                          <button
+                            onClick={() => void handleComplete(po)}
+                            disabled={busy}
+                            className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary disabled:opacity-50"
+                            title="Nhập kho (Đã duyệt → Đã nhập kho)"
+                          >
+                            <IconTruck size={15} />
+                          </button>
+                        )}
                         {canWrite && canEdit(po.status) && (
                           <button
                             onClick={() => void openEditor(po)}

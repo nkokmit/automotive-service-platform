@@ -32,7 +32,7 @@ class StaffIntegrationServiceTest {
         UUID staffId = UUID.randomUUID();
         when(staffServiceClient.getStaffByUserId(userId)).thenReturn(
                 new ServiceApiResponse<>(0, "Success",
-                        new StaffProfileContract(staffId, userId, true)));
+                        new StaffProfileContract(staffId, userId, true, true)));
 
         UUID result = new StaffIntegrationService(staffServiceClient).requireActiveStaffForUser(userId);
 
@@ -44,12 +44,37 @@ class StaffIntegrationServiceTest {
         UUID staffId = UUID.randomUUID();
         when(staffServiceClient.getStaffById(staffId)).thenReturn(
                 new ServiceApiResponse<>(0, "Success",
-                        new StaffProfileContract(staffId, UUID.randomUUID(), false)));
+                        new StaffProfileContract(staffId, UUID.randomUUID(), false, true)));
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> new StaffIntegrationService(staffServiceClient).requireActiveStaff(staffId));
 
         assertEquals(ErrorCode.STAFF_PROFILE_INACTIVE, exception.getErrorCode());
+    }
+
+    @Test
+    void rejectsStaffThatIsNotAMechanic() {
+        UUID staffId = UUID.randomUUID();
+        when(staffServiceClient.getStaffById(staffId)).thenReturn(
+                new ServiceApiResponse<>(0, "Success",
+                        new StaffProfileContract(staffId, UUID.randomUUID(), true, false)));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> new StaffIntegrationService(staffServiceClient).requireActiveMechanic(staffId));
+
+        assertEquals(ErrorCode.STAFF_NOT_MECHANIC, exception.getErrorCode());
+    }
+
+    @Test
+    void acceptsActiveMechanic() {
+        UUID staffId = UUID.randomUUID();
+        when(staffServiceClient.getStaffById(staffId)).thenReturn(
+                new ServiceApiResponse<>(0, "Success",
+                        new StaffProfileContract(staffId, UUID.randomUUID(), true, true)));
+
+        UUID result = new StaffIntegrationService(staffServiceClient).requireActiveMechanic(staffId);
+
+        assertEquals(staffId, result);
     }
 
     @Test

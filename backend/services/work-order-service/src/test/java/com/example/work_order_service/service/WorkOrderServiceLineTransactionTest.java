@@ -7,8 +7,10 @@ import com.example.work_order_service.enums.WorkOrderServiceStatus;
 import com.example.work_order_service.enums.WorkOrderStatus;
 import com.example.work_order_service.exception.ApiException;
 import com.example.work_order_service.exception.ErrorCode;
+import com.example.work_order_service.integration.StaffIntegrationService;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +39,12 @@ class WorkOrderServiceLineTransactionTest {
     private WorkOrderServiceLineRepository serviceLineRepository;
     @Mock
     private WorkOrderRepository workOrderRepository;
+    @Mock
+    private WorkOrderServiceLineTechnicianRepository technicianRepository;
+    @Mock
+    private MechanicSchedulingService schedulingService;
+    @Mock
+    private StaffIntegrationService staffIntegrationService;
 
     private WorkOrderServiceLineTransaction transaction;
     private WorkOrderServiceLine serviceLine;
@@ -44,7 +52,12 @@ class WorkOrderServiceLineTransactionTest {
 
     @BeforeEach
     void setUp() {
-        transaction = new WorkOrderServiceLineTransaction(serviceLineRepository, workOrderRepository);
+        transaction = new WorkOrderServiceLineTransaction(
+                serviceLineRepository,
+                workOrderRepository,
+                technicianRepository,
+                schedulingService,
+                staffIntegrationService);
         workOrder = WorkOrder.builder()
                 .id(WORK_ORDER_ID)
                 .code("WO-1")

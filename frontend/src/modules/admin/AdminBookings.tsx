@@ -11,16 +11,22 @@ import {
   IconWarning,
   IconUsers,
   IconWrench,
+  IconPlus,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
+import { ConfirmModal } from "../../components/AdminTable";
 import { useToast } from "../../components/Toast";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
+import AddVehicleModal from "./AddVehicleModal";
+import CreateBookingModal from "./CreateBookingModal";
 import { workOrderApi } from "../../api/endpoints/workOrder";
+import { hasTokenAuthority } from "../../api/session";
 import type {
   BookingStatus,
+  BookingSource,
   StaffBookingResponse,
   VehicleResponse,
   WorkOrderListItemResponse,
@@ -39,6 +45,27 @@ const STATUS_FILTERS: { id: "all" | BookingStatus; label: string }[] = [
   { id: "CANCELLED", label: "Đã huỷ" },
   { id: "NO_SHOW", label: "Không đến" },
 ];
+
+/**
+ * Bộ lọc theo kênh tạo lịch hẹn.
+ *
+ * <p>`ONLINE` = khách tự đặt qua web, `PHONE` = nhân viên tạo hộ khi khách gọi
+ * điện, `WALK_IN` = nhân viên tạo hộ khi khách đến quầy. Hai kênh sau chỉ
+ * tạo được qua màn "Thêm lịch hẹn xưởng" (xem `CreateBookingModal`).
+ */
+const SOURCE_FILTERS: { id: "all" | BookingSource; label: string }[] = [
+  { id: "all", label: "Mọi nguồn" },
+  { id: "ONLINE", label: "Online" },
+  { id: "PHONE", label: "Điện thoại" },
+  { id: "WALK_IN", label: "Tại xưởng" },
+];
+
+/** Nhãn hiển thị của từng kênh trong cột "Nguồn". */
+const SOURCE_LABEL: Record<BookingSource, string> = {
+  ONLINE: "Online",
+  PHONE: "Điện thoại",
+  WALK_IN: "Tại xưởng",
+};
 
 const STATUS_TONE: Record<
   BookingStatus,
@@ -76,6 +103,8 @@ export default function AdminBookings() {
   const t = useToast();
   const [search, setSearch] = useState("");
   const [activeStatus, setActiveStatus] = useState<"all" | BookingStatus>("all");
+  /** Lọc theo kênh tạo lịch hẹn — `all` = không lọc. */
+  const [activeSource, setActiveSource] = useState<"all" | BookingSource>("all");
   const [bookings, setBookings] = useState<StaffBookingResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +112,19 @@ export default function AdminBookings() {
   const [workOrders, setWorkOrders] = useState<WorkOrderListItemResponse[]>([]);
   /** Lịch hẹn đang mở modal tiếp nhận xe. */
   const [checkInFor, setCheckInFor] = useState<StaffBookingResponse | null>(null);
+  /** Lịch hẹn đang chờ xác nhận huỷ. */
+  const [cancelTarget, setCancelTarget] = useState<StaffBookingResponse | null>(null);
+  /** Mở modal tạo lịch hẹn hộ khách (kênh Điện thoại / Tại xưởng). */
+  const [creating, setCreating] = useState(false);
+
+  /**
+   * Quyền tạo lịch hẹn hộ khách — `BOOKING_CREATE`.
+   *
+   * <p>Backend `POST /api/staff/bookings` yêu cầu đúng quyền này (xem
+   * `StaffBookingController.create`). Ẩn nút khi thiếu quyền để tránh bấm
+   * vào rồi nhận 403 — backend vẫn là nơi thực thi thật.
+   */
+  const canCreateBooking = hasTokenAuthority("BOOKING_CREATE");
 
   // Nhận `?q=` từ ô tìm kiếm trên topbar admin
   const [params] = useSearchParams();
@@ -132,18 +174,39 @@ export default function AdminBookings() {
     };
   }, []);
 
+  /**
+   * Lọc theo từ khoá + kênh tạo lịch hẹn.
+   *
+   * <p>Kênh lọc ở client (không gửi `source` lên API) để số đếm trên nút
+   * bộ lọc luôn khớp với danh sách đang hiển thị — nếu gửi lên server thì
+   * số đếm sẽ là tổng toàn hệ thống chứ không phải tập đang lọc theo trạng
+   * thái.
+   */
   const filtered = useMemo(() => {
-    if (!search.trim()) return bookings;
     const s = search.trim().toLowerCase();
-    return bookings.filter(
-      (b) =>
+    return bookings.filter((b) => {
+      if (activeSource !== "all" && b.source !== activeSource) return false;
+      if (!s) return true;
+      return (
         b.licensePlateSnapshot?.toLowerCase().includes(s) ||
         b.customerNote?.toLowerCase().includes(s) ||
         b.services.some((sv) =>
           sv.serviceNameSnapshot?.toLowerCase().includes(s),
-        ),
-    );
-  }, [bookings, search]);
+        )
+      );
+    });
+  }, [bookings, search, activeSource]);
+
+  /** Đếm theo kênh — dùng cho số liệu trên bộ lọc "Nguồn". */
+  const sourceCounts = useMemo(() => {
+    const bySource = new Map<BookingSource, number>();
+    for (const b of bookings) {
+      bySource.set(b.source, (bySource.get(b.source) ?? 0) + 1);
+    }
+    const nonOnline =
+      (bySource.get("PHONE") ?? 0) + (bySource.get("WALK_IN") ?? 0);
+    return { bySource, nonOnline, total: bookings.length };
+  }, [bookings]);
 
   const handleStatus = async (
     booking: StaffBookingResponse,
@@ -161,6 +224,67 @@ export default function AdminBookings() {
         err instanceof Error
           ? err.message
           : "Không cập nhật được trạng thái lịch hẹn",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /**
+   * Tìm phiếu sửa chữa của một lịch hẹn.
+   *
+   * Ưu tiên `workOrderId` mà booking trả về; nếu chưa có (sự kiện check-in
+   * chưa được xử lý xong) thì tra theo `bookingId` — không phụ thuộc vào
+   * trang danh sách Work Order đang tải (giới hạn 50 bản ghi).
+   */
+  const findWorkOrderOf = async (
+    booking: StaffBookingResponse,
+  ): Promise<WorkOrderListItemResponse | undefined> => {
+    if (booking.workOrderId) {
+      const known = workOrders.find((w) => w.id === booking.workOrderId);
+      if (known) return known;
+    }
+    const page = await workOrderApi.listWorkOrders({
+      bookingId: booking.id,
+      size: 1,
+    });
+    return page.items?.[0];
+  };
+
+  /**
+   * Huỷ lịch hẹn — dùng endpoint RIÊNG `POST /api/staff/bookings/{id}/cancel`.
+   *
+   * KHÔNG dùng `updateStatus("CANCELLED")`: backend cố tình chặn ("Dùng endpoint
+   * hủy lịch hẹn để chuyển sang CANCELLED") nên luôn trả 409.
+   */
+  const handleCancel = async (booking: StaffBookingResponse) => {
+    setBusyId(booking.id);
+    try {
+      // Lịch hẹn đã tiếp nhận xe: phải huỷ phiếu sửa chữa trước, vì backend
+      // chỉ cho huỷ booking khi chưa bắt đầu quy trình tiếp nhận.
+      if (booking.status === "CHECKED_IN") {
+        const workOrder = await findWorkOrderOf(booking);
+        if (!workOrder) {
+          throw new Error(
+            "Chưa tìm thấy phiếu sửa chữa của lịch hẹn này — hãy huỷ phiếu ở màn hình Phiếu sửa chữa trước",
+          );
+        }
+        await workOrderApi.cancelWorkOrder(workOrder.id);
+      }
+
+      const updated = await staffBookingApi.cancelBooking(booking.id);
+      setBookings((prev) =>
+        prev.map((b) => (b.id === booking.id ? { ...b, ...updated } : b)),
+      );
+      setCancelTarget(null);
+      t.success(
+        booking.status === "CHECKED_IN"
+          ? "Đã huỷ nhận xe và lịch hẹn"
+          : "Đã huỷ lịch hẹn",
+      );
+    } catch (err) {
+      t.error(
+        err instanceof Error ? err.message : "Không huỷ được lịch hẹn",
       );
     } finally {
       setBusyId(null);
@@ -223,15 +347,24 @@ export default function AdminBookings() {
             {bookings.length} lịch hẹn · {workOrders.length} work order
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
+            Làm mới
+          </Button>
+          {/* Chỉ hiện khi có `BOOKING_CREATE` — backend chặn 403 nếu không. */}
+          {canCreateBooking && (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <IconPlus size={14} />
+              Thêm lịch hẹn
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Stats */}
@@ -301,6 +434,41 @@ export default function AdminBookings() {
           ))}
         </div>
       </div>
+
+      {/* Lọc theo nguồn — chỉ hiện khi có booking ngoài online, tránh rối. */}
+      {sourceCounts.nonOnline > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-ink-muted">Nguồn:</span>
+          <div className="flex gap-1.5 flex-wrap">
+            {SOURCE_FILTERS.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setActiveSource(s.id)}
+                className={[
+                  "text-xs font-medium px-3 py-1.5 rounded-xl transition-colors inline-flex items-center gap-1.5",
+                  activeSource === s.id
+                    ? "bg-primary text-white"
+                    : "bg-white border border-ink/10 text-ink-muted hover:border-primary/40",
+                ].join(" ")}
+              >
+                {s.label}
+                <span
+                  className={[
+                    "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
+                    activeSource === s.id
+                      ? "bg-white/20 text-white"
+                      : "bg-bgsoft text-ink-muted",
+                  ].join(" ")}
+                >
+                  {s.id === "all"
+                    ? sourceCounts.total
+                    : (sourceCounts.bySource.get(s.id) ?? 0)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white border border-ink/8 rounded-2xl overflow-hidden">
@@ -385,11 +553,7 @@ export default function AdminBookings() {
                       </td>
                       <td className="px-4 py-3 hidden lg:table-cell">
                         <Badge tone="default">
-                          {b.source === "ONLINE"
-                            ? "Online"
-                            : b.source === "PHONE"
-                              ? "Điện thoại"
-                              : "Tại xưởng"}
+                          {SOURCE_LABEL[b.source] ?? b.source}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -424,14 +588,26 @@ export default function AdminBookings() {
                               Hoàn thành
                             </Button>
                           )}
-                          {(b.status === "CONFIRMED" ||
-                            b.status === "CHECKED_IN") && (
+                          {b.status === "CONFIRMED" && (
                             <Button
                               size="sm"
                               variant="outline"
                               className="text-red-500 border-red-200 hover:bg-red-50"
                               disabled={busyId === b.id}
-                              onClick={() => void handleStatus(b, "CANCELLED")}
+                              title="Huỷ lịch hẹn"
+                              onClick={() => setCancelTarget(b)}
+                            >
+                              <IconClose size={12} />
+                            </Button>
+                          )}
+                          {b.status === "CHECKED_IN" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-500 border-red-200 hover:bg-red-50"
+                              disabled={busyId === b.id}
+                              title="Huỷ nhận xe"
+                              onClick={() => setCancelTarget(b)}
                             >
                               <IconClose size={12} />
                             </Button>
@@ -507,6 +683,43 @@ export default function AdminBookings() {
         />
       )}
 
+      {/* Modal tạo lịch hẹn hộ khách — nguồn "Điện thoại" / "Tại xưởng". */}
+      {creating && (
+        <CreateBookingModal
+          onClose={() => setCreating(false)}
+          onCreated={() => void load()}
+        />
+      )}
+
+      {cancelTarget && (
+        <ConfirmModal
+          title={
+            cancelTarget.status === "CHECKED_IN"
+              ? "Huỷ nhận xe?"
+              : "Huỷ lịch hẹn?"
+          }
+          description={
+            <>
+              Bạn có chắc muốn huỷ lịch hẹn của xe{" "}
+              <strong>{cancelTarget.licensePlateSnapshot}</strong> (
+              {fmtTime(cancelTarget.startAt)})?
+              {cancelTarget.status === "CHECKED_IN" && (
+                <>
+                  {" "}
+                  Thao tác này sẽ <strong>huỷ phiếu sửa chữa</strong> đang mở
+                  và đưa lịch hẹn về trạng thái đã huỷ.
+                </>
+              )}
+            </>
+          }
+          confirmLabel="Huỷ"
+          confirmTone="danger"
+          loading={busyId === cancelTarget.id}
+          onClose={() => setCancelTarget(null)}
+          onConfirm={() => void handleCancel(cancelTarget)}
+        />
+      )}
+
       {error && (
         <p className="text-xs text-ink-muted flex items-center gap-1">
           <IconWarning size={12} />
@@ -578,14 +791,42 @@ function BookingCheckInModal({
   const [odometer, setOdometer] = useState("");
   const [condition, setCondition] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Đang mở modal thêm phương tiện mới. */
+  const [addingVehicle, setAddingVehicle] = useState(false);
+
+  /**
+   * Nạp lại danh sách xe khớp biển số của lịch hẹn.
+   *
+   * @param keep Xe vừa tạo — backend tìm xe theo biển số **chính xác**, nên
+   *   nếu admin nhập biển số khác định dạng (VD "30A12346" vs "30A-123.46")
+   *   thì xe mới không xuất hiện trong kết quả → ta giữ lại để không mất.
+   */
+  const loadVehicles = useCallback(
+    async (keep?: VehicleResponse) => {
+      setLoading(true);
+      try {
+        const page = await customerVehicleApi.listVehicles({
+          licensePlate: booking.licensePlateSnapshot,
+          size: 20,
+        });
+        const items = page.items ?? [];
+        setVehicles(
+          keep && !items.some((x) => x.id === keep.id)
+            ? [...items, keep]
+            : items,
+        );
+      } catch {
+        setVehicles(keep ? [keep] : []);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [booking.licensePlateSnapshot],
+  );
 
   useEffect(() => {
-    customerVehicleApi
-      .listVehicles({ licensePlate: booking.licensePlateSnapshot, size: 20 })
-      .then((page) => setVehicles(page.items ?? []))
-      .catch(() => setVehicles([]))
-      .finally(() => setLoading(false));
-  }, [booking.licensePlateSnapshot]);
+    void loadVehicles();
+  }, [loadVehicles]);
 
   const submit = async () => {
     if (!vehicleId) {
@@ -640,10 +881,28 @@ function BookingCheckInModal({
             {loading ? (
               <p className="text-sm text-ink-muted">Đang tải danh sách xe...</p>
             ) : vehicles.length === 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Không tìm thấy xe nào khớp biển số{" "}
-                {booking.licensePlateSnapshot}. Hãy kiểm tra hồ sơ xe trong
-                trang <strong>Khách hàng &amp; Xe</strong> trước.
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                <p className="text-xs text-amber-800">
+                  Không tìm thấy xe nào khớp biển số{" "}
+                  <span className="font-mono font-semibold">
+                    {booking.licensePlateSnapshot}
+                  </span>
+                  .
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAddingVehicle(true)}
+                  >
+                    <IconPlus size={13} />
+                    Thêm xe
+                  </Button>
+                  <span className="text-[11px] text-amber-700">
+                    Thêm nhanh hồ sơ xe ngay tại đây, không cần rời trang.
+                  </span>
+                </div>
               </div>
             ) : (
               <select
@@ -690,10 +949,7 @@ function BookingCheckInModal({
             />
           </div>
 
-          <p className="text-[11px] text-ink-muted">
-            Lưu ý: backend chỉ cho tiếp nhận xe trong ngày hẹn, và biển số xe
-            phải khớp biển số trên lịch hẹn.
-          </p>
+          
         </div>
 
         <div className="flex gap-2 justify-end mt-5 pt-4 border-t border-ink/8">
@@ -709,6 +965,21 @@ function BookingCheckInModal({
           </Button>
         </div>
       </div>
+
+      {/* Modal thêm phương tiện — mở ngay tại đây khi biển số chưa có trong
+          hồ sơ, để nhân viên không phải quay lại trang "Khách hàng & Xe". */}
+      {addingVehicle && (
+        <AddVehicleModal
+          defaultLicensePlate={booking.licensePlateSnapshot}
+          onClose={() => setAddingVehicle(false)}
+          onCreated={(v) => {
+            // Nạp lại danh sách từ server và chọn luôn xe vừa tạo → nhân viên
+            // bấm "Tiếp nhận xe" là xong.
+            void loadVehicles(v);
+            setVehicleId(v.id);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -41,6 +41,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     private final WorkOrderDiagnosisTransaction diagnosisTransaction;
     private final WorkOrderCompletionTransaction completionTransaction;
     private final WorkOrderCancellationTransaction cancellationTransaction;
+    private final WorkOrderDeletionTransaction deletionTransaction;
     private final WorkOrderMapper mapper;
     private final EstimateMapper estimateMapper;
 
@@ -84,9 +85,20 @@ public class WorkOrderServiceImpl implements WorkOrderService {
     }
 
     @Override
+    public WorkOrderResponse completeForce(UUID id, Jwt jwt) {
+        completionTransaction.completeForce(id, requireUserId(jwt));
+        return get(id);
+    }
+
+    @Override
     public WorkOrderResponse cancel(UUID id, Jwt jwt) {
         cancellationTransaction.cancel(id, requireUserId(jwt));
         return get(id);
+    }
+
+    @Override
+    public void delete(UUID id, Jwt jwt) {
+        deletionTransaction.delete(id, requireUserId(jwt));
     }
 
     @Override

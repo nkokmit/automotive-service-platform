@@ -22,15 +22,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   IconClock,
   IconRefresh,
-  IconSearch,
   IconCheckCircle,
   IconClose,
   IconWarning,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
-import Card from "../../components/Card";
-import Input from "../../components/Input";
 import {
   AdminTable,
   type AdminTableColumn,
@@ -84,14 +81,9 @@ const columns: AdminTableColumn<WorkShiftResponse>[] = [
     key: "name",
     label: "Ca làm việc",
     render: (s) => (
-      <div className="flex items-center gap-3">
-        <span className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-          <IconClock size={16} />
-        </span>
-        <div className="min-w-0">
-          <span className="font-semibold text-sm line-clamp-1 block">{s.name}</span>
-          <div className="text-xs text-ink-muted font-mono">{s.code}</div>
-        </div>
+      <div className="min-w-0">
+        <span className="font-semibold text-sm line-clamp-1 block">{s.name}</span>
+        <div className="text-xs text-ink-muted font-mono">{s.code}</div>
       </div>
     ),
   },
@@ -124,7 +116,7 @@ const columns: AdminTableColumn<WorkShiftResponse>[] = [
           <IconCheckCircle size={11} /> Đang dùng
         </Badge>
       ) : (
-        <Badge tone="default">
+        <Badge tone="warning">
           <IconClose size={11} /> Tạm ngưng
         </Badge>
       ),
@@ -150,11 +142,6 @@ export default function AdminWorkShifts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  /** Ô tìm kiếm (chưa áp dụng) — chỉ gửi lên server khi bấm "Tìm" / Enter. */
-  const [keywordInput, setKeywordInput] = useState("");
-  /** Từ khoá đã áp dụng (`keyword` của `/api/work-shifts`). */
-  const [keyword, setKeyword] = useState("");
-
   const canCreate = hasTokenAuthority("WORK_SHIFT_CREATE");
   const canUpdate = hasTokenAuthority("WORK_SHIFT_UPDATE");
   const canDelete = hasTokenAuthority("WORK_SHIFT_DELETE");
@@ -163,10 +150,9 @@ export default function AdminWorkShifts() {
     setLoading(true);
     setError(null);
     try {
-      const res = await workShiftApi.listWorkShifts({
-        size: 100,
-        keyword: keyword.trim() || undefined,
-      });
+      // Tìm kiếm do `AdminTable` xử lý ở client (theo mã + tên) → không
+      // gửi `keyword` lên server để tránh lọc 2 lần.
+      const res = await workShiftApi.listWorkShifts({ size: 100 });
       setShifts(res.items ?? []);
     } catch (err) {
       setShifts([]);
@@ -178,7 +164,7 @@ export default function AdminWorkShifts() {
     } finally {
       setLoading(false);
     }
-  }, [keyword]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -186,13 +172,14 @@ export default function AdminWorkShifts() {
 
   /** Bật/tắt ca — backend dùng PATCH `/is-active`. */
   const handleToggleActive = useCallback(
-    async (row: WorkShiftResponse) => {
-      const next = row.isActive !== true;
+    async (row: WorkShiftResponse, next: boolean) => {
       try {
         const updated = await workShiftApi.updateWorkShiftIsActive(row.id, next);
         setShifts((prev) => prev.map((s) => (s.id === row.id ? updated : s)));
         t.success(
-          next ? `Đã kích hoạt ca "${updated.name}"` : `Đã tạm ngưng ca "${updated.name}"`,
+          next
+            ? `Đã kích hoạt ca "${updated.name}"`
+            : `Đã tạm ngưng ca "${updated.name}"`,
         );
       } catch (err) {
         t.error(
@@ -309,107 +296,42 @@ export default function AdminWorkShifts() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
-            <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <IconClock size={20} />
-            </span>
-            Ca làm việc
-          </h1>
-          <p className="text-sm text-ink-muted mt-1">
-            {loading
-              ? "Đang tải danh sách ca làm việc..."
-              : `${shifts.length} ca làm việc trong hệ thống`}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void load()}>
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
-      </div>
-
-      {/* Tìm kiếm */}
-      <Card hover={false}>
-        <div className="p-3 flex items-center gap-2">
-          <div className="flex-1 min-w-[200px]">
-            <Input
-              placeholder="Tìm ca theo mã hoặc tên..."
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setKeyword(keywordInput);
-              }}
-              leftIcon={<IconSearch size={16} />}
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setKeyword(keywordInput)}
-          >
-            <IconSearch size={14} />
-            Tìm
-          </Button>
-          {keyword !== keywordInput && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setKeywordInput("");
-                setKeyword("");
-              }}
-            >
-              Xoá
-            </Button>
-          )}
-        </div>
-      </Card>
-
-      {/* Bảng */}
-      <Card hover={false}>
-        <AdminTable<WorkShiftResponse>
-          title="Danh sách ca làm việc"
-          icon={<IconClock size={18} />}
-          data={shifts}
-          columns={columns}
-          filters={filters}
-          addLabel="Thêm ca làm việc"
-          form={form}
-          onDelete={canDelete ? handleDelete : undefined}
-          readOnly={!canCreate && !canUpdate && !canDelete}
-          emptyMessage={
-            loading ? "Đang tải..." : "Chưa có ca làm việc nào."
-          }
-        />
-      </Card>
-
-      {/* Nút bật/tắt — tách riêng vì AdminTable không có hành động tuỳ biến */}
-      {canUpdate && (
-        <Card hover={false}>
-          <div className="px-4 py-3 border-t border-ink/8 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-ink-muted mr-1">
-              Bật/tắt nhanh:
-            </span>
-            {shifts.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => void handleToggleActive(s)}
-                className={[
-                  "text-xs font-medium px-2.5 py-1 rounded-full transition-colors",
-                  s.isActive
-                    ? "bg-bgsoft text-ink-muted hover:bg-ink/10"
-                    : "bg-amber-100 text-amber-800 hover:bg-amber-200",
-                ].join(" ")}
-                title={timeRangeLabel(s)}
-              >
-                {s.code} · {toTimeInput(s.startTime)}–{toTimeInput(s.endTime)}
-              </button>
-            ))}
-          </div>
-        </Card>
-      )}
+      {/* Bảng — `AdminTable` đã có sẵn header (tiêu đề + nút làm mới + nút
+          thêm), ô tìm kiếm và các chip lọc → đồng nhất với các trang admin
+          khác. */}
+      <AdminTable<WorkShiftResponse>
+        title="Ca làm việc"
+        subtitle={
+          loading
+            ? "Đang tải danh sách ca làm việc..."
+            : `${shifts.length} ca làm việc trong hệ thống`
+        }
+        icon={<IconClock size={20} />}
+        data={shifts}
+        columns={columns}
+        searchKeys={["code", "name"]}
+        searchPlaceholder="Tìm ca theo mã hoặc tên..."
+        filters={filters}
+        addLabel="Thêm ca làm việc"
+        form={form}
+        onRefresh={() => void load()}
+        refreshing={loading}
+        onDelete={canDelete ? handleDelete : undefined}
+        readOnly={!canCreate && !canUpdate && !canDelete}
+        emptyMessage={loading ? "Đang tải..." : "Chưa có ca làm việc nào."}
+        toggleActive={
+          canUpdate
+            ? {
+                isActive: (row) => row.isActive === true,
+                toggle: (row, next) => handleToggleActive(row, next),
+                hideLabel: "Tạm ngưng ca",
+                showLabel: "Kích hoạt ca",
+                // Page đã tự hiện toast "Tạm ngưng ca" / "Kích hoạt ca".
+                silent: true,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

@@ -46,6 +46,7 @@ import { billingApi } from "../../api/endpoints/billing";
 import { staffApi } from "../../api/endpoints/staff";
 import { hasTokenAuthority } from "../../api/session";
 import type {
+  AvailableMechanicResponse,
   EstimateResponse,
   EstimateStatus,
   EstimateSummaryResponse,
@@ -107,26 +108,6 @@ const SERVICE_LINE_STATUS_LABEL: Record<WorkOrderServiceStatus, string> = {
   IN_PROGRESS: "Đang làm",
   COMPLETED: "Hoàn thành",
 };
-
-/**
- * Từ khoá nhận diện chức vụ kỹ thuật viên trong `staff.position`.
- *
- * Backend lưu chức vụ bằng tiếng Việt không dấu ("Ky thuat vien chinh",
- * "Ky thuat vien"), nên so khớp chuỗi tiếng Anh ("MECHANIC") sẽ không bao giờ
- * trúng. Chuẩn hoá về chữ in hoa rồi so "contains" cho cả hai cách viết.
- */
-const MECHANIC_POSITION_KEYWORDS = [
-  "MECHANIC",
-  "TECHNICIAN",
-  "KY THUAT",
-  "KYTECH",
-  "SERVICE_ADVISOR",
-  "TU VAN",
-  "TUVAN",
-  "MANAGER",
-  "QUAN LY",
-  "QUANLY",
-];
 
 /**
  * Giới hạn số lượng xuất/trả theo đúng công thức của backend.
@@ -238,15 +219,39 @@ export default function AdminWorkOrderDetail({
     void load();
   }, [load]);
 
+  // Sắp xếp báo giá: báo giá BỔ SUNG nằm trước báo giá ban đầu.
+  //
+  // Lý do: báo giá bổ sung là việc đang diễn ra (khách vừa duyệt thêm hạng
+  // mục), còn báo giá ban đầu đã xong. Tư vấn viên khi mở phiếu cần thấy
+  // báo giá mới nhất trước tiên, không phải báo giá cũ.
+  //
+  // Backend (`EstimateTransaction.list`) cũng đã sắp xếp sẵn theo đúng quy
+  // tắc này; đoạn dưới chỉ là lớp bảo vệ để UI không phụ thuộc thứ tự do
+  // server trả về. Trong cùng nhóm (cùng loại) thì báo giá mới hơn đứng trước.
+  const sortedEstimates = useMemo(() => {
+    const typeRank = (type: string) => (type === "SUPPLEMENTARY" ? 0 : 1);
+    return [...estimates].sort((a, b) => {
+      const diff = typeRank(a.type) - typeRank(b.type);
+      if (diff !== 0) return diff;
+      const timeDiff =
+        new Date(b.createdAt ?? 0).getTime() -
+        new Date(a.createdAt ?? 0).getTime();
+      return timeDiff !== 0 ? timeDiff : b.id.localeCompare(a.id);
+    });
+  }, [estimates]);
+
   // Mở estimate đầu tiên (nếu có) để người dùng không phải bấm thêm.
   useEffect(() => {
-    if (!activeEstimateId && estimates.length > 0) {
-      setActiveEstimateId(estimates[0].id);
+    if (!activeEstimateId && sortedEstimates.length > 0) {
+      setActiveEstimateId(sortedEstimates[0].id);
     }
-    if (activeEstimateId && !estimates.some((e) => e.id === activeEstimateId)) {
-      setActiveEstimateId(estimates[0]?.id ?? null);
+    if (
+      activeEstimateId &&
+      !sortedEstimates.some((e) => e.id === activeEstimateId)
+    ) {
+      setActiveEstimateId(sortedEstimates[0]?.id ?? null);
     }
-  }, [estimates, activeEstimateId]);
+  }, [sortedEstimates, activeEstimateId]);
 
   const loadEstimate = useCallback(async (estimateId: string) => {
     setEstimateLoading(true);
@@ -364,9 +369,17 @@ export default function AdminWorkOrderDetail({
     order.status === "CREATED" && can("WORK_ORDER_DIAGNOSIS_START");
   const canComplete =
     order.status === "IN_PROGRESS" && can("WORK_ORDER_COMPLETE");
+  // Tư vấn viên hoàn thành hộ thợ: đóng nốt các hạng mục chưa được thợ bấm
+  // "Hoàn thành" rồi chuyển phiếu sang chờ thanh toán.
+  const canCompleteForce =
+    order.status === "IN_PROGRESS" && can("WORK_ORDER_COMPLETE_FORCE");
   const canCancel =
     ["CREATED", "DIAGNOSING", "PENDING_APPROVAL"].includes(order.status) &&
     can("WORK_ORDER_CANCEL");
+  // Xoá phiếu chỉ khi phiếu chưa bắt đầu sửa xe (khớp với quy tắc backend).
+  const canDelete =
+    ["CREATED", "DIAGNOSING", "PENDING_APPROVAL"].includes(order.status) &&
+    can("WORK_ORDER_DELETE");
   const canCreateEstimate =
     ["DIAGNOSING", "IN_PROGRESS"].includes(order.status) &&
     can("ESTIMATE_CREATE");
@@ -469,6 +482,30 @@ export default function AdminWorkOrderDetail({
               <IconCheck size={14} /> Hoàn thành
             </Button>
           )}
+          {canCompleteForce && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Hoàn thành phiếu thay kỹ thuật viên?\n\n" +
+                      "Các hạng mục dịch vụ chưa được kỹ thuật viên bấm 'Hoàn thành' sẽ được đóng nốt. " +
+                      "Hạng mục khách chưa duyệt sẽ bị loại và KHÔNG tính tiền.",
+                  )
+                )
+                  return;
+                void runAction(
+                  () => workOrderApi.completeWorkOrderForce(order.id),
+                  "Đã hoàn thành phiếu sửa chữa thay kỹ thuật viên",
+                );
+              }}
+              title="Dành cho tư vấn viên khi kỹ thuật viên đã làm xong nhưng chưa cập nhật hệ thống"
+            >
+              <IconCheck size={14} /> Hoàn thành thay thợ
+            </Button>
+          )}
           {canCancel && (
             <Button
               size="sm"
@@ -491,6 +528,30 @@ export default function AdminWorkOrderDetail({
               <IconClose size={14} /> Huỷ phiếu
             </Button>
           )}
+          {canDelete && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-red-600 border-red-200 hover:bg-red-50"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Xoá phiếu sửa chữa này?\n\n" +
+                      "Phiếu và toàn bộ báo giá, hạng mục sẽ bị xoá vĩnh viễn. " +
+                      "Phụ tùng đang giữ chỗ trong kho sẽ được trả lại.",
+                  )
+                )
+                  return;
+                void runAction(
+                  () => workOrderApi.deleteWorkOrder(order.id),
+                  "Đã xoá phiếu sửa chữa",
+                );
+              }}
+            >
+              <IconTrash size={14} /> Xoá phiếu
+            </Button>
+          )}
           {canCreateEstimate && (
             <Button
               size="sm"
@@ -499,10 +560,29 @@ export default function AdminWorkOrderDetail({
               onClick={() => {
                 const type: EstimateType =
                   order.status === "DIAGNOSING" ? "INITIAL" : "SUPPLEMENTARY";
-                void runAction(
-                  () => estimateApi.createEstimate(order.id, { type }),
-                  `Đã tạo ${ESTIMATE_TYPE_LABEL[type].toLowerCase()}`,
-                );
+                // Tạo xong nhảy thẳng sang báo giá vừa tạo để tư vấn viên
+                // thêm hạng mục ngay, không phải bấm thêm 1 lần nữa.
+                void (async () => {
+                  setBusy(true);
+                  try {
+                    const created = await estimateApi.createEstimate(order.id, {
+                      type,
+                    });
+                    t.success(`Đã tạo ${ESTIMATE_TYPE_LABEL[type].toLowerCase()}`);
+                    await load();
+                    setActiveEstimateId(created.id);
+                    await loadEstimate(created.id);
+                    onChanged?.();
+                  } catch (err) {
+                    t.error(
+                      err instanceof Error
+                        ? err.message
+                        : "Không tạo được báo giá",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
               }}
             >
               <IconPlus size={14} />
@@ -549,7 +629,7 @@ export default function AdminWorkOrderDetail({
             </div>
           ) : (
             <div className="flex gap-2 flex-wrap mb-3">
-              {estimates.map((e) => (
+              {sortedEstimates.map((e) => (
                 <button
                   key={e.id}
                   onClick={() => setActiveEstimateId(e.id)}
@@ -672,6 +752,18 @@ function EstimatePanel({
   }
 
   const editable = estimate.status === "DRAFT";
+  // Tư vấn viên đánh dấu hoàn thành hạng mục thay kỹ thuật viên.
+  const canCompleteLine = can("SERVICE_LINE_COMPLETE_FORCE");
+  // Báo giá chỉ xoá được khi khách chưa quyết định (DRAFT / PENDING_APPROVAL).
+  // Báo giá ban đầu đã dùng để sửa xe thì backend sẽ từ chối — nên ẩn nút
+  // cho trường hợp đó để tránh bấm nhầm.
+  const deletable =
+    can("ESTIMATE_DELETE") &&
+    (estimate.status === "DRAFT" || estimate.status === "PENDING_APPROVAL") &&
+    (estimate.type === "SUPPLEMENTARY" ||
+      !["IN_PROGRESS", "COMPLETED", "PENDING_PAYMENT", "CLOSED"].includes(
+        workOrder.status,
+      ));
   const pendingItems = [
     ...estimate.serviceLines
       .filter((l) => l.status === "PENDING")
@@ -723,6 +815,30 @@ function EstimatePanel({
           <Button variant="outline" size="sm" onClick={() => void onChanged()}>
             <IconRefresh size={13} />
           </Button>
+          {deletable && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-red-600 border-red-200 hover:bg-red-50"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    `Xoá báo giá ${estimate.code}?\n\n` +
+                      "Toàn bộ hạng mục dịch vụ và phụ tùng trong báo giá này sẽ bị xoá vĩnh viễn.",
+                  )
+                )
+                  return;
+                void act(
+                  () => estimateApi.delete(estimate.id),
+                  "Đã xoá báo giá",
+                );
+              }}
+              title="Xoá báo giá"
+            >
+              <IconTrash size={13} />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -805,6 +921,24 @@ function EstimatePanel({
                   <span className="font-semibold text-xs">
                     {fmtMoney(line.totalPrice)}
                   </span>
+                  {canCompleteLine &&
+                    workOrder.status === "IN_PROGRESS" &&
+                    (line.status === "APPROVED" ||
+                      line.status === "IN_PROGRESS") && (
+                      <button
+                        onClick={() =>
+                          void act(
+                            () =>
+                              workOrderServiceLineApi.completeForce(line.id),
+                            "Đã hoàn thành hạng mục thay kỹ thuật viên",
+                          )
+                        }
+                        className="p-1 rounded-md hover:bg-green-50 text-ink-muted hover:text-green-600"
+                        title="Hoàn thành hạng mục thay kỹ thuật viên"
+                      >
+                        <IconCheck size={13} />
+                      </button>
+                    )}
                   {editable && can("ESTIMATE_UPDATE") && (
                     <button
                       onClick={() =>
@@ -1274,6 +1408,13 @@ function ServiceLineOps({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
   const [issueQty, setIssueQty] = useState<Record<string, number>>({});
+  /**
+   * Kỹ thuật viên rảnh/bận theo từng dòng dịch vụ, key = service line id.
+   * Lấy từ backend để không hiển thị nhầm thợ ngoài ca hoặc đang bận.
+   */
+  const [availability, setAvailability] = useState<
+    Record<string, AvailableMechanicResponse[]>
+  >({});
 
   /** Gán số lượng, tối thiểu 1. */
   const setQty = useCallback((lineId: string, raw: string) => {
@@ -1293,15 +1434,52 @@ function ServiceLineOps({
       .catch(() => setStaff([]));
   }, [can]);
 
-  const mechanics = useMemo(
-    () =>
-      staff.filter(
-        (s) =>
-          !s.position ||
-          MECHANIC_POSITION_KEYWORDS.some((kw) =>
-            (s.position ?? "").toUpperCase().includes(kw),
-          ),
+  /**
+   * Tải danh sách thợ rảnh cho từng dòng đang cần phân công.
+   *
+   * Chỉ gọi cho dòng `APPROVED` chưa có thợ — dòng đã gán thì hiển thị nhóm
+   * thợ hiện tại, không cần danh sách rảnh.
+   */
+  useEffect(() => {
+    if (!can("SERVICE_LINE_ASSIGN")) return;
+    const pending = estimate.serviceLines.filter(
+      (l) =>
+        (l.status === "APPROVED" || l.status === "IN_PROGRESS") &&
+        !l.assignedTechId &&
+        !availability[l.id],
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      pending.map((line) =>
+        workOrderServiceLineApi
+          .listAvailableMechanics(line.id)
+          .then((list) => ({ id: line.id, list }))
+          .catch(() => ({ id: line.id, list: [] as AvailableMechanicResponse[] })),
       ),
+    ).then((results) => {
+      if (cancelled) return;
+      setAvailability((prev) => {
+        const next = { ...prev };
+        for (const { id, list } of results) next[id] = list;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [can, estimate.serviceLines, availability]);
+
+  /** Tên hiển thị của một kỹ thuật viên, ưu tiên họ tên rồi mã nhân viên. */
+  const staffLabel = useCallback(
+    (staffId: string | null | undefined) => {
+      if (!staffId) return "—";
+      const found = staff.find((s) => s.id === staffId);
+      if (!found) return staffId.slice(0, 8) + "…";
+      return found.fullName || found.employeeCode || staffId.slice(0, 8);
+    },
     [staff],
   );
 
@@ -1332,57 +1510,90 @@ function ServiceLineOps({
             <IconUsers size={12} /> Phân công kỹ thuật viên
           </h5>
           <div className="space-y-1">
-            {approvedLines.map((line) => (
-              <div
-                key={line.id}
-                className="flex items-center justify-between gap-2 text-xs"
-              >
-                <span className="truncate text-ink">
-                  {line.snapshotName ?? line.id}
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-ink-muted font-mono">
-                    {line.assignedTechId
-                      ? `TV: ${line.assignedTechId.slice(0, 8)}…`
-                      : "chưa gán"}
+            {approvedLines.map((line) => {
+              const required = line.requiredTechs ?? 1;
+              const assigned = line.assignedTechIds ?? [];
+              const options = availability[line.id] ?? [];
+              const free = options.filter((o) => o.available);
+              const busy = options.filter((o) => !o.available);
+
+              return (
+                <div
+                  key={line.id}
+                  className="flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="truncate text-ink">
+                    {line.snapshotName ?? line.id}
+                    {required > 1 && (
+                      <span className="text-[11px] text-ink-muted ml-1">
+                        ({assigned.length}/{required} thợ)
+                      </span>
+                    )}
                   </span>
-                  {assignFor === line.id ? (
-                    <select
-                      autoFocus
-                      defaultValue=""
-                      onChange={(e) => {
-                        if (!e.target.value) return;
-                        void act(
-                          line.id,
-                          () =>
-                            workOrderServiceLineApi.assign(
-                              line.id,
-                              e.target.value,
-                            ),
-                          "Đã phân công kỹ thuật viên",
-                        );
-                      }}
-                      onBlur={() => setAssignFor(null)}
-                      className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className="text-[11px] text-ink-muted"
+                      title={assigned.map((id) => staffLabel(id)).join(", ")}
                     >
-                      <option value="">-- chọn --</option>
-                      {mechanics.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.fullName ?? s.employeeCode ?? s.id.slice(0, 8)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <button
-                      onClick={() => setAssignFor(line.id)}
-                      className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 hover:border-primary text-ink-muted"
-                    >
-                      Gán
-                    </button>
-                  )}
+                      {assigned.length > 0
+                        ? `TV: ${assigned.map((id) => staffLabel(id)).join(", ")}`
+                        : "chưa gán"}
+                    </span>
+                    {assignFor === line.id ? (
+                      <select
+                        autoFocus
+                        defaultValue=""
+                        onChange={(e) => {
+                          if (!e.target.value) return;
+                          void act(
+                            line.id,
+                            () =>
+                              workOrderServiceLineApi.assign(line.id, [
+                                e.target.value,
+                              ]),
+                            "Đã phân công kỹ thuật viên",
+                          );
+                        }}
+                        onBlur={() => setAssignFor(null)}
+                        className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
+                      >
+                        <option value="">-- chọn --</option>
+                        {free.length > 0 && (
+                          <optgroup label="Đang rảnh">
+                            {free.map((o) => (
+                              <option key={o.staffId} value={o.staffId}>
+                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {busy.length > 0 && (
+                          <optgroup label="Không rảnh">
+                            {busy.map((o) => (
+                              <option
+                                key={o.staffId}
+                                value={o.staffId}
+                                disabled
+                              >
+                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} —{" "}
+                                {o.unavailableReason}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    ) : (
+                      <button
+                        onClick={() => setAssignFor(line.id)}
+                        className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 hover:border-primary text-ink-muted"
+                      >
+                        Gán
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

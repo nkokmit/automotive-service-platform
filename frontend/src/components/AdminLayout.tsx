@@ -686,8 +686,10 @@ export default function AdminLayout() {
 
       {/* ============= MAIN ============= */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Topbar */}
-        <header className="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-ink/8 h-16 flex items-center gap-3 px-4 lg:px-6">
+        {/* Topbar — padding `lg:px-8` khớp đúng `.container-page` của header
+            giao diện khách hàng, để cụm avatar bên phải nằm cùng lề với
+            storefront. */}
+        <header className="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-ink/8 h-16 flex items-center gap-3 px-4 sm:px-6 lg:px-8">
           {/* Mobile menu trigger */}
           <button
             onClick={() => setMobileOpen(true)}
@@ -707,11 +709,11 @@ export default function AdminLayout() {
             />
           </div>
 
-          {/* Right actions — `ml-auto` đẩy cụm này sát mép phải viewport, giống
-              header giao diện khách hàng. Trước đây có spacer `flex-1` nhưng
-              bị `md:flex-none` vô hiệu hoá nên avatar nằm lệch, cách mép phải
-              một khoảng trống. */}
-          <div className="flex items-center gap-2 ml-auto lg:ml-2">
+          {/* Right actions — `ml-auto` đẩy cụm này sát mép phải viewport.
+              KHÔNG thêm `lg:ml-2` như header giao diện khách hàng: ở breakpoint
+              `lg`, `ml-2` ghi đè `ml-auto` → cụm action bị đứng yên giữa
+              header, cách mép phải tới ~240px. */}
+          <div className="flex items-center gap-2 ml-auto">
             <Link
               to="/"
               className="hidden sm:inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-primary px-2 py-1.5 rounded-lg hover:bg-bgsoft"

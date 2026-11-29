@@ -64,6 +64,7 @@ public class StaffServiceImpl implements StaffService {
                 .phone(request.phone())
                 .email(request.email())
                 .position(request.position())
+                .isMechanic(request.isMechanic() == null ? Boolean.FALSE : request.isMechanic())
                 .isActive(request.isActive() == null ? Boolean.TRUE : request.isActive())
                 .build();
 
@@ -84,6 +85,9 @@ public class StaffServiceImpl implements StaffService {
         staffMember.setPhone(request.phone());
         staffMember.setEmail(request.email());
         staffMember.setPosition(request.position());
+        if (request.isMechanic() != null) {
+            staffMember.setIsMechanic(request.isMechanic());
+        }
 
         StaffMember saved = staffMemberRepository.save(staffMember);
         log.info("Đã cập nhật hồ sơ nhân viên: id={}", saved.getId());

@@ -9,14 +9,22 @@ import {
   IconCalendar,
   IconCheckCircle,
   IconClose,
-  IconNote,
+  IconEdit,
+  IconTrash,
+  IconEye,
+  IconEyeOff,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
+import { ConfirmModal } from "../../components/AdminTable";
 import { useToast } from "../../components/Toast";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
+import { hasTokenAuthority } from "../../api/session";
+import AddVehicleModal from "./AddVehicleModal";
+import AddCustomerModal from "./AddCustomerModal";
+import ServiceHistoryDetailModal from "./ServiceHistoryDetailModal";
 import type {
   CustomerResponse,
   ServiceHistoryResponse,
@@ -72,19 +80,16 @@ export default function AdminCustomerVehicles() {
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   const [showAddVehicle, setShowAddVehicle] = useState(false);
-  const [newVehicle, setNewVehicle] = useState({
-    licensePlate: "",
-    make: "Toyota",
-    model: "",
-    modelYear: 2023,
-    trim: "",
-    color: "Trắng",
-    fuelType: "Xăng",
-    transmission: "Tự động",
-    odometerKm: 15000,
-    vin: "",
-    notes: "",
-  });
+  /** Xe đang được sửa (null = không mở modal sửa). */
+  const [editingVehicle, setEditingVehicle] = useState<VehicleResponse | null>(
+    null,
+  );
+  /** Xe đang chờ xác nhận xoá (soft delete). */
+  const [deletingVehicle, setDeletingVehicle] = useState<VehicleResponse | null>(
+    null,
+  );
+  /** Đang gọi API — disable nút để tránh bấm 2 lần. */
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   /**
    * Modal lịch sử bảo dưỡng theo KHÁCH HÀNG.
@@ -98,13 +103,34 @@ export default function AdminCustomerVehicles() {
   const [loadingCustomerHistory, setLoadingCustomerHistory] = useState(false);
 
   const [showAddCustomer, setShowAddCustomer] = useState(false);
-  const [newCustomer, setNewCustomer] = useState({
-    fullName: "",
-    phone: "",
-    email: "",
-    address: "",
-    notes: "",
-  });
+  /** Khách hàng đang được sửa (null = không mở modal sửa). */
+  const [editingCustomer, setEditingCustomer] = useState<CustomerResponse | null>(
+    null,
+  );
+  /** Khách hàng đang chờ xác nhận xoá. */
+  const [deletingCustomer, setDeletingCustomer] = useState<CustomerResponse | null>(
+    null,
+  );
+  /** Bản ghi nhật ký bảo dưỡng đang xem chi tiết. */
+  const [detailHistory, setDetailHistory] = useState<ServiceHistoryResponse | null>(
+    null,
+  );
+
+  /**
+   * Quyền ghi — đọc từ claim `authorities` của access token.
+   *
+   * Khớp đúng `@PreAuthorize` của `customer-vehicle-service`:
+   * VEHICLE_CREATE / VEHICLE_UPDATE / VEHICLE_DELETE và
+   * CUSTOMER_CREATE / CUSTOMER_UPDATE / CUSTOMER_DELETE.
+   *
+   * Backend vẫn là nơi thực thi thật — đây chỉ để ẩn/hiện nút.
+   */
+  const canCreateVehicle = hasTokenAuthority("VEHICLE_CREATE");
+  const canUpdateVehicle = hasTokenAuthority("VEHICLE_UPDATE");
+  const canDeleteVehicle = hasTokenAuthority("VEHICLE_DELETE");
+  const canCreateCustomer = hasTokenAuthority("CUSTOMER_CREATE");
+  const canUpdateCustomer = hasTokenAuthority("CUSTOMER_UPDATE");
+  const canDeleteCustomer = hasTokenAuthority("CUSTOMER_DELETE");
 
   const [newHistory, setNewHistory] = useState({
     recordType: "EXTERNAL_SERVICE" as "EXTERNAL_SERVICE" | "CUSTOMER_REPORTED",
@@ -196,69 +222,112 @@ export default function AdminCustomerVehicles() {
     }
   };
 
-  const handleCreateVehicle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newVehicle.licensePlate.trim() || !newVehicle.make.trim() || !newVehicle.model.trim()) {
-      t.error("Vui lòng nhập biển số, hãng xe và dòng xe");
-      return;
-    }
+  /**
+   * Bật/tắt trạng thái hoạt động của xe.
+   *
+   * <p>Gửi lại TOÀN BỘ DTO hiện tại kèm `isActive` mới — backend `PUT` chỉ ghi
+   * đè field khác null nên phải giữ nguyên các field còn lại, nếu không sẽ mất
+   * dữ liệu.
+   */
+  const handleToggleVehicleActive = async (
+    v: VehicleResponse,
+    next: boolean,
+  ) => {
+    setBusyId(v.id);
     try {
-      await customerVehicleApi.createVehicle({
-        licensePlate: newVehicle.licensePlate.trim().toUpperCase(),
-        make: newVehicle.make.trim(),
-        model: newVehicle.model.trim(),
-        modelYear: Number(newVehicle.modelYear) || 2023,
-        trim: newVehicle.trim.trim() || null,
-        color: newVehicle.color.trim() || null,
-        fuelType: newVehicle.fuelType.trim() || null,
-        transmission: newVehicle.transmission.trim() || null,
-        odometerKm: Number(newVehicle.odometerKm) || 0,
-        vin: newVehicle.vin.trim().length === 17 ? newVehicle.vin.trim().toUpperCase() : null,
-        notes: newVehicle.notes.trim() || null,
-        isActive: true,
+      await customerVehicleApi.updateVehicle(v.id, {
+        licensePlate: v.licensePlate,
+        make: v.make ?? "",
+        model: v.model ?? "",
+        modelYear: v.modelYear,
+        trim: v.trim,
+        color: v.color,
+        fuelType: v.fuelType,
+        transmission: v.transmission,
+        odometerKm: v.odometerKm,
+        notes: v.notes,
+        isActive: next,
       });
-      t.success("Đã thêm hồ sơ xe mới vào customer-vehicle-service");
-      setShowAddVehicle(false);
-      setNewVehicle({
-        licensePlate: "",
-        make: "Toyota",
-        model: "",
-        modelYear: 2023,
-        trim: "",
-        color: "Trắng",
-        fuelType: "Xăng",
-        transmission: "Tự động",
-        odometerKm: 15000,
-        vin: "",
-        notes: "",
-      });
-      await loadAll();
+      setVehicles((prev) =>
+        prev.map((x) => (x.id === v.id ? { ...x, isActive: next } : x)),
+      );
+      t.success(
+        next
+          ? `Đã kích hoạt lại xe ${v.licensePlate}`
+          : `Đã tạm ngưng xe ${v.licensePlate}`,
+      );
     } catch (err) {
-      t.error((err as Error).message || "Không thể tạo xe");
+      t.error(
+        (err as Error).message || "Không đổi được trạng thái của xe",
+      );
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleCreateCustomer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCustomer.fullName.trim()) {
-      t.error("Vui lòng nhập họ tên khách hàng");
-      return;
-    }
+  /** Xoá xe — backend soft delete (giữ lại lịch sử bảo dưỡng để audit). */
+  const handleDeleteVehicle = async () => {
+    if (!deletingVehicle) return;
+    const target = deletingVehicle;
+    setBusyId(target.id);
     try {
-      await customerVehicleApi.createCustomer({
-        fullName: newCustomer.fullName.trim(),
-        phone: newCustomer.phone.trim() || null,
-        email: newCustomer.email.trim() || null,
-        address: newCustomer.address.trim() || null,
-        notes: newCustomer.notes.trim() || null,
-        isActive: true,
-      });
-      t.success("Đã tạo hồ sơ khách hàng thành công");
-      setShowAddCustomer(false);
-      setNewCustomer({ fullName: "", phone: "", email: "", address: "", notes: "" });
-      await loadAll();
+      await customerVehicleApi.deleteVehicle(target.id);
+      setVehicles((prev) => prev.filter((x) => x.id !== target.id));
+      setDeletingVehicle(null);
+      t.success(`Đã xoá hồ sơ xe ${target.licensePlate}`);
     } catch (err) {
-      t.error((err as Error).message || "Không thể tạo hồ sơ khách hàng");
+      t.error((err as Error).message || "Không xoá được hồ sơ xe");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** Bật/tắt trạng thái hoạt động của khách hàng. */
+  const handleToggleCustomerActive = async (
+    c: CustomerResponse,
+    next: boolean,
+  ) => {
+    setBusyId(c.id);
+    try {
+      await customerVehicleApi.updateCustomer(c.id, {
+        fullName: c.fullName ?? "",
+        phone: c.phone,
+        email: c.email,
+        address: c.address,
+        notes: c.notes,
+        isActive: next,
+      });
+      setCustomers((prev) =>
+        prev.map((x) => (x.id === c.id ? { ...x, isActive: next } : x)),
+      );
+      t.success(
+        next
+          ? `Đã kích hoạt lại khách hàng ${c.fullName}`
+          : `Đã tạm ngưng khách hàng ${c.fullName}`,
+      );
+    } catch (err) {
+      t.error(
+        (err as Error).message || "Không đổi được trạng thái của khách hàng",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** Xoá khách hàng — backend soft delete, giữ nguyên lịch sử bảo dưỡng. */
+  const handleDeleteCustomer = async () => {
+    if (!deletingCustomer) return;
+    const target = deletingCustomer;
+    setBusyId(target.id);
+    try {
+      await customerVehicleApi.deleteCustomer(target.id);
+      setCustomers((prev) => prev.filter((x) => x.id !== target.id));
+      setDeletingCustomer(null);
+      t.success(`Đã xoá hồ sơ khách hàng ${target.fullName}`);
+    } catch (err) {
+      t.error((err as Error).message || "Không xoá được hồ sơ khách hàng");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -312,16 +381,20 @@ export default function AdminCustomerVehicles() {
             <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
             Làm mới
           </Button>
-          <Button size="sm" onClick={() => setShowAddVehicle(true)}>
-            <IconPlus size={14} /> Thêm xe
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowAddCustomer(true)}
-          >
-            <IconPlus size={14} /> Thêm khách hàng
-          </Button>
+          {canCreateVehicle && (
+            <Button size="sm" onClick={() => setShowAddVehicle(true)}>
+              <IconPlus size={14} /> Thêm xe
+            </Button>
+          )}
+          {canCreateCustomer && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAddCustomer(true)}
+            >
+              <IconPlus size={14} /> Thêm khách hàng
+            </Button>
+          )}
         </div>
       </div>
 
@@ -402,6 +475,7 @@ export default function AdminCustomerVehicles() {
                   <th className="px-4 py-3 font-medium text-right">Số ODO</th>
                   <th className="px-4 py-3 font-medium text-center">Trạng thái</th>
                   <th className="px-4 py-3 font-medium text-right">Lịch sử bảo dưỡng</th>
+                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -453,6 +527,58 @@ export default function AdminCustomerVehicles() {
                         <IconWrench size={14} /> Xem & Ghi lịch sử
                       </Button>
                     </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {canUpdateVehicle && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title="Sửa hồ sơ xe"
+                          aria-label="Sửa hồ sơ xe"
+                          className="mr-1"
+                          onClick={() => setEditingVehicle(v)}
+                        >
+                          <IconEdit size={14} />
+                        </Button>
+                      )}
+                      {canUpdateVehicle && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title={
+                            v.isActive
+                              ? "Tạm ngưng xe"
+                              : "Kích hoạt lại xe"
+                          }
+                          aria-label={
+                            v.isActive ? "Tạm ngưng xe" : "Kích hoạt lại xe"
+                          }
+                          className="mr-1"
+                          disabled={busyId === v.id}
+                          onClick={() =>
+                            void handleToggleVehicleActive(v, !v.isActive)
+                          }
+                        >
+                          {v.isActive ? (
+                            <IconEyeOff size={14} />
+                          ) : (
+                            <IconEye size={14} />
+                          )}
+                        </Button>
+                      )}
+                      {canDeleteVehicle && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title="Xoá hồ sơ xe"
+                          aria-label="Xoá hồ sơ xe"
+                          className="text-red-500 border-red-200 hover:bg-red-50"
+                          disabled={busyId === v.id}
+                          onClick={() => setDeletingVehicle(v)}
+                        >
+                          <IconTrash size={14} />
+                        </Button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -472,8 +598,12 @@ export default function AdminCustomerVehicles() {
                   <th className="px-4 py-3 font-medium">Liên hệ</th>
                   <th className="px-4 py-3 font-medium">Địa chỉ</th>
                   <th className="px-4 py-3 font-medium">Ghi chú</th>
+                  <th className="px-4 py-3 font-medium text-center">
+                    Tài khoản
+                  </th>
                   <th className="px-4 py-3 font-medium text-center">Trạng thái</th>
                   <th className="px-4 py-3 font-medium text-right">Lịch sử bảo dưỡng</th>
+                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -499,6 +629,13 @@ export default function AdminCustomerVehicles() {
                       {c.notes || "—"}
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {c.userId ? (
+                        <Badge tone="accent">Đã liên kết</Badge>
+                      ) : (
+                        <Badge tone="warning">Chưa liên kết</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
                       {c.isActive ? (
                         <Badge tone="accent">Đang hoạt động</Badge>
                       ) : (
@@ -513,6 +650,60 @@ export default function AdminCustomerVehicles() {
                       >
                         <IconWrench size={14} /> Xem lịch sử
                       </Button>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {canUpdateCustomer && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title="Sửa hồ sơ khách hàng"
+                          aria-label="Sửa hồ sơ khách hàng"
+                          className="mr-1"
+                          onClick={() => setEditingCustomer(c)}
+                        >
+                          <IconEdit size={14} />
+                        </Button>
+                      )}
+                      {canUpdateCustomer && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title={
+                            c.isActive
+                              ? "Tạm ngưng khách hàng"
+                              : "Kích hoạt lại khách hàng"
+                          }
+                          aria-label={
+                            c.isActive
+                              ? "Tạm ngưng khách hàng"
+                              : "Kích hoạt lại khách hàng"
+                          }
+                          className="mr-1"
+                          disabled={busyId === c.id}
+                          onClick={() =>
+                            void handleToggleCustomerActive(c, !c.isActive)
+                          }
+                        >
+                          {c.isActive ? (
+                            <IconEyeOff size={14} />
+                          ) : (
+                            <IconEye size={14} />
+                          )}
+                        </Button>
+                      )}
+                      {canDeleteCustomer && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title="Xoá hồ sơ khách hàng"
+                          aria-label="Xoá hồ sơ khách hàng"
+                          className="text-red-500 border-red-200 hover:bg-red-50"
+                          disabled={busyId === c.id}
+                          onClick={() => setDeletingCustomer(c)}
+                        >
+                          <IconTrash size={14} />
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -559,8 +750,16 @@ export default function AdminCustomerVehicles() {
               tone: "default" as const,
             };
             return (
-              <Card key={h.id} hover={false}>
-                <div className="p-4 flex items-start justify-between gap-4 flex-wrap">
+              <Card
+                key={h.id}
+                hover={false}
+                className="cursor-pointer transition-colors hover:border-primary/40"
+              >
+                <button
+                  type="button"
+                  onClick={() => setDetailHistory(h)}
+                  className="w-full text-left p-4 flex items-start justify-between gap-4 flex-wrap"
+                >
                   <div className="space-y-1 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       {h.licensePlate && (
@@ -572,7 +771,9 @@ export default function AdminCustomerVehicles() {
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                     </div>
                     {h.description && (
-                      <p className="text-sm text-ink-light">{h.description}</p>
+                      <p className="text-sm text-ink-light line-clamp-2">
+                        {h.description}
+                      </p>
                     )}
                     <div className="text-xs text-ink-muted flex flex-wrap gap-3 pt-1">
                       <span className="flex items-center gap-1">
@@ -592,7 +793,10 @@ export default function AdminCustomerVehicles() {
                       )}
                     </div>
                   </div>
-                </div>
+                  <span className="text-[11px] text-primary font-medium shrink-0 self-center">
+                    Xem chi tiết
+                  </span>
+                </button>
               </Card>
             );
             })
@@ -729,9 +933,11 @@ export default function AdminCustomerVehicles() {
                     tone: "default" as const,
                   };
                   return (
-                    <div
+                    <button
                       key={h.id}
-                      className="p-3.5 rounded-xl border border-ink/10 space-y-1"
+                      type="button"
+                      onClick={() => setDetailHistory(h)}
+                      className="w-full text-left p-3.5 rounded-xl border border-ink/10 space-y-1 transition-colors hover:border-primary/40"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-ink">
@@ -740,7 +946,9 @@ export default function AdminCustomerVehicles() {
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </div>
                       {h.description && (
-                        <p className="text-xs text-ink-light">{h.description}</p>
+                        <p className="text-xs text-ink-light line-clamp-2">
+                          {h.description}
+                        </p>
                       )}
                       <div className="text-[11px] text-ink-muted flex flex-wrap gap-3 pt-1">
                         <span>Ngày: {fmtDate(h.serviceDate)}</span>
@@ -751,7 +959,7 @@ export default function AdminCustomerVehicles() {
                         )}
                         {h.garageName && <span>Garage: {h.garageName}</span>}
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )}
@@ -805,9 +1013,11 @@ export default function AdminCustomerVehicles() {
                     tone: "default" as const,
                   };
                   return (
-                    <div
+                    <button
                       key={h.id}
-                      className="p-3.5 rounded-xl border border-ink/10 space-y-1"
+                      type="button"
+                      onClick={() => setDetailHistory(h)}
+                      className="w-full text-left p-3.5 rounded-xl border border-ink/10 space-y-1 transition-colors hover:border-primary/40"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-ink">
@@ -816,7 +1026,9 @@ export default function AdminCustomerVehicles() {
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </div>
                       {h.description && (
-                        <p className="text-xs text-ink-light">{h.description}</p>
+                        <p className="text-xs text-ink-light line-clamp-2">
+                          {h.description}
+                        </p>
                       )}
                       <div className="text-[11px] text-ink-muted flex flex-wrap gap-3 pt-1">
                         <span>Ngày: {fmtDate(h.serviceDate)}</span>
@@ -839,7 +1051,7 @@ export default function AdminCustomerVehicles() {
                           </span>
                         )}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -848,190 +1060,79 @@ export default function AdminCustomerVehicles() {
         </div>
       )}
 
-      {/* Modal: Add Vehicle */}
+      {/* Modal: Add / Edit Vehicle — dùng chung với màn "Lịch hẹn xưởng". */}
       {showAddVehicle && (
-        <div
-          className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4"
-          onClick={() => setShowAddVehicle(false)}
-        >
-          <form
-            onSubmit={handleCreateVehicle}
-            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-              <h3 className="text-lg font-bold">Thêm phương tiện mới</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddVehicle(false)}
-                className="p-1 rounded-lg hover:bg-bgsoft"
-              >
-                <IconClose size={18} />
-              </button>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <Input
-                label="Biển số xe *"
-                placeholder="VD: 51K-888.99"
-                value={newVehicle.licensePlate}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, licensePlate: e.target.value })
-                }
-                required
-              />
-              <Input
-                label="Hãng xe (Make) *"
-                placeholder="VD: Toyota, Mazda, VinFast"
-                value={newVehicle.make}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, make: e.target.value })
-                }
-                required
-              />
-              <Input
-                label="Dòng xe (Model) *"
-                placeholder="VD: Corolla Cross, CX-5"
-                value={newVehicle.model}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, model: e.target.value })
-                }
-                required
-              />
-              <Input
-                label="Phiên bản (Trim)"
-                placeholder="VD: 1.8V, Premium"
-                value={newVehicle.trim}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, trim: e.target.value })
-                }
-              />
-              <Input
-                label="Năm sản xuất"
-                type="number"
-                value={String(newVehicle.modelYear)}
-                onChange={(e) =>
-                  setNewVehicle({
-                    ...newVehicle,
-                    modelYear: Number(e.target.value),
-                  })
-                }
-              />
-              <Input
-                label="Số ODO hiện tại (km)"
-                type="number"
-                value={String(newVehicle.odometerKm)}
-                onChange={(e) =>
-                  setNewVehicle({
-                    ...newVehicle,
-                    odometerKm: Number(e.target.value),
-                  })
-                }
-              />
-              <Input
-                label="Màu sơn"
-                value={newVehicle.color}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, color: e.target.value })
-                }
-              />
-              <Input
-                label="Số khung VIN (17 ký tự, tuỳ chọn)"
-                value={newVehicle.vin}
-                onChange={(e) =>
-                  setNewVehicle({ ...newVehicle, vin: e.target.value })
-                }
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowAddVehicle(false)}
-              >
-                Huỷ
-              </Button>
-              <Button type="submit">Lưu phương tiện</Button>
-            </div>
-          </form>
-        </div>
+        <AddVehicleModal
+          onClose={() => setShowAddVehicle(false)}
+          onCreated={() => void loadAll()}
+        />
+      )}
+      {editingVehicle && (
+        <AddVehicleModal
+          vehicle={editingVehicle}
+          onClose={() => setEditingVehicle(null)}
+          onCreated={() => void loadAll()}
+        />
       )}
 
-      {/* Modal: Add Customer */}
+      {/* Modal: Add / Edit Customer */}
       {showAddCustomer && (
-        <div
-          className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4"
-          onClick={() => setShowAddCustomer(false)}
-        >
-          <form
-            onSubmit={handleCreateCustomer}
-            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-ink/10 pb-3">
-              <h3 className="text-lg font-bold">Thêm hồ sơ khách hàng</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddCustomer(false)}
-                className="p-1 rounded-lg hover:bg-bgsoft"
-              >
-                <IconClose size={18} />
-              </button>
-            </div>
-            <Input
-              label="Họ và tên *"
-              placeholder="VD: Nguyễn Minh Tuấn"
-              value={newCustomer.fullName}
-              onChange={(e) =>
-                setNewCustomer({ ...newCustomer, fullName: e.target.value })
-              }
-              required
-            />
-            <div className="grid sm:grid-cols-2 gap-3">
-              <Input
-                label="Số điện thoại"
-                placeholder="VD: 0909123456"
-                value={newCustomer.phone}
-                onChange={(e) =>
-                  setNewCustomer({ ...newCustomer, phone: e.target.value })
-                }
-              />
-              <Input
-                label="Email"
-                type="email"
-                placeholder="tuan@example.com"
-                value={newCustomer.email}
-                onChange={(e) =>
-                  setNewCustomer({ ...newCustomer, email: e.target.value })
-                }
-              />
-            </div>
-            <Input
-              label="Địa chỉ"
-              value={newCustomer.address}
-              onChange={(e) =>
-                setNewCustomer({ ...newCustomer, address: e.target.value })
-              }
-            />
-            <Input
-              label="Ghi chú"
-              leftIcon={<IconNote size={16} />}
-              value={newCustomer.notes}
-              onChange={(e) =>
-                setNewCustomer({ ...newCustomer, notes: e.target.value })
-              }
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowAddCustomer(false)}
-              >
-                Huỷ
-              </Button>
-              <Button type="submit">Lưu khách hàng</Button>
-            </div>
-          </form>
-        </div>
+        <AddCustomerModal
+          onClose={() => setShowAddCustomer(false)}
+          onSaved={() => void loadAll()}
+        />
+      )}
+      {editingCustomer && (
+        <AddCustomerModal
+          customer={editingCustomer}
+          onClose={() => setEditingCustomer(null)}
+          onSaved={() => void loadAll()}
+        />
+      )}
+
+      {/* Modal: chi tiết một bản ghi nhật ký bảo dưỡng */}
+      {detailHistory && (
+        <ServiceHistoryDetailModal
+          history={detailHistory}
+          onClose={() => setDetailHistory(null)}
+        />
+      )}
+
+      {/* Xác nhận xoá — backend soft delete, lịch sử bảo dưỡng được giữ lại. */}
+      {deletingVehicle && (
+        <ConfirmModal
+          title="Xác nhận xoá hồ sơ xe?"
+          description={
+            <>
+              Bạn có chắc muốn xoá xe{" "}
+              <strong>{deletingVehicle.licensePlate}</strong>? Hồ sơ xe sẽ bị ẩn
+              khỏi danh sách, nhưng lịch sử bảo dưỡng vẫn được giữ để đối chiếu.
+            </>
+          }
+          confirmLabel="Xoá"
+          confirmTone="danger"
+          loading={busyId === deletingVehicle.id}
+          onClose={() => setDeletingVehicle(null)}
+          onConfirm={() => void handleDeleteVehicle()}
+        />
+      )}
+      {deletingCustomer && (
+        <ConfirmModal
+          title="Xác nhận xoá hồ sơ khách hàng?"
+          description={
+            <>
+              Bạn có chắc muốn xoá hồ sơ{" "}
+              <strong>{deletingCustomer.fullName}</strong>? Hồ sơ sẽ bị ẩn khỏi
+              danh sách, nhưng lịch sử bảo dưỡng của các lần khách mang xe tới
+              vẫn được giữ lại.
+            </>
+          }
+          confirmLabel="Xoá"
+          confirmTone="danger"
+          loading={busyId === deletingCustomer.id}
+          onClose={() => setDeletingCustomer(null)}
+          onConfirm={() => void handleDeleteCustomer()}
+        />
       )}
     </div>
   );

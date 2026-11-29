@@ -37,8 +37,50 @@ public class WorkOrderCompletionTransaction {
     private final WorkOrderPartTransaction partTransaction;
     private final WorkOrderCompletedEventPublisher eventPublisher;
 
+    /**
+     * Hoàn thành Work Order theo luồng chuẩn.
+     *
+     * <p>Bắt buộc mọi service line đã COMPLETED hoặc REJECTED và mọi part line
+     * đã được quyết định — nếu không, trả lỗi 409.
+     */
     @Transactional
     public void complete(UUID workOrderId, UUID changedBy) {
+        completeInternal(workOrderId, changedBy, false);
+    }
+
+    /**
+     * Hoàn thành Work Order, cho phép đóng nốt các hạng mục chưa được kỹ thuật
+     * viên bấm "Hoàn thành".
+     *
+     * <p>Dành cho tư vấn viên khi kỹ thuật viên đã làm xong thực tế nhưng
+     * chưa cập nhật trên hệ thống (hoặc kỹ thuật viên đã nghỉ / rời xưởng).
+     * Xem {@link #completeInternal} để biết chi tiết cách xử lý.
+     */
+    @Transactional
+    public void completeForce(UUID workOrderId, UUID changedBy) {
+        completeInternal(workOrderId, changedBy, true);
+    }
+
+    /**
+     * Thực thi việc hoàn thành Work Order.
+     *
+     * @param force khi {@code true}, các hạng mục dịch vụ chưa được kỹ thuật viên
+     *              đánh dấu hoàn thành sẽ được đóng nốt tự động:
+     *              <ul>
+     *                 <li>Service line {@code APPROVED} / {@code IN_PROGRESS} →
+     *                     {@code COMPLETED} (xem như thợ đã làm xong).</li>
+     *                 <li>Service line {@code PENDING} → {@code REJECTED}: khách
+     *                     chưa duyệt hạng mục này nên coi như không thực hiện,
+     *                     và <b>không được tính tiền</b> (billing chỉ tính các
+     *                     dòng {@code COMPLETED}).</li>
+     *                 <li>Part line {@code PENDING} / {@code APPROVED} →
+     *                     {@code REJECTED} để không còn chờ giữ kho; các phần
+     *                     đang giữ chỗ sẽ được giải phóng bằng
+     *                     {@link WorkOrderPartTransaction#releaseOutstandingParts}.</li>
+     *              </ul>
+     *              Khi {@code false}, mọi hạng mục chưa xong sẽ gây lỗi 409.
+     */
+    private void completeInternal(UUID workOrderId, UUID changedBy, boolean force) {
         WorkOrder workOrder = workOrderRepository.findByIdForUpdate(workOrderId)
                 .orElseThrow(() -> new ApiException(ErrorCode.WORK_ORDER_NOT_FOUND));
         if (workOrder.getStatus() != WorkOrderStatus.IN_PROGRESS) {
@@ -48,6 +90,11 @@ public class WorkOrderCompletionTransaction {
 
         List<WorkOrderServiceLine> serviceLines =
                 serviceLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId);
+
+        if (force) {
+            closeOutstandingServiceLines(serviceLines);
+        }
+
         if (serviceLines.stream().anyMatch(line -> line.getStatus() != WorkOrderServiceStatus.COMPLETED
                 && line.getStatus() != WorkOrderServiceStatus.REJECTED)) {
             throw new ApiException(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION,
@@ -56,6 +103,11 @@ public class WorkOrderCompletionTransaction {
 
         List<WorkOrderPartLine> partLines =
                 partLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId);
+
+        if (force) {
+            closeOutstandingPartLines(partLines);
+        }
+
         if (partLines.stream().anyMatch(line -> line.getStatus() == WorkOrderPartStatus.PENDING
                 || line.getStatus() == WorkOrderPartStatus.APPROVED)) {
             throw new ApiException(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION,
@@ -67,7 +119,8 @@ public class WorkOrderCompletionTransaction {
         workOrderRepository.saveAndFlush(workOrder);
         historyRepository.save(statusHistory(
                 workOrder, WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.COMPLETED, changedBy,
-                "Work Order repair completed"));
+                force ? "Work Order repair completed on behalf of technician"
+                        : "Work Order repair completed"));
 
         partTransaction.releaseOutstandingParts(workOrderId, changedBy);
 
@@ -102,6 +155,45 @@ public class WorkOrderCompletionTransaction {
                 issuedParts,
                 totalAmount,
                 completedAt));
+    }
+
+    /**
+     * Đóng nốt các dòng dịch vụ chưa được kỹ thuật viên bấm "Hoàn thành".
+     *
+     * <p>Chỉ ghi trạng thái cho dòng đang chờ xử lý; dòng đã {@code COMPLETED}
+     * hoặc {@code REJECTED} giữ nguyên.
+     */
+    private void closeOutstandingServiceLines(List<WorkOrderServiceLine> serviceLines) {
+        for (WorkOrderServiceLine line : serviceLines) {
+            WorkOrderServiceStatus status = line.getStatus();
+            if (status == WorkOrderServiceStatus.APPROVED
+                    || status == WorkOrderServiceStatus.IN_PROGRESS) {
+                line.setStatus(WorkOrderServiceStatus.COMPLETED);
+                line.setCompletedAt(Instant.now());
+            } else if (status == WorkOrderServiceStatus.PENDING) {
+                // Khách chưa duyệt hạng mục → không thực hiện, không tính tiền.
+                line.setStatus(WorkOrderServiceStatus.REJECTED);
+            }
+        }
+        serviceLineRepository.saveAll(serviceLines);
+    }
+
+    /**
+     * Bỏ các dòng phụ tùng chưa được quyết định để không còn chờ giữ kho.
+     *
+     * <p>Các dòng đang giữ chỗ ({@code RESERVED} / {@code PARTIALLY_RESERVED})
+     * được giữ lại — chúng sẽ được giải phóng bằng
+     * {@link WorkOrderPartTransaction#releaseOutstandingParts} sau khi phiếu
+     * chuyển sang COMPLETED.
+     */
+    private void closeOutstandingPartLines(List<WorkOrderPartLine> partLines) {
+        for (WorkOrderPartLine line : partLines) {
+            WorkOrderPartStatus status = line.getStatus();
+            if (status == WorkOrderPartStatus.PENDING || status == WorkOrderPartStatus.APPROVED) {
+                line.setStatus(WorkOrderPartStatus.REJECTED);
+            }
+        }
+        partLineRepository.saveAll(partLines);
     }
 
     private WorkOrderStatusHistory statusHistory(

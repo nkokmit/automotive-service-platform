@@ -120,6 +120,23 @@ public class EstimateController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{estimateId}")
+    @PreAuthorize("hasAuthority('ESTIMATE_DELETE')")
+    @Operation(summary = "Xóa Estimate",
+            description = "Xóa cả báo giá (kèm các dòng dịch vụ và phụ tùng bên trong). Chỉ xóa được "
+                    + "Estimate ở DRAFT hoặc PENDING_APPROVAL (khách chưa quyết định). Báo giá ban đầu "
+                    + "đã dùng để sửa xe (Work Order IN_PROGRESS trở đi) không được xóa — chỉ xóa được báo "
+                    + "giá bổ sung hoặc báo giá chưa duyệt. Phụ tùng đang giữ chỗ sẽ được giải phóng. "
+                    + "Quyền: ESTIMATE_DELETE. Lỗi: 404 (6101), 409 (6102).")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Đã xóa")
+    public ResponseEntity<Void> delete(
+            @PathVariable UUID estimateId,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        estimateService.delete(estimateId, jwt);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{estimateId}/submit")
     @PreAuthorize("hasAuthority('ESTIMATE_SUBMIT')")
     @Operation(summary = "Gửi Estimate để duyệt",
