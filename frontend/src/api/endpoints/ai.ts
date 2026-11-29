@@ -100,6 +100,14 @@ export interface ChatToolCallInfo {
   name: string;
 }
 
+export interface ChatSource {
+  title: string;
+  url: string;
+  slug?: string | null;
+  category?: string | null;
+  source?: string | null;
+}
+
 export interface ChatResponse {
   session_id: string;
   /** Câu trả lời cuối cùng của agent (tiếng Việt). */
@@ -108,6 +116,8 @@ export interface ChatResponse {
   tool_calls: string[];
   /** Kết quả phân tích diện tích hư hỏng & báo giá nếu người dùng gửi kèm ảnh xe. */
   damage_report?: DetectionResponse | null;
+  /** Danh sách nguồn bài viết tham khảo (khi hỏi tin tức / cẩm nang). */
+  sources?: ChatSource[];
 }
 
 // ── API surface ──────────────────────────────────────────────────────────────

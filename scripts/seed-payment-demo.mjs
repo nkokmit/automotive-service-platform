@@ -281,43 +281,66 @@ if (["CREATED"].includes(woNow.status)) {
     type: "INITIAL",
   });
   estimateId = estimate.id;
-  await call("POST", `/api/estimates/${estimate.id}/services`, {
+  const addedLine = await call("POST", `/api/estimates/${estimate.id}/services`, {
     serviceId: service.id,
     quantity: 1,
   });
   await call("POST", `/api/estimates/${estimate.id}/submit`);
   await call("PATCH", `/api/estimates/${estimate.id}/decision`, {
-    decision: "APPROVED",
+    items: [
+      {
+        itemType: "SERVICE",
+        itemId: addedLine.id,
+        decision: "APPROVED",
+      },
+    ],
   });
   console.log("       da tao va duyet estimate moi");
 } else {
-  // Lay estimate da duyet gan nhat.
+  // Lay estimate gan nhat; neu dang SUBMITTED thi duyet not.
   const estimates = await call(
     "GET",
     `/api/work-orders/${workOrder.id}/estimates`,
   );
   const list = Array.isArray(estimates) ? estimates : [];
-  const approved = list.find((e) => e.status === "APPROVED") ?? list[0];
-  estimateId = approved?.id ?? null;
-  console.log(
-    `       Work Order da o ${woNow.status} — dung estimate san: ${approved?.code ?? "khong co"}`,
-  );
+  const target = list.find((e) => e.status === "APPROVED") ?? list[0];
+  estimateId = target?.id ?? null;
+  if (target && (target.status === "PENDING_APPROVAL" || target.status === "SUBMITTED")) {
+    const estDetail = await call("GET", `/api/estimates/${target.id}`);
+    const items = (estDetail?.serviceLines ?? []).map((l) => ({
+      itemType: "SERVICE",
+      itemId: l.id,
+      decision: "APPROVED",
+    }));
+    if (items.length > 0) {
+      await call("PATCH", `/api/estimates/${target.id}/decision`, { items });
+      console.log(`       da duyet estimate dang ${target.status}: ${target.id}`);
+    }
+  } else {
+    console.log(
+      `       Work Order da o ${woNow.status} — dung estimate san: ${target?.code ?? target?.id ?? "khong co"}`,
+    );
+  }
 }
 
 // -- 7. Hoan thanh service line ---------------------------------------------
 console.log("\n[7] Hoan thanh service line");
 if (estimateId) {
+  const staffPage = await call("GET", "/api/staff?size=20");
+  const staffItems = staffPage?.items ?? [];
+  const defaultTech =
+    staffItems.find((s) => s.userId === ADMIN_ID) ?? staffItems[0];
   const est = await call("GET", `/api/estimates/${estimateId}`);
   const lines = est?.serviceLines ?? [];
   for (const line of lines) {
     if (line.status === "COMPLETED" || line.status === "REJECTED") continue;
     if (line.status === "APPROVED") {
       // Service line can duoc gan mechanic truoc khi bat dau.
-      await call("POST", `/api/work-order-service-lines/${line.id}/assign`, {
-        mechanicId: line.assignedTechId ?? undefined,
+      await call("PATCH", `/api/work-order-service-lines/${line.id}/assign`, {
+        mechanicId: line.assignedTechId ?? defaultTech?.id,
       });
     }
-    if (line.status === "APPROVED" || line.status === "IN_PROGRESS") {
+    if (line.status === "APPROVED") {
       await call("POST", `/api/work-order-service-lines/${line.id}/start`);
     }
     await call("POST", `/api/work-order-service-lines/${line.id}/complete`);

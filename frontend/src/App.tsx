@@ -3,6 +3,7 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import { ToastProvider } from "./components/Toast";
 import { CatalogProvider } from "./data/catalog";
+import FloatingChatWidget from "./modules/ai/FloatingChatWidget";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
             <Outlet />
           </main>
           <Footer />
+          <FloatingChatWidget />
         </div>
       </CatalogProvider>
     </ToastProvider>
