@@ -74,6 +74,19 @@ public class WorkOrderServiceLine {
     @Column(name = "assigned_tech_id", length = 36)
     private UUID assignedTechId;
 
+    /**
+     * Khung giờ dự kiến mà dòng dịch vụ này chiếm của kỹ thuật viên.
+     *
+     * <p>Được chốt lúc phân công: {@code [plannedStartAt, plannedEndAt)}. Dùng
+     * để phát hiện xung đột khi gán trùng một thợ cho hai phiếu có thời gian
+     * chồng lấn.
+     */
+    @Column(name = "planned_start_at")
+    private Instant plannedStartAt;
+
+    @Column(name = "planned_end_at")
+    private Instant plannedEndAt;
+
     @Column(name = "completed_at")
     private Instant completedAt;
 

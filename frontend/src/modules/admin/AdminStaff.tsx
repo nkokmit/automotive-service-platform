@@ -140,7 +140,7 @@ export default function AdminStaff() {
     () => ({
       total: staff.length,
       active: staff.filter((s) => s.isActive).length,
-      mechanic: staff.filter((s) => s.position === "MECHANIC").length,
+      mechanic: staff.filter((s) => s.isMechanic === true).length,
     }),
     [staff],
   );
@@ -178,7 +178,7 @@ export default function AdminStaff() {
   /** Tạo / sửa hồ sơ. */
   const handleSubmit = useCallback(
     async (
-      values: Record<string, string | number>,
+      values: Record<string, string | number | boolean>,
       initial: StaffResponse | null,
     ) => {
       const payload = {
@@ -188,6 +188,8 @@ export default function AdminStaff() {
         email: String(values.email ?? "").trim() || null,
         position: String(values.position ?? "").trim() || null,
         userId: String(values.userId ?? "").trim() || null,
+        // Cờ kỹ thuật viên — backend chỉ cho phân công dòng dịch vụ cho thợ.
+        isMechanic: values.isMechanic === true || values.isMechanic === "true",
       };
 
       if (!payload.employeeCode) throw new Error("Mã nhân viên không được để trống.");
@@ -485,7 +487,7 @@ function StaffEditorModal({
   initial: StaffResponse | null;
   onClose: () => void;
   onSubmit: (
-    values: Record<string, string | number>,
+    values: Record<string, string | number | boolean>,
     initial: StaffResponse | null,
   ) => Promise<unknown>;
 }) {
@@ -497,6 +499,7 @@ function StaffEditorModal({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [position, setPosition] = useState("MECHANIC");
+  const [isMechanic, setIsMechanic] = useState(true);
   const [userId, setUserId] = useState("");
 
   // Nạp dữ liệu hồ sơ vào form mỗi khi modal mở.
@@ -507,6 +510,7 @@ function StaffEditorModal({
     setPhone(initial?.phone ?? "");
     setEmail(initial?.email ?? "");
     setPosition(initial?.position ?? "MECHANIC");
+    setIsMechanic(initial?.isMechanic ?? true);
     setUserId(initial?.userId ?? "");
     setError(null);
   }, [open, initial]);
@@ -529,7 +533,7 @@ function StaffEditorModal({
     setSaving(true);
     try {
       await onSubmit(
-        { employeeCode, fullName, phone, email, position, userId },
+        { employeeCode, fullName, phone, email, position, userId, isMechanic },
         initial,
       );
       close();
@@ -594,6 +598,17 @@ function StaffEditorModal({
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="flex items-end">
+              <label className="flex items-center gap-2 h-11 text-sm text-ink cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isMechanic}
+                  onChange={(e) => setIsMechanic(e.target.checked)}
+                  className="w-4 h-4 rounded border-ink/20 accent-primary"
+                />
+                Được phân công việc sửa chữa
+              </label>
             </div>
           </div>
           <div>

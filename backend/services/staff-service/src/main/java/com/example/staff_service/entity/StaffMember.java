@@ -55,6 +55,17 @@ public class StaffMember {
     @Column(name = "position", length = 100)
     private String position;
 
+    /**
+     * Nhân viên này có phải kỹ thuật viên hay không.
+     *
+     * <p>Ràng buộc cứng: {@code work-order-service} chỉ cho phân công dòng dịch
+     * vụ cho nhân viên có cờ này bật. Mặc định {@code FALSE} để hồ sơ mới tạo
+     * mà không khai báo chức vụ không bị coi nhầm là thợ.
+     */
+    @Column(name = "is_mechanic", nullable = false)
+    @Builder.Default
+    private Boolean isMechanic = Boolean.FALSE;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = Boolean.TRUE;

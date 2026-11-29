@@ -63,7 +63,7 @@ class StaffControllerTest {
         UUID id = UUID.randomUUID();
         given(staffService.createStaff(any(StaffCreateRequest.class))).willReturn(
                 new StaffResponse(id, null, "EMP-001", "Nguyen Van A", null, null, null,
-                        true, null, null));
+                        true, true, null, null));
 
         mvc.perform(post("/api/staff")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +94,7 @@ class StaffControllerTest {
         UUID id = UUID.randomUUID();
         given(staffService.updateStaffIsActive(id, false)).willReturn(
                 new StaffResponse(id, null, "EMP-001", "Nguyen Van A", null, null, null,
-                        false, null, null));
+                        false, false, null, null));
 
         mvc.perform(patch("/api/staff/{id}/is-active", id)
                         .contentType(MediaType.APPLICATION_JSON)

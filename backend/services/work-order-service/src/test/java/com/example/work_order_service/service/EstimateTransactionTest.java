@@ -35,6 +35,7 @@ import com.example.work_order_service.repository.EstimateRepository;
 import com.example.work_order_service.repository.WorkOrderPartLineRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
 import com.example.work_order_service.repository.WorkOrderStatusHistoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,8 @@ class EstimateTransactionTest {
     @Mock
     private WorkOrderPartLineRepository partLineRepository;
     @Mock
+    private WorkOrderServiceLineTechnicianRepository technicianRepository;
+    @Mock
     private WorkOrderStatusHistoryRepository statusHistoryRepository;
     @Mock
     private PartsReservationRequestPublisher reservationRequestPublisher;
@@ -100,7 +103,7 @@ class EstimateTransactionTest {
                 estimateRepository,
                 serviceLineRepository,
                 partLineRepository,
-                new EstimateMapper(),
+                new EstimateMapper(technicianRepository),
                 reservationRequestPublisher,
                 releaseRequestPublisher,
                 canceledEventPublisher,

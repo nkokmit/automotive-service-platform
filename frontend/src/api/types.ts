@@ -543,6 +543,12 @@ export interface StaffResponse {
   email: string | null;
   /** Chức vụ: MECHANIC, SERVICE_ADVISOR, CASHIER, MANAGER… */
   position: string | null;
+  /**
+   * Nhân viên này có phải kỹ thuật viên hay không.
+   *
+   * Backend chỉ cho phân công dòng dịch vụ cho nhân viên có cờ này bật.
+   */
+  isMechanic: boolean | null;
   isActive: boolean | null;
   createdAt: string;
   updatedAt: string;
@@ -900,7 +906,14 @@ export interface WorkOrderServiceLineResponse {
   unitPrice: number;
   totalPrice: number;
   status: WorkOrderServiceStatus;
+  /** Thợ chính (id hồ sơ nhân viên). */
   assignedTechId: string | null;
+  /** Toàn bộ thợ được phân công; phần tử đầu là thợ chính. */
+  assignedTechIds: string[];
+  /** ISO-8601 instant — khung giờ dự kiến bắt đầu. */
+  plannedStartAt: string | null;
+  /** ISO-8601 instant — khung giờ dự kiến kết thúc. */
+  plannedEndAt: string | null;
   completedAt: string | null;
   createdAt: string;
 }
@@ -953,9 +966,30 @@ export interface AssignedServiceLineResponse {
   unitPrice: number;
   totalPrice: number;
   status: WorkOrderServiceStatus;
+  /** Thợ chính (id hồ sơ nhân viên). */
   assignedTechId: string | null;
+  /** Toàn bộ thợ được phân công; phần tử đầu là thợ chính. */
+  assignedTechIds: string[];
+  /** ISO-8601 instant — khung giờ dự kiến bắt đầu. */
+  plannedStartAt: string | null;
+  /** ISO-8601 instant — khung giờ dự kiến kết thúc. */
+  plannedEndAt: string | null;
   completedAt: string | null;
   createdAt: string;
+}
+
+/** Khớp AvailableMechanicResponse.java */
+export interface AvailableMechanicResponse {
+  staffId: string;
+  employeeCode: string | null;
+  fullName: string | null;
+  position: string | null;
+  /** Có thể phân công cho khung giờ của dòng dịch vụ hay không. */
+  available: boolean;
+  /** Lý do không rảnh (null khi `available`). */
+  unavailableReason: string | null;
+  /** ISO-8601 instant — thời điểm hết bận. */
+  busyUntil: string | null;
 }
 
 // ── Request DTO của work-order-service ───────────────────────────────────────
@@ -1002,8 +1036,16 @@ export interface EstimateDecisionRequest {
 
 /** Khớp AssignMechanicRequest.java */
 export interface AssignMechanicRequest {
-  /** id của hồ sơ nhân viên (staff profile), không phải user id. */
-  mechanicId: string;
+  /**
+   * Danh sách id hồ sơ nhân viên (staff profile), không phải user id.
+   * Số lượng phải đúng bằng `requiredTechs` của dịch vụ.
+   */
+  mechanicIds: string[];
+  /**
+   * Cách gán một thợ (tương thích ngược) — id hồ sơ nhân viên.
+   * Bị bỏ qua nếu `mechanicIds` có giá trị.
+   */
+  mechanicId?: string;
 }
 
 /** Khớp PartQuantityRequest.java */

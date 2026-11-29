@@ -3,6 +3,8 @@ package com.example.work_order_service.controller;
 import com.example.work_order_service.common.ApiResponse;
 import com.example.work_order_service.dto.request.AssignMechanicRequest;
 import com.example.work_order_service.dto.response.AssignedServiceLineResponse;
+import com.example.work_order_service.dto.response.AvailableMechanicResponse;
+import com.example.work_order_service.dto.response.TechnicianWorkloadResponse;
 import com.example.work_order_service.enums.WorkOrderServiceStatus;
 import com.example.work_order_service.service.WorkOrderServiceLineService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,16 +54,52 @@ public class WorkOrderServiceLineController {
 
     @PatchMapping("/api/work-order-service-lines/{serviceLineId}/assign")
     @PreAuthorize("hasAuthority('SERVICE_LINE_ASSIGN')")
-    @Operation(summary = "Phân công mechanic",
-            description = "Phân công hồ sơ nhân viên đang hoạt động cho service line APPROVED của Work Order "
-                    + "IN_PROGRESS. Quyền: SERVICE_LINE_ASSIGN. Lỗi: 400 (6000), 404 (6103/6107), "
-                    + "409 (6106/6108).")
+    @Operation(summary = "Phân công kỹ thuật viên",
+            description = "Phân công kỹ thuật viên cho service line APPROVED của Work Order IN_PROGRESS. "
+                    + "Áp dụng ràng buộc cứng: (1) số thợ phải đúng bằng requiredTechs; "
+                    + "(2) thợ phải là kỹ thuật viên đang hoạt động; "
+                    + "(3) thợ phải có ca làm việc phủ hết khung giờ của dòng dịch vụ; "
+                    + "(4) thợ không được bận (trùng giờ với phiếu khác). "
+                    + "Gọi lại sẽ thay toàn bộ nhóm kỹ thuật viên cũ. "
+                    + "Quyền: SERVICE_LINE_ASSIGN. Lỗi: 400 (6000), 404 (6103/6107), "
+                    + "409 (6106/6108/6109/6110/6111/6112/6113).")
     public ApiResponse<AssignedServiceLineResponse> assign(
             @PathVariable UUID serviceLineId,
             @Valid @RequestBody AssignMechanicRequest request
     ) {
-        return ApiResponse.success("Phân công mechanic thành công",
+        return ApiResponse.success("Phân công kỹ thuật viên thành công",
                 service.assign(serviceLineId, request));
+    }
+
+    @GetMapping("/api/work-order-service-lines/{serviceLineId}/available-mechanics")
+    @PreAuthorize("hasAuthority('SERVICE_LINE_ASSIGN')")
+    @Operation(summary = "Danh sách kỹ thuật viên có thể phân công",
+            description = "Trả về toàn bộ kỹ thuật viên kèm trạng thái rảnh/bận đối với khung giờ của "
+                    + "dòng dịch vụ (dựa trên ca làm việc từ staff-service và các phiếu đang chạy). "
+                    + "Chỉ để hiển thị; ràng buộc cứng vẫn được enforce khi gọi API assign. "
+                    + "Quyền: SERVICE_LINE_ASSIGN. Lỗi: 404 (6103).")
+    public ApiResponse<List<AvailableMechanicResponse>> listAvailableMechanics(
+            @PathVariable UUID serviceLineId
+    ) {
+        return ApiResponse.success(service.listAvailableMechanics(serviceLineId));
+    }
+
+    /**
+     * Tải công việc của thợ trong khoảng thời gian. Chỉ đọc nên cho phép người
+     * xem lịch (STAFF_SCHEDULE_READ, WORK_ORDER_READ) dùng mà không cần quyền
+     * phân công SERVICE_LINE_ASSIGN.
+     */
+    @GetMapping("/api/work-order-service-lines/workload")
+    @PreAuthorize("hasAnyAuthority('SERVICE_LINE_ASSIGN', 'STAFF_SCHEDULE_READ', 'WORK_ORDER_READ')")
+    @Operation(summary = "Tải công việc kỹ thuật viên trong khoảng thời gian",
+            description = "Trả về các phân công đang hiệu lực (APPROVED/IN_PROGRESS) của mọi kỹ thuật viên "
+                    + "có khung giờ chồng lấn với [from, to). Khoảng tối đa 31 ngày. "
+                    + "Quyền: SERVICE_LINE_ASSIGN, STAFF_SCHEDULE_READ hoặc WORK_ORDER_READ. Lỗi: 400 (6000).")
+    public ApiResponse<List<TechnicianWorkloadResponse>> getWorkload(
+            @RequestParam Instant from,
+            @RequestParam Instant to
+    ) {
+        return ApiResponse.success(service.getWorkload(from, to));
     }
 
     @GetMapping("/api/work-order-service-lines/me")

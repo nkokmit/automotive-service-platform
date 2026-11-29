@@ -46,6 +46,7 @@ import { billingApi } from "../../api/endpoints/billing";
 import { staffApi } from "../../api/endpoints/staff";
 import { hasTokenAuthority } from "../../api/session";
 import type {
+  AvailableMechanicResponse,
   EstimateResponse,
   EstimateStatus,
   EstimateSummaryResponse,
@@ -107,26 +108,6 @@ const SERVICE_LINE_STATUS_LABEL: Record<WorkOrderServiceStatus, string> = {
   IN_PROGRESS: "Đang làm",
   COMPLETED: "Hoàn thành",
 };
-
-/**
- * Từ khoá nhận diện chức vụ kỹ thuật viên trong `staff.position`.
- *
- * Backend lưu chức vụ bằng tiếng Việt không dấu ("Ky thuat vien chinh",
- * "Ky thuat vien"), nên so khớp chuỗi tiếng Anh ("MECHANIC") sẽ không bao giờ
- * trúng. Chuẩn hoá về chữ in hoa rồi so "contains" cho cả hai cách viết.
- */
-const MECHANIC_POSITION_KEYWORDS = [
-  "MECHANIC",
-  "TECHNICIAN",
-  "KY THUAT",
-  "KYTECH",
-  "SERVICE_ADVISOR",
-  "TU VAN",
-  "TUVAN",
-  "MANAGER",
-  "QUAN LY",
-  "QUANLY",
-];
 
 /**
  * Giới hạn số lượng xuất/trả theo đúng công thức của backend.
@@ -1427,6 +1408,13 @@ function ServiceLineOps({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
   const [issueQty, setIssueQty] = useState<Record<string, number>>({});
+  /**
+   * Kỹ thuật viên rảnh/bận theo từng dòng dịch vụ, key = service line id.
+   * Lấy từ backend để không hiển thị nhầm thợ ngoài ca hoặc đang bận.
+   */
+  const [availability, setAvailability] = useState<
+    Record<string, AvailableMechanicResponse[]>
+  >({});
 
   /** Gán số lượng, tối thiểu 1. */
   const setQty = useCallback((lineId: string, raw: string) => {
@@ -1446,15 +1434,52 @@ function ServiceLineOps({
       .catch(() => setStaff([]));
   }, [can]);
 
-  const mechanics = useMemo(
-    () =>
-      staff.filter(
-        (s) =>
-          !s.position ||
-          MECHANIC_POSITION_KEYWORDS.some((kw) =>
-            (s.position ?? "").toUpperCase().includes(kw),
-          ),
+  /**
+   * Tải danh sách thợ rảnh cho từng dòng đang cần phân công.
+   *
+   * Chỉ gọi cho dòng `APPROVED` chưa có thợ — dòng đã gán thì hiển thị nhóm
+   * thợ hiện tại, không cần danh sách rảnh.
+   */
+  useEffect(() => {
+    if (!can("SERVICE_LINE_ASSIGN")) return;
+    const pending = estimate.serviceLines.filter(
+      (l) =>
+        (l.status === "APPROVED" || l.status === "IN_PROGRESS") &&
+        !l.assignedTechId &&
+        !availability[l.id],
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      pending.map((line) =>
+        workOrderServiceLineApi
+          .listAvailableMechanics(line.id)
+          .then((list) => ({ id: line.id, list }))
+          .catch(() => ({ id: line.id, list: [] as AvailableMechanicResponse[] })),
       ),
+    ).then((results) => {
+      if (cancelled) return;
+      setAvailability((prev) => {
+        const next = { ...prev };
+        for (const { id, list } of results) next[id] = list;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [can, estimate.serviceLines, availability]);
+
+  /** Tên hiển thị của một kỹ thuật viên, ưu tiên họ tên rồi mã nhân viên. */
+  const staffLabel = useCallback(
+    (staffId: string | null | undefined) => {
+      if (!staffId) return "—";
+      const found = staff.find((s) => s.id === staffId);
+      if (!found) return staffId.slice(0, 8) + "…";
+      return found.fullName || found.employeeCode || staffId.slice(0, 8);
+    },
     [staff],
   );
 
@@ -1485,57 +1510,90 @@ function ServiceLineOps({
             <IconUsers size={12} /> Phân công kỹ thuật viên
           </h5>
           <div className="space-y-1">
-            {approvedLines.map((line) => (
-              <div
-                key={line.id}
-                className="flex items-center justify-between gap-2 text-xs"
-              >
-                <span className="truncate text-ink">
-                  {line.snapshotName ?? line.id}
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-ink-muted font-mono">
-                    {line.assignedTechId
-                      ? `TV: ${line.assignedTechId.slice(0, 8)}…`
-                      : "chưa gán"}
+            {approvedLines.map((line) => {
+              const required = line.requiredTechs ?? 1;
+              const assigned = line.assignedTechIds ?? [];
+              const options = availability[line.id] ?? [];
+              const free = options.filter((o) => o.available);
+              const busy = options.filter((o) => !o.available);
+
+              return (
+                <div
+                  key={line.id}
+                  className="flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="truncate text-ink">
+                    {line.snapshotName ?? line.id}
+                    {required > 1 && (
+                      <span className="text-[11px] text-ink-muted ml-1">
+                        ({assigned.length}/{required} thợ)
+                      </span>
+                    )}
                   </span>
-                  {assignFor === line.id ? (
-                    <select
-                      autoFocus
-                      defaultValue=""
-                      onChange={(e) => {
-                        if (!e.target.value) return;
-                        void act(
-                          line.id,
-                          () =>
-                            workOrderServiceLineApi.assign(
-                              line.id,
-                              e.target.value,
-                            ),
-                          "Đã phân công kỹ thuật viên",
-                        );
-                      }}
-                      onBlur={() => setAssignFor(null)}
-                      className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className="text-[11px] text-ink-muted"
+                      title={assigned.map((id) => staffLabel(id)).join(", ")}
                     >
-                      <option value="">-- chọn --</option>
-                      {mechanics.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.fullName ?? s.employeeCode ?? s.id.slice(0, 8)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <button
-                      onClick={() => setAssignFor(line.id)}
-                      className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 hover:border-primary text-ink-muted"
-                    >
-                      Gán
-                    </button>
-                  )}
+                      {assigned.length > 0
+                        ? `TV: ${assigned.map((id) => staffLabel(id)).join(", ")}`
+                        : "chưa gán"}
+                    </span>
+                    {assignFor === line.id ? (
+                      <select
+                        autoFocus
+                        defaultValue=""
+                        onChange={(e) => {
+                          if (!e.target.value) return;
+                          void act(
+                            line.id,
+                            () =>
+                              workOrderServiceLineApi.assign(line.id, [
+                                e.target.value,
+                              ]),
+                            "Đã phân công kỹ thuật viên",
+                          );
+                        }}
+                        onBlur={() => setAssignFor(null)}
+                        className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
+                      >
+                        <option value="">-- chọn --</option>
+                        {free.length > 0 && (
+                          <optgroup label="Đang rảnh">
+                            {free.map((o) => (
+                              <option key={o.staffId} value={o.staffId}>
+                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {busy.length > 0 && (
+                          <optgroup label="Không rảnh">
+                            {busy.map((o) => (
+                              <option
+                                key={o.staffId}
+                                value={o.staffId}
+                                disabled
+                              >
+                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} —{" "}
+                                {o.unavailableReason}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    ) : (
+                      <button
+                        onClick={() => setAssignFor(line.id)}
+                        className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 hover:border-primary text-ink-muted"
+                      >
+                        Gán
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

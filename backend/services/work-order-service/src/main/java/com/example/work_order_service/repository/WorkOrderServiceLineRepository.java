@@ -43,4 +43,17 @@ public interface WorkOrderServiceLineRepository extends JpaRepository<WorkOrderS
     List<WorkOrderServiceLine> findByAssignedTechIdAndStatusOrderByCreatedAtAsc(
             UUID assignedTechId,
             WorkOrderServiceStatus status);
+
+    /**
+     * Các dòng dịch vụ của cùng một báo giá, sắp xếp theo thứ tự tạo.
+     *
+     * <p>Thứ tự này quyết định khung giờ dự kiến của từng dòng: các dòng
+     * chạy nối tiếp nhau từ {@code booking.startAt}.
+     */
+    @Query("""
+            select serviceLine from WorkOrderServiceLine serviceLine
+            where serviceLine.estimate.id = :estimateId
+            order by serviceLine.createdAt asc, serviceLine.id asc
+            """)
+    List<WorkOrderServiceLine> findByEstimateIdOrdered(@Param("estimateId") UUID estimateId);
 }

@@ -142,6 +142,26 @@ SELECT
 FROM tmp_demo_bookings b;
 
 -- -----------------------------------------------------------------------------
+-- 2b. CHUYEN GIO LICH HEN SANG DUNG DUNG MÚI GIỜ XƯỞNG
+-- -----------------------------------------------------------------------------
+-- `bookings.start_at` là `Instant` (UTC) nhưng `TIMESTAMP(CURDATE(),'09:00:00')`
+-- sinh ra 09:00 theo giờ **của máy chủ MySQL**. Hai giờ này lệch nhau 7 giờ
+-- (Asia/Ho_Chi_Minh) → booking rơi ra ngoài ca làm việc (CA-FULL 08:00-17:00,
+-- CA-TOI 17:00-21:00) → màn hình "phân công thợ" báo mọi người "ngoài ca".
+--
+-- Sửa: trừ 7 giờ để 09:00 giờ Việt Nam thành 02:00 UTC. Dùng biến
+-- `SCHEDULE_OFFSET_HOURS` để không hard-code nếu sau này đổi múi giờ.
+SET @SCHEDULE_OFFSET_HOURS := 7;
+
+UPDATE booking_service.bookings
+   SET start_at       = start_at       - INTERVAL @SCHEDULE_OFFSET_HOURS HOUR,
+       end_at         = end_at         - INTERVAL @SCHEDULE_OFFSET_HOURS HOUR,
+       checked_in_at  = checked_in_at  - INTERVAL @SCHEDULE_OFFSET_HOURS HOUR
+ WHERE id COLLATE utf8mb4_unicode_ci IN (
+       SELECT id FROM tmp_demo_bookings
+ );
+
+-- -----------------------------------------------------------------------------
 -- 3. TAO 5 PHIEU SU A CHUA
 -- -----------------------------------------------------------------------------
 -- Ma phieu theo dinh dang moi: WO-<yyyyMMdd>-<seq 4 so>

@@ -25,6 +25,12 @@ public record StaffUpdateRequest(
         String email,
 
         @Size(max = 100, message = "Chức vụ tối đa 100 ký tự")
-        String position
+        String position,
+
+        /**
+         * Nhân viên này có phải kỹ thuật viên (được phân công việc sửa chữa)
+         * hay không. Bỏ trống = giữ nguyên giá trị hiện tại.
+         */
+        Boolean isMechanic
 ) {
 }

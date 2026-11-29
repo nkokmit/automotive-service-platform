@@ -47,6 +47,7 @@ import type {
   AddServiceToEstimateRequest,
   AdminFeedbackPageResponse,
   AssignedServiceLineResponse,
+  AvailableMechanicResponse,
   CreateEstimateRequest,
   CreateWorkOrderRequest,
   EstimateDecisionRequest,
@@ -295,18 +296,38 @@ export const estimateApi = {
 
 export const workOrderServiceLineApi = {
   /**
-   * Phân công service line cho một kỹ thuật viên.
+   * Phân công service line cho kỹ thuật viên.
    *
    * Backend dùng **PATCH** (tài liệu cũ ghi POST — sai).
-   * `mechanicId` là id hồ sơ nhân viên (`staff.id`), không phải user id.
+   * `mechanicIds` là các id hồ sơ nhân viên (`staff.id`), không phải user id.
+   * Số lượng phải đúng bằng `requiredTechs` của dịch vụ.
+   *
+   * Backend áp dụng ràng buộc cứng và trả HTTP 409 khi:
+   *  - 6109 — nhân viên không phải kỹ thuật viên
+   *  - 6110 — nhân viên không có ca làm việc phủ khung giờ
+   *  - 6111 — nhân viên đang bận (trùng giờ với phiếu khác)
+   *  - 6112 — số kỹ thuật viên không đúng `requiredTechs`
    */
   assign: async (
     serviceLineId: string,
-    mechanicId: string,
+    mechanicIds: string[],
   ): Promise<AssignedServiceLineResponse> => {
     return client.request<AssignedServiceLineResponse>(
       `/api/work-order-service-lines/${serviceLineId}/assign`,
-      { method: "PATCH", body: { mechanicId } },
+      { method: "PATCH", body: { mechanicIds } },
+    );
+  },
+
+  /**
+   * Danh sách kỹ thuật viên kèm trạng thái rảnh/bận cho dòng dịch vụ.
+   *
+   * Chỉ để hiển thị — backend vẫn enforce lại khi gán.
+   */
+  listAvailableMechanics: async (
+    serviceLineId: string,
+  ): Promise<AvailableMechanicResponse[]> => {
+    return client.request<AvailableMechanicResponse[]>(
+      `/api/work-order-service-lines/${serviceLineId}/available-mechanics`,
     );
   },
 

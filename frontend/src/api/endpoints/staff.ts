@@ -42,6 +42,11 @@ export interface StaffCreateRequest {
   phone?: string | null;
   email?: string | null;
   position?: string | null;
+  /**
+   * Nhân viên này là kỹ thuật viên — được phân công việc sửa chữa.
+   * Backend từ chối phân công cho nhân viên không có cờ này bật.
+   */
+  isMechanic?: boolean | null;
   isActive?: boolean | null;
 }
 
@@ -53,6 +58,8 @@ export interface StaffUpdateRequest {
   phone?: string | null;
   email?: string | null;
   position?: string | null;
+  /** Bỏ trống = giữ nguyên giá trị hiện tại. */
+  isMechanic?: boolean | null;
 }
 
 /** Payload tạo / cập nhật ca làm việc. */

@@ -29,6 +29,26 @@ public class StaffIntegrationService {
         return staff.id();
     }
 
+    /**
+     * Yêu cầu nhân viên phải tồn tại, đang hoạt động **và** là kỹ thuật viên.
+     *
+     * <p>Ràng buộc cứng: chỉ kỹ thuật viên mới được phân công việc sửa chữa —
+     * tư vấn viên / thu ngân bị từ chối với HTTP 409.
+     */
+    public UUID requireActiveMechanic(UUID staffId) {
+        ServiceApiResponse<StaffProfileContract> response = fetch(
+                () -> staffServiceClient.getStaffById(staffId));
+        StaffProfileContract staff = validateResponse(response);
+        if (!staffId.equals(staff.id())) {
+            throw invalidResponse();
+        }
+        requireActive(staff);
+        if (!Boolean.TRUE.equals(staff.isMechanic())) {
+            throw new ApiException(ErrorCode.STAFF_NOT_MECHANIC);
+        }
+        return staff.id();
+    }
+
     public UUID requireActiveStaffForUser(UUID userId) {
         ServiceApiResponse<StaffProfileContract> response = fetch(
                 () -> staffServiceClient.getStaffByUserId(userId));

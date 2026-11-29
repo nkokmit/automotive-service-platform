@@ -40,11 +40,19 @@ export function getRefreshToken(): string | null {
 export function setTokens(accessToken: string, refreshToken: string): void {
   safeSet(ACCESS_KEY, accessToken);
   safeSet(REFRESH_KEY, refreshToken);
+  // Bắn sự kiện để các hook đang đọc quyền từ token (useAdminAccess,
+  // Header...) tính lại. Không có bước này thì sau khi đăng nhập lại, menu
+  // "Admin Panel" vẫn dùng kết quả cache của token cũ (rỗng) → phải F5 mới
+  // thấy. Xem `clearTokens()` bên dưới — đối xứng với hàm này.
+  window.dispatchEvent(new CustomEvent(TOKEN_EVENT));
 }
 
 /** Chỉ cập nhật access token sau khi refresh — giữ nguyên refresh token. */
 export function setAccessToken(accessToken: string): void {
   safeSet(ACCESS_KEY, accessToken);
+  // Access token mới có thể mang claim `authorities` khác (vd sau khi admin
+  // đổi quyền) → cũng cần báo cho các hook tính lại.
+  window.dispatchEvent(new CustomEvent(TOKEN_EVENT));
 }
 
 export function hasSession(): boolean {
