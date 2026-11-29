@@ -19,11 +19,14 @@ import Badge from "../../components/Badge";
 import { chatSuggestions } from "../../data/mock";
 import { agentApi } from "../../api/endpoints/ai";
 import { normalizeAiLink } from "../../utils/links";
+import InlineBookingForm from "./InlineBookingForm";
 import type {
   ChatRequest,
+  ChatSource,
   DetectionResponse,
   Severity,
 } from "../../api/endpoints/ai";
+import type { BookingResponse } from "../../api/types";
 
 type Tone = "primary" | "warning" | "accent" | "default";
 
@@ -125,7 +128,26 @@ interface Msg {
   content: string;
   imagePreviewUrl?: string;
   damageReport?: DetectionResponse | null;
-  sources?: Array<{ title: string; url: string }>;
+  sources?: ChatSource[];
+  showBookingForm?: boolean;
+  bookingFormNote?: string;
+  bookedResult?: BookingResponse | null;
+}
+
+const BOOKING_INTENT_RE =
+  /(đặt\s*lịch|dat\s*lich|lịch\s*hẹn|lich\s*hen|lịch\s*trống|lich\s*trong|hẹn\s*lịch|hen\s*lich|đặt\s*hẹn|book\s*lịch|booking)/i;
+
+function shouldShowBookingForm(userMessage: string, toolCalls: string[] = []): boolean {
+  if (toolCalls.includes("create_booking")) {
+    return false;
+  }
+  if (
+    toolCalls.includes("check_slots") ||
+    toolCalls.includes("list_garage_services")
+  ) {
+    return true;
+  }
+  return BOOKING_INTENT_RE.test(userMessage);
 }
 
 function randomUUID(): string {
@@ -182,8 +204,23 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-let sessionId: string = randomUUID();
-const SOURCES: Array<{ title: string; url: string }> = [];
+const CHAT_STORAGE_KEY = "autocare_ai_chat_state_v1";
+
+function loadInitialSessionId(): string {
+  try {
+    const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { sessionId?: string };
+      if (parsed?.sessionId) return parsed.sessionId;
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  return randomUUID();
+}
+
+let sessionId: string = loadInitialSessionId();
+let cachedMessages: Msg[] | null = null;
 
 const DEFAULT_IMAGE_QUESTION =
   "Kiểm tra tình trạng xe trong ảnh này giúp tôi: có hư hỏng gì không, mức độ ra sao và chi phí sửa chữa dự kiến.";
@@ -219,13 +256,69 @@ const CAPABILITIES: Array<{ icon: React.ReactNode; title: string; desc: string; 
 const WELCOME_MESSAGE =
   "Xin chào! Tôi là **trợ lý AI của AutoCare Workshop**. Tôi có thể giúp bạn giải đáp kiến thức về xe, hướng dẫn bảo dưỡng – chăm sóc xe, tra cứu thông tin và lịch sử dịch vụ của xe, tư vấn linh kiện thay thế, đặt lịch tại xưởng, hoặc kiểm tra hư hỏng khi bạn gửi ảnh xe. Bạn cần hỗ trợ gì hôm nay?";
 
-export default function ChatAssistant() {
-  const [messages, setMessages] = useState<Msg[]>([
-    {
-      role: "assistant",
-      content: WELCOME_MESSAGE,
-    },
-  ]);
+function createDefaultMessages(): Msg[] {
+  return [{ role: "assistant", content: WELCOME_MESSAGE }];
+}
+
+function loadInitialMessages(): Msg[] {
+  if (cachedMessages && cachedMessages.length > 0) {
+    return cachedMessages;
+  }
+  try {
+    const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { messages?: Msg[] };
+      if (Array.isArray(parsed?.messages) && parsed.messages.length > 0) {
+        cachedMessages = parsed.messages;
+        return parsed.messages;
+      }
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  return createDefaultMessages();
+}
+
+function persistChatState(sid: string, msgs: Msg[]) {
+  cachedMessages = msgs;
+  try {
+    sessionStorage.setItem(
+      CHAT_STORAGE_KEY,
+      JSON.stringify({ sessionId: sid, messages: msgs }),
+    );
+  } catch {
+    // Nếu ảnh base64 trong damageReport vượt quota sessionStorage, lưu bản lược bỏ ảnh lớn
+    try {
+      const compact = msgs.map((m) => ({
+        ...m,
+        imagePreviewUrl: m.imagePreviewUrl?.startsWith("blob:")
+          ? undefined
+          : m.imagePreviewUrl,
+        damageReport: m.damageReport
+          ? { ...m.damageReport, annotated_image_base64: undefined }
+          : m.damageReport,
+      }));
+      sessionStorage.setItem(
+        CHAT_STORAGE_KEY,
+        JSON.stringify({ sessionId: sid, messages: compact }),
+      );
+    } catch {
+      /* ignore quota error; cachedMessages vẫn giữ trong SPA */
+    }
+  }
+}
+
+export interface ChatAssistantProps {
+  variant?: "page" | "widget";
+  onClose?: () => void;
+}
+
+export default function ChatAssistant({
+  variant = "page",
+  onClose,
+}: ChatAssistantProps = {}) {
+  const isWidget = variant === "widget";
+  const [messages, setMessages] = useState<Msg[]>(() => loadInitialMessages());
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [typingWithImage, setTypingWithImage] = useState(false);
@@ -236,11 +329,48 @@ export default function ChatAssistant() {
   const [customVehicleBrand, setCustomVehicleBrand] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
 
-  const endRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hasMountedRef = useRef(false);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    persistChatState(sessionId, messages);
+  }, [messages]);
+
+  const resetChat = () => {
+    sessionId = randomUUID();
+    const fresh = createDefaultMessages();
+    cachedMessages = fresh;
+    try {
+      sessionStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    setMessages(fresh);
+    setError(null);
+    setAttachedFile(null);
+    setAttachedPreview(null);
+  };
+
+  // Khi mở trang toàn màn hình `/ai/assistant`, luôn đặt cửa sổ trình duyệt ở đầu trang
+  // để tránh giữ lại vị trí cuộn cũ từ trang trước khiến giao diện bị kéo xuống footer.
+  useEffect(() => {
+    if (!isWidget) {
+      window.scrollTo({ top: 0, left: 0 });
+    }
+  }, [isWidget]);
+
+  // Chỉ cuộn BÊN TRONG khung tin nhắn — tuyệt đối không dùng scrollIntoView()
+  // để tránh kéo cả trang web xuống dưới mỗi lần mở tab chat.
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      container.scrollTop = container.scrollHeight;
+      return;
+    }
+    container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [messages, typing]);
 
   const selectImageFile = (file: File) => {
@@ -356,6 +486,7 @@ export default function ChatAssistant() {
 
       const res = await agentApi.send(payload);
       sessionId = res.session_id;
+      const showForm = shouldShowBookingForm(effectiveMessage, res.tool_calls);
       setMessages((m) => [
         ...m,
         {
@@ -363,7 +494,9 @@ export default function ChatAssistant() {
           content: res.response,
           imagePreviewUrl: currentPreview ?? undefined,
           damageReport: res.damage_report ?? null,
-          sources: SOURCES,
+          sources: res.sources && res.sources.length > 0 ? res.sources : undefined,
+          showBookingForm: showForm,
+          bookingFormNote: res.damage_report?.summary || undefined,
         },
       ]);
     } catch (err) {
@@ -382,59 +515,85 @@ export default function ChatAssistant() {
     }
   };
 
-  return (
-    <div className="container-page py-6 md:py-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Title */}
-        <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm">
-              <IconChat size={22} />
+  const chatBox = (
+    <div
+      className={`${
+        isWidget ? "h-full" : "h-[580px] md:h-[700px]"
+      } flex flex-col relative transition-colors bg-white ${
+        isWidget ? "rounded-2xl overflow-hidden" : ""
+      } ${isDragging ? "bg-primary/5 ring-2 ring-primary rounded-2xl" : ""}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {isWidget && (
+        <div className="px-4 py-3 bg-primary text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+              <IconChat size={18} />
             </div>
-            <div>
-              <h1 className="font-bold text-xl">
+            <div className="min-w-0">
+              <div className="font-semibold text-sm leading-tight truncate">
                 Trợ lý AI AutoCare
-              </h1>
-              <p className="text-xs text-ink-muted">
-                Hỏi đáp kiến thức xe, bảo dưỡng – chăm sóc xe, tra cứu lịch sử dịch vụ, tư vấn xe cũ và kiểm tra hư hỏng qua ảnh
-              </p>
+              </div>
+              <div className="text-[11px] text-white/80 truncate">
+                Tin tức, tư vấn xe, đặt lịch & giám định ảnh
+              </div>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={typing}
-          >
-            <IconCamera size={16} />
-            <span>Gửi ảnh xe</span>
-          </Button>
-        </div>
-
-        {/* Chat container */}
-        <Card>
-          <div
-            className={`h-[580px] md:h-[700px] flex flex-col relative transition-colors ${
-              isDragging ? "bg-primary/5 ring-2 ring-primary rounded-2xl" : ""
-            }`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            {isDragging && (
-              <div className="absolute inset-3 z-20 rounded-2xl border-2 border-dashed border-primary bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-                <IconCamera size={42} className="text-primary mb-2" />
-                <p className="font-bold text-base text-primary">
-                  Thả ảnh xe vào đây để AI kiểm tra tình trạng xe
-                </p>
-                <p className="text-xs text-ink-muted mt-1">
-                  Hỗ trợ JPG, PNG, WEBP (tối đa 10MB)
-                </p>
-              </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {messages.length > 1 && (
+              <button
+                type="button"
+                onClick={resetChat}
+                disabled={typing}
+                title="Cuộc trò chuyện mới"
+                className="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-medium transition-colors"
+              >
+                Mới
+              </button>
             )}
+            <Link
+              to="/ai/assistant"
+              onClick={onClose}
+              title="Mở toàn màn hình"
+              className="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-medium transition-colors"
+            >
+              Mở rộng
+            </Link>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Đóng khung chat"
+                className="w-7 h-7 rounded-lg hover:bg-white/20 flex items-center justify-center transition-colors"
+              >
+                <IconClose size={16} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+      {isDragging && (
+        <div className="absolute inset-3 z-20 rounded-2xl border-2 border-dashed border-primary bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+          <IconCamera size={42} className="text-primary mb-2" />
+          <p className="font-bold text-base text-primary">
+            Thả ảnh xe vào đây để AI kiểm tra tình trạng xe
+          </p>
+          <p className="text-xs text-ink-muted mt-1">
+            Hỗ trợ JPG, PNG, WEBP (tối đa 10MB)
+          </p>
+        </div>
+      )}
+
+      {/* Messages */}
+      <div
+        ref={messagesContainerRef}
+        className={`flex-1 min-h-0 overflow-y-auto ${
+          isWidget ? "p-3.5 space-y-3" : "p-5 space-y-4"
+        }`}
+      >
               {messages.length === 1 && (
                 <div className="mb-3 space-y-3">
                   <div className="grid sm:grid-cols-2 gap-2.5">
@@ -482,6 +641,13 @@ export default function ChatAssistant() {
                   key={i}
                   msg={m}
                   onQuickAsk={(q) => send(q)}
+                  onBooked={(booking) => {
+                    setMessages((prev) =>
+                      prev.map((item, idx) =>
+                        idx === i ? { ...item, bookedResult: booking } : item,
+                      ),
+                    );
+                  }}
                 />
               ))}
 
@@ -510,7 +676,6 @@ export default function ChatAssistant() {
                   </div>
                 </div>
               )}
-              <div ref={endRef} />
             </div>
 
             {error && (
@@ -626,11 +791,59 @@ export default function ChatAssistant() {
                 disabled={typing || (!input.trim() && !attachedFile)}
               >
                 <IconSend size={16} />
-                <span className="hidden sm:inline">Gửi</span>
+                {!isWidget && <span className="hidden sm:inline">Gửi</span>}
               </Button>
             </div>
           </div>
-        </Card>
+  );
+
+  if (isWidget) {
+    return chatBox;
+  }
+
+  return (
+    <div className="container-page py-6 md:py-8">
+      <div className="max-w-4xl mx-auto">
+        {/* Title */}
+        <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm">
+              <IconChat size={22} />
+            </div>
+            <div>
+              <h1 className="font-bold text-xl">
+                Trợ lý AI AutoCare
+              </h1>
+              <p className="text-xs text-ink-muted">
+                Hỏi đáp kiến thức xe, bảo dưỡng – chăm sóc xe, tin tức ô tô, đặt lịch tại xưởng và kiểm tra hư hỏng qua ảnh
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {messages.length > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={resetChat}
+                disabled={typing}
+              >
+                <span>Cuộc trò chuyện mới</span>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={typing}
+            >
+              <IconCamera size={16} />
+              <span>Gửi ảnh xe</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Chat container */}
+        <Card>{chatBox}</Card>
 
         <p className="text-xs text-ink-muted text-center mt-4">
           Thông tin do AI cung cấp mang tính tham khảo. Chi phí sửa chữa thực tế cần được kỹ thuật viên kiểm tra trực tiếp tại xưởng.
@@ -640,9 +853,65 @@ export default function ChatAssistant() {
   );
 }
 
+const INLINE_TOKEN_RE =
+  /(\[[^\]]+\]\((?:\/[^\s)]+|https?:\/\/[^\s)]+)\)|`\/news\/[a-zA-Z0-9_-]+`|\*\*.*?\*\*|(?<![\w/])\/news\/[a-zA-Z0-9_-]+|https?:\/\/[^\s)]+)/g;
+
 function renderFormattedText(text: string) {
-  const parts = text.split(/(\*\*.*?\*\*)/g);
+  const parts = text.split(INLINE_TOKEN_RE);
   return parts.map((part, idx) => {
+    if (!part) return null;
+
+    // Markdown link: [label](url)
+    const mdMatch = part.match(/^\[([^\]]+)\]\(((?:\/[^\s)]+|https?:\/\/[^\s)]+))\)$/);
+    if (mdMatch) {
+      const [, rawLabel, url] = mdMatch;
+      const displayLabel =
+        rawLabel.startsWith("/news/") ? "Xem bài viết chi tiết" : rawLabel;
+      return (
+        <a
+          key={idx}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline font-medium hover:opacity-80 break-all"
+        >
+          {displayLabel}
+        </a>
+      );
+    }
+
+    // Inline code containing /news/<slug>
+    if (part.startsWith("`/news/") && part.endsWith("`")) {
+      const url = part.slice(1, -1);
+      return (
+        <a
+          key={idx}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline font-medium hover:opacity-80 break-all"
+        >
+          {url}
+        </a>
+      );
+    }
+
+    // Bare /news/<slug> or http(s)://... URL
+    if (part.startsWith("/news/") || part.startsWith("http://") || part.startsWith("https://")) {
+      return (
+        <a
+          key={idx}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline font-medium hover:opacity-80 break-all"
+        >
+          {part}
+        </a>
+      );
+    }
+
+    // Bold **...**
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
         <strong key={idx} className="font-semibold">
@@ -650,6 +919,7 @@ function renderFormattedText(text: string) {
         </strong>
       );
     }
+
     return <span key={idx}>{part}</span>;
   });
 }
@@ -657,9 +927,11 @@ function renderFormattedText(text: string) {
 function MessageBubble({
   msg,
   onQuickAsk,
+  onBooked,
 }: {
   msg: Msg;
   onQuickAsk: (question: string) => void;
+  onBooked?: (booking: BookingResponse) => void;
 }) {
   const isUser = msg.role === "user";
   const [viewMode, setViewMode] = useState<"annotated" | "original">(
@@ -1031,23 +1303,47 @@ function MessageBubble({
           {renderFormattedText(msg.content)}
         </div>
 
+        {/* Form đặt lịch trực tiếp ngay trong khung chat */}
+        {!isUser && msg.showBookingForm && (
+          <InlineBookingForm
+            initialNote={msg.bookingFormNote}
+            initialBooked={msg.bookedResult ?? null}
+            onBooked={onBooked}
+          />
+        )}
+
         {msg.sources && msg.sources.length > 0 && (
           <div
             className={[
-              "mt-3 pt-3 border-t",
+              "mt-3 pt-2.5 border-t space-y-1.5",
               isUser ? "border-white/20" : "border-ink/10",
             ].join(" ")}
           >
-            <div className="text-xs opacity-80 mb-1.5">Nguồn tham khảo:</div>
-            {msg.sources.map((s, i) => (
-              <a
-                key={i}
-                href={s.url}
-                className="flex items-center gap-1 text-xs hover:underline opacity-90"
-              >
-                <IconArrowRight size={12} /> {s.title}
-              </a>
-            ))}
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+              Nguồn bài viết tham khảo:
+            </div>
+            <div className="space-y-1">
+              {msg.sources.map((s, i) => (
+                <a
+                  key={i}
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-start gap-1.5 text-xs text-ink hover:text-primary hover:underline transition-colors"
+                >
+                  <IconArrowRight size={12} className="shrink-0 mt-0.5 text-primary" />
+                  <span className="min-w-0">
+                    <span className="font-medium text-primary">Bài viết:</span>{" "}
+                    <span>{s.title}</span>
+                    {s.category && (
+                      <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                        {s.category}
+                      </span>
+                    )}
+                  </span>
+                </a>
+              ))}
+            </div>
           </div>
         )}
       </div>
