@@ -79,14 +79,30 @@ class Settings(BaseSettings):
     )
 
     # ── Microservice Endpoints (Validated URLs) ───────────────────────────────
+    api_gateway_url: str = Field(
+        default="http://localhost:8000",
+        description="Spring Cloud API Gateway base URL",
+    )
     garage_service_url: str = Field(
-        default="http://localhost:8080",
-        description="Garage appointment booking / API Gateway service URL",
+        default="http://localhost:8000",
+        description="Legacy alias for API Gateway / booking service URL",
     )
     damage_service_url: str = Field(
         default="http://localhost:8001",
         description="YOLOv8 damage detection service URL",
     )
+    schedule_zone_id: str = Field(
+        default="Asia/Ho_Chi_Minh",
+        description="IANA timezone used to format and parse booking time slots",
+    )
+
+    @property
+    def effective_gateway_url(self) -> str:
+        """Return the active API Gateway base URL."""
+        for candidate in (self.api_gateway_url, self.garage_service_url):
+            if candidate and candidate.strip():
+                return candidate.strip().rstrip("/")
+        return "http://localhost:8000"
 
     # ── Server Runtime ────────────────────────────────────────────────────────
     host: str = Field(default="0.0.0.0", description="Server host bind IP")
@@ -108,7 +124,7 @@ class Settings(BaseSettings):
         return "mysql+aiomysql://app:apppassword123@localhost:3306/customer_vehicle_service?charset=utf8mb4"
 
     # ── Fail-Fast Validators ──────────────────────────────────────────────────
-    @field_validator("qdrant_url", "garage_service_url", "damage_service_url")
+    @field_validator("qdrant_url", "api_gateway_url", "garage_service_url", "damage_service_url")
     @classmethod
     def validate_service_urls(cls, v: str) -> str:
         """Fail-fast: Kiểm tra định dạng HTTP/HTTPS URL ngay khi ứng dụng khởi động."""

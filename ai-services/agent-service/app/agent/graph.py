@@ -28,7 +28,7 @@ from app.tools import (
     make_booking_tools,
     make_customer_vehicle_tools,
     make_damage_analysis_tool,
-    make_search_car_news_tool,
+    make_news_tools,
     make_search_used_cars_tool,
 )
 
@@ -43,16 +43,29 @@ def build_agent_graph(
     attached_vehicle_brand: str | None = None,
     attached_vehicle_segment: str | None = None,
     damage_capture: dict[str, Any] | None = None,
+    sources_capture: list[dict[str, Any]] | None = None,
+    auth_token: str | None = None,
     router_llm: Any | None = None,
     advisor_llm: Any | None = None,
     damage_llm: Any | None = None,
     booking_llm: Any | None = None,
 ) -> Any:
     """Build and compile the Approach A multi-agent graph (Intent Router + 3 Subgraphs)."""
-    search_news = make_search_car_news_tool(qdrant_client)
+    search_news, read_news_article = make_news_tools(
+        qdrant_client,
+        http_client=http_client,
+        sources_capture=sources_capture,
+    )
     search_cars = make_search_used_cars_tool(db_session_factory)
     lookup_vehicle_tool, record_history_tool = make_customer_vehicle_tools(db_session_factory)
-    check_slots_tool, create_booking_tool = make_booking_tools(http_client)
+    (
+        list_services_tool,
+        check_slots_tool,
+        create_booking_tool,
+        get_my_bookings_tool,
+        cancel_booking_tool,
+        reschedule_booking_tool,
+    ) = make_booking_tools(http_client, auth_token=auth_token)
     damage_tool = make_damage_analysis_tool(
         http_client,
         attached_image_url=attached_image_url,
@@ -65,7 +78,13 @@ def build_agent_graph(
     advisor_subgraph = build_react_subgraph(
         name=ADVISOR_AGENT,
         system_prompt=ADVISOR_SYSTEM_PROMPT,
-        tools=[search_news, search_cars, lookup_vehicle_tool, record_history_tool],
+        tools=[
+            search_news,
+            read_news_article,
+            search_cars,
+            lookup_vehicle_tool,
+            record_history_tool,
+        ],
         llm=advisor_llm,
     )
     damage_subgraph = build_react_subgraph(
@@ -77,7 +96,14 @@ def build_agent_graph(
     booking_subgraph = build_react_subgraph(
         name=BOOKING_AGENT,
         system_prompt=BOOKING_SYSTEM_PROMPT,
-        tools=[check_slots_tool, create_booking_tool],
+        tools=[
+            list_services_tool,
+            check_slots_tool,
+            create_booking_tool,
+            get_my_bookings_tool,
+            cancel_booking_tool,
+            reschedule_booking_tool,
+        ],
         llm=booking_llm,
     )
 

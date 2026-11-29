@@ -4,7 +4,7 @@ import logging
 import uuid
 from typing import Any, AsyncIterator
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, Field
@@ -46,6 +46,7 @@ class ChatRequest(BaseModel):
     message: str = Field(default="", max_length=4000)
     session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str | None = None
+    auth_token: str | None = None
     image_url: str | None = None
     image_base64: str | None = None
     vehicle_brand: str | None = None
@@ -53,16 +54,26 @@ class ChatRequest(BaseModel):
     stream: bool = False
 
 
+class ChatSource(BaseModel):
+    title: str
+    url: str
+    slug: str | None = None
+    category: str | None = None
+    source: str | None = None
+
+
 class ChatResponse(BaseModel):
     session_id: str
     response: str
     tool_calls: list[str] = []
     damage_report: dict[str, Any] | None = None
+    sources: list[ChatSource] = []
 
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(
     req: ChatRequest,
+    authorization: str | None = Header(default=None),
     qdrant=Depends(get_qdrant),
     http_client=Depends(get_http_client),
     checkpointer=Depends(get_checkpointer),
@@ -124,6 +135,9 @@ async def chat(
                 "để lấy diện tích bị hư hỏng và báo giá sửa chữa.]"
             )
 
+    effective_auth_token = (req.auth_token or authorization or "").strip() or None
+    sources_capture: list[dict[str, Any]] = []
+
     graph = build_agent_graph(
         qdrant,
         _session_factory,
@@ -134,6 +148,8 @@ async def chat(
         attached_vehicle_brand=effective_brand,
         attached_vehicle_segment=effective_segment,
         damage_capture=damage_capture,
+        sources_capture=sources_capture,
+        auth_token=effective_auth_token,
     )
 
     initial_state = {
@@ -186,6 +202,7 @@ async def chat(
             response=response_text,
             tool_calls=list(dict.fromkeys(current_turn_tools)),
             damage_report=damage_capture.get("report"),
+            sources=[ChatSource(**s) for s in sources_capture],
         )
     except Exception as exc:
         logger.exception("Agent invocation failed")
