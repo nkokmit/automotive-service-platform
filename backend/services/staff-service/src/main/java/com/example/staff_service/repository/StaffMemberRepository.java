@@ -40,6 +40,9 @@ public interface StaffMemberRepository extends JpaRepository<StaffMember, UUID> 
 
     List<StaffMember> findByIsActiveTrueOrderByEmployeeCodeAsc();
 
+    /** Nhân viên đang hoạt động và được đánh dấu là kỹ thuật viên. */
+    List<StaffMember> findByIsActiveTrueAndIsMechanicTrueOrderByEmployeeCodeAsc();
+
     Optional<StaffMember> findByUserId(UUID userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

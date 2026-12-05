@@ -39,6 +39,8 @@ class InvoiceCreationTransactionTest {
     private PaymentRepository paymentRepository;
     @Spy
     private InvoiceMapper invoiceMapper = new InvoiceMapper();
+    @Mock
+    private DocumentCodeGenerator codeGenerator;
 
     @InjectMocks
     private InvoiceCreationTransaction transaction;
@@ -69,6 +71,7 @@ class InvoiceCreationTransactionTest {
         when(invoiceRepository.findByWorkOrderId(workOrderId)).thenReturn(Optional.empty());
         when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(invoiceItemRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(codeGenerator.nextInvoiceCode()).thenReturn("INV-20261129-0001");
 
         var response = transaction.create(
                 new WorkOrderContract(workOrderId, "WO-1", null, customerId, vehicleId, "PENDING_PAYMENT", List.of()),
@@ -104,6 +107,7 @@ class InvoiceCreationTransactionTest {
         when(invoiceRepository.findByWorkOrderId(workOrderId)).thenReturn(Optional.empty());
         when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(invoiceItemRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(codeGenerator.nextInvoiceCode()).thenReturn("INV-20261129-0001");
 
         var response = transaction.createFromCompletedEvent(new WorkOrderCompletedEvent(
                 UUID.randomUUID(),

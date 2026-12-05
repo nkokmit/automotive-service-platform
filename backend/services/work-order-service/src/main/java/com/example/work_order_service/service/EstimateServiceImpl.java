@@ -77,6 +77,11 @@ public class EstimateServiceImpl implements EstimateService {
     }
 
     @Override
+    public void delete(UUID estimateId, Jwt jwt) {
+        estimateTransaction.delete(estimateId, requireUserId(jwt));
+    }
+
+    @Override
     public EstimateResponse submit(UUID estimateId, Jwt jwt) {
         return estimateTransaction.submit(estimateId, requireUserId(jwt));
     }

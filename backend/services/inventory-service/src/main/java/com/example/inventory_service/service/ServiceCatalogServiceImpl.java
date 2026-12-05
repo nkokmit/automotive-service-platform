@@ -8,6 +8,7 @@ import com.example.inventory_service.dto.request.ServiceBomUpdateRequest;
 import com.example.inventory_service.dto.request.ServiceRequest;
 import com.example.inventory_service.dto.request.ServiceVehiclePricingRequest;
 import com.example.inventory_service.dto.response.InternalServiceBomResponse;
+import com.example.inventory_service.dto.response.InternalServiceCatalogBatchResponse;
 import com.example.inventory_service.dto.response.ServiceBomResponse;
 import com.example.inventory_service.dto.response.ServiceQuotePartResponse;
 import com.example.inventory_service.dto.response.ServiceQuoteResponse;
@@ -82,6 +83,7 @@ public class ServiceCatalogServiceImpl implements ServiceCatalogService {
                 .category(findCategory(request.categoryId()))
                 .code(code)
                 .name(request.name().trim())
+                .description(TextUtils.trimToNull(request.description()))
                 .durationMinutes(request.durationMinutes())
                 .requiredTechs(request.requiredTechs())
                 .baseLaborPrice(request.baseLaborPrice())
@@ -103,6 +105,7 @@ public class ServiceCatalogServiceImpl implements ServiceCatalogService {
         }
         service.setCode(code);
         service.setName(request.name().trim());
+        service.setDescription(TextUtils.trimToNull(request.description()));
         service.setDurationMinutes(request.durationMinutes());
         service.setRequiredTechs(request.requiredTechs());
         service.setBaseLaborPrice(request.baseLaborPrice());

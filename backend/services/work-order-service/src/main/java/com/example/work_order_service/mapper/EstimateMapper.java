@@ -7,18 +7,29 @@ import com.example.work_order_service.dto.response.WorkOrderServiceLineResponse;
 import com.example.work_order_service.entity.Estimate;
 import com.example.work_order_service.entity.WorkOrderPartLine;
 import com.example.work_order_service.entity.WorkOrderServiceLine;
+import com.example.work_order_service.entity.WorkOrderServiceLineTechnician;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
+@RequiredArgsConstructor
 public class EstimateMapper {
+
+    private final WorkOrderServiceLineTechnicianRepository technicianRepository;
 
     public EstimateResponse toResponse(
             Estimate estimate,
             List<WorkOrderServiceLine> serviceLines,
             List<WorkOrderPartLine> partLines
     ) {
+        Map<UUID, List<UUID>> techniciansByLine =
+                techniciansByLine(serviceLines);
         return new EstimateResponse(
                 estimate.getId(),
                 estimate.getCode(),
@@ -31,8 +42,30 @@ public class EstimateMapper {
                 estimate.getCreatedBy(),
                 estimate.getCreatedAt(),
                 estimate.getUpdatedAt(),
-                serviceLines.stream().map(this::toResponse).toList(),
+                serviceLines.stream()
+                        .map(line -> toResponse(line, techniciansByLine.getOrDefault(line.getId(), List.of())))
+                        .toList(),
                 partLines.stream().map(this::toResponse).toList());
+    }
+
+    /**
+     * Gom danh sách kỹ thuật viên theo từng dòng dịch vụ.
+     *
+     * <p>Thợ chính ({@code isPrimary}) đứng đầu để khớp với
+     * {@code assignedTechId}.
+     */
+    private Map<UUID, List<UUID>> techniciansByLine(List<WorkOrderServiceLine> serviceLines) {
+        if (serviceLines.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> lineIds = serviceLines.stream().map(WorkOrderServiceLine::getId).toList();
+        return technicianRepository.findByServiceLineIds(lineIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        WorkOrderServiceLineTechnician::getServiceLineId,
+                        Collectors.mapping(
+                                WorkOrderServiceLineTechnician::getStaffId,
+                                Collectors.toList())));
     }
 
     public EstimateSummaryResponse toSummary(Estimate estimate) {
@@ -41,10 +74,11 @@ public class EstimateMapper {
                 estimate.getCode(),
                 estimate.getType().name(),
                 estimate.getStatus().name(),
-                estimate.getTotalAmount());
+                estimate.getTotalAmount(),
+                estimate.getCreatedAt());
     }
 
-    private WorkOrderServiceLineResponse toResponse(WorkOrderServiceLine line) {
+    private WorkOrderServiceLineResponse toResponse(WorkOrderServiceLine line, List<UUID> assignedTechIds) {
         return new WorkOrderServiceLineResponse(
                 line.getId(),
                 line.getServiceId(),
@@ -55,6 +89,9 @@ public class EstimateMapper {
                 line.getTotalPrice(),
                 line.getStatus(),
                 line.getAssignedTechId(),
+                assignedTechIds,
+                line.getPlannedStartAt(),
+                line.getPlannedEndAt(),
                 line.getCompletedAt(),
                 line.getCreatedAt());
     }

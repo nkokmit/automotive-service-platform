@@ -29,6 +29,7 @@ public class PaymentTransaction {
     private final PaymentRepository paymentRepository;
     private final InvoiceMapper invoiceMapper;
     private final OutboxEventService outboxEventService;
+    private final DocumentCodeGenerator codeGenerator;
 
     @Transactional
     public PaymentResponse record(PaymentCreateRequest request, UUID processedBy) {
@@ -55,7 +56,7 @@ public class PaymentTransaction {
         }
 
         Payment payment = paymentRepository.save(Payment.builder()
-                .code("PAY-" + UUID.randomUUID())
+                .code(codeGenerator.nextPaymentCode())
                 .invoice(invoice)
                 .idempotencyKey(request.idempotencyKey().toString())
                 .paymentMethod(request.paymentMethod())

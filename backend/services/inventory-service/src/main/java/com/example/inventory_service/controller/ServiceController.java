@@ -48,9 +48,10 @@ public class ServiceController {
     private final ServiceCatalogService serviceCatalogService;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('SERVICE_READ')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Danh sách dịch vụ",
-            description = "Phân trang và lọc theo keyword, nhóm dịch vụ hoặc trạng thái hoạt động.")
+            description = "Phân trang và lọc theo keyword, nhóm dịch vụ hoặc trạng thái hoạt động. "
+                    + "Công khai — khách chưa đăng nhập vẫn xem được danh mục.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về một trang kết quả dịch vụ.")
     public ApiResponse<PageResponse<ServiceResponse>> getServices(
@@ -67,7 +68,7 @@ public class ServiceController {
     }
 
     @GetMapping("/{serviceId}")
-    @PreAuthorize("hasAuthority('SERVICE_READ')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Chi tiết dịch vụ",
             description = "Trả về chi tiết dịch vụ kèm thời lượng và số kỹ thuật viên yêu cầu "
                     + "(contract với booking-service).")

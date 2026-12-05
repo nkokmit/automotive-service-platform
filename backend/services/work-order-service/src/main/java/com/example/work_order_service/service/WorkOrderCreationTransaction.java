@@ -19,6 +19,7 @@ public class WorkOrderCreationTransaction {
 
     private final WorkOrderRepository workOrderRepository;
     private final WorkOrderStatusHistoryRepository historyRepository;
+    private final DocumentCodeGenerator codeGenerator;
 
     @Transactional
     public WorkOrder create(
@@ -59,7 +60,7 @@ public class WorkOrderCreationTransaction {
             String customerNote
     ) {
         WorkOrder workOrder = WorkOrder.builder()
-                .code("WO-" + UUID.randomUUID())
+                .code(codeGenerator.nextWorkOrderCode())
                 .bookingId(bookingId)
                 .customerId(customerId)
                 .vehicleId(vehicleId)

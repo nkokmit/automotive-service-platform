@@ -9,6 +9,11 @@ public enum ErrorCode {
     WORK_ORDER_NOT_FOUND(6001, "Không tìm thấy Work Order", HttpStatus.NOT_FOUND),
     INVALID_WORK_ORDER_STATUS_TRANSITION(6002, "Chuyển trạng thái Work Order không hợp lệ", HttpStatus.CONFLICT),
     WORK_ORDER_FEEDBACK_ALREADY_EXISTS(6003, "Work Order đã được đánh giá", HttpStatus.CONFLICT),
+    FEEDBACK_NOT_FOUND(6004, "Không tìm thấy đánh giá", HttpStatus.NOT_FOUND),
+    WORK_ORDER_NOT_DELETABLE(6005, "Không thể xoá Work Order ở trạng thái hiện tại",
+            HttpStatus.CONFLICT),
+    WORK_ORDER_HAS_INVOICE(6006, "Work Order đã phát hành hóa đơn nên không thể xoá",
+            HttpStatus.CONFLICT),
 
     // Estimate và các dòng báo giá (61xx)
     ESTIMATE_NOT_FOUND(6101, "Không tìm thấy Estimate", HttpStatus.NOT_FOUND),
@@ -20,6 +25,12 @@ public enum ErrorCode {
             HttpStatus.CONFLICT),
     STAFF_PROFILE_NOT_FOUND(6107, "Không tìm thấy hồ sơ nhân viên", HttpStatus.NOT_FOUND),
     STAFF_PROFILE_INACTIVE(6108, "Hồ sơ nhân viên không hoạt động", HttpStatus.CONFLICT),
+    STAFF_NOT_MECHANIC(6109, "Nhân viên không phải kỹ thuật viên", HttpStatus.CONFLICT),
+    STAFF_OUTSIDE_SHIFT(6110, "Nhân viên không có ca làm việc trong khung giờ này", HttpStatus.CONFLICT),
+    TECHNICIAN_TIME_CONFLICT(6111, "Kỹ thuật viên đang bận trong khung giờ này", HttpStatus.CONFLICT),
+    INSUFFICIENT_TECHNICIANS(6112, "Số kỹ thuật viên phân công không đủ yêu cầu", HttpStatus.CONFLICT),
+    DUPLICATE_TECHNICIAN_ASSIGNMENT(6113, "Kỹ thuật viên đã được phân công cho dòng dịch vụ này",
+            HttpStatus.CONFLICT),
 
     // Booking (62xx)
     BOOKING_NOT_FOUND(6201, "Không tìm thấy lịch hẹn", HttpStatus.NOT_FOUND),

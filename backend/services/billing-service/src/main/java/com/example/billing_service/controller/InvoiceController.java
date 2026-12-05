@@ -6,7 +6,9 @@ import com.example.billing_service.dto.request.InvoiceVoidRequest;
 import com.example.billing_service.dto.response.InvoicePageResponse;
 import com.example.billing_service.dto.response.InvoiceResponse;
 import com.example.billing_service.enums.InvoiceStatus;
+import com.example.billing_service.service.CurrentCustomerResolver;
 import com.example.billing_service.service.InvoiceService;
+import com.example.billing_service.security.JwtUserIdResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +42,7 @@ import java.util.UUID;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final CurrentCustomerResolver currentCustomerResolver;
 
     @PostMapping("/from-work-order/{workOrderId}")
     @PreAuthorize("hasAuthority('INVOICE_WRITE')")
@@ -68,14 +71,34 @@ public class InvoiceController {
     }
 
     @GetMapping("/me")
-    @PreAuthorize("hasAuthority('INVOICE_READ')")
+    @PreAuthorize("hasAuthority('INVOICE_READ_SELF')")
     @Operation(summary = "Lịch sử hóa đơn của khách hàng hiện tại")
     public ApiResponse<InvoicePageResponse> getMine(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        return ApiResponse.success(invoiceService.getMine(userId(jwt), page, size));
+        UUID customerId = currentCustomerResolver.resolveCustomerId(jwt);
+        return ApiResponse.success(invoiceService.getMine(customerId, page, size));
+    }
+
+    /**
+     * Chi tiết hóa đơn của CHÍNH khách đang đăng nhập.
+     *
+     * <p>Tách riêng khỏi {@code GET /api/invoices/{id}} (cần {@code INVOICE_READ}
+     * và trả về hóa đơn bất kỳ) để khách hàng xem được chi tiết hóa đơn của
+     * mình mà không cần mở quyền đọc toàn hệ thống.
+     */
+    @GetMapping("/me/{id}")
+    @PreAuthorize("hasAuthority('INVOICE_READ_SELF')")
+    @Operation(summary = "Chi tiết hóa đơn của khách hàng hiện tại",
+            description = "Chỉ trả hóa đơn thuộc hồ sơ khách hàng của người đang đăng nhập.")
+    public ApiResponse<InvoiceResponse> getMine(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        UUID customerId = currentCustomerResolver.resolveCustomerId(jwt);
+        return ApiResponse.success(invoiceService.getMine(id, customerId));
     }
 
     @GetMapping("/{id}")
@@ -108,6 +131,6 @@ public class InvoiceController {
     }
 
     private UUID userId(Jwt jwt) {
-        return UUID.fromString(jwt.getSubject());
+        return JwtUserIdResolver.resolveUserId(jwt);
     }
 }

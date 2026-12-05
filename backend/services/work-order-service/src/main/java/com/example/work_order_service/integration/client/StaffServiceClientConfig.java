@@ -13,7 +13,8 @@ public class StaffServiceClientConfig {
     @Bean
     public RequestInterceptor staffServiceTokenInterceptor(@Value("${jwt.secret}") String secret) {
         ServiceTokenProvider provider = new ServiceTokenProvider(
-                secret, "work-order-service", List.of("STAFF_READ"), Clock.systemUTC());
+                secret, "work-order-service",
+                List.of("STAFF_READ", "INTERNAL_STAFF_CAPACITY_READ"), Clock.systemUTC());
         return template -> template.header("Authorization", "Bearer " + provider.getToken());
     }
 }

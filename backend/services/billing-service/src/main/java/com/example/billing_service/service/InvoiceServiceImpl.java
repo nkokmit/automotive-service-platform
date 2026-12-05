@@ -107,6 +107,19 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     @Transactional(readOnly = true)
+    public InvoiceResponse getMine(UUID invoiceId, UUID customerId) {
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new ApiException(ErrorCode.INVOICE_NOT_FOUND));
+        // Hóa đơn của khách khác → 404 chứ không phải 403: trả 403 lộ ra sự
+        // tồn tại của hóa đơn mà người gọi không có quyền xem.
+        if (!invoice.getCustomerId().equals(customerId)) {
+            throw new ApiException(ErrorCode.INVOICE_NOT_FOUND);
+        }
+        return detailed(invoice);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public InvoicePageResponse getMine(UUID customerId, int page, int size) {
         return search(null, customerId, null, null, page, size);
     }

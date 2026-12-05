@@ -28,6 +28,8 @@ class WorkOrderCreationTransactionTest {
     private WorkOrderRepository workOrderRepository;
     @Mock
     private WorkOrderStatusHistoryRepository historyRepository;
+    @Mock
+    private DocumentCodeGenerator codeGenerator;
 
     @Test
     void createsWorkOrderAndInitialStatusHistory() {
@@ -42,7 +44,10 @@ class WorkOrderCreationTransactionTest {
             return workOrder;
         });
 
-        WorkOrderCreationTransaction transaction = new WorkOrderCreationTransaction(workOrderRepository, historyRepository);
+        when(codeGenerator.nextWorkOrderCode()).thenReturn("WO-20261129-0001");
+
+        WorkOrderCreationTransaction transaction = new WorkOrderCreationTransaction(
+                workOrderRepository, historyRepository, codeGenerator);
         WorkOrder workOrder = transaction.create(
                 new CreateWorkOrderRequest(bookingId, 1200, "Minor damage", "Call before repairs"),
                 new BookingContract(

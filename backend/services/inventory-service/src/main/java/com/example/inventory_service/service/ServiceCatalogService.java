@@ -6,6 +6,7 @@ import com.example.inventory_service.dto.request.ServiceBomUpdateRequest;
 import com.example.inventory_service.dto.request.ServiceRequest;
 import com.example.inventory_service.dto.request.ServiceVehiclePricingRequest;
 import com.example.inventory_service.dto.response.InternalServiceBomResponse;
+import com.example.inventory_service.dto.response.InternalServiceCatalogBatchResponse;
 import com.example.inventory_service.dto.response.ServiceBomResponse;
 import com.example.inventory_service.dto.response.ServiceQuoteResponse;
 import com.example.inventory_service.dto.response.ServiceResponse;

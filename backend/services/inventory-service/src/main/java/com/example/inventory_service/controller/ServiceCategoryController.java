@@ -5,6 +5,7 @@ import com.example.inventory_service.common.PageResponse;
 import com.example.inventory_service.common.PageableFactory;
 import com.example.inventory_service.dto.request.CategoryRequest;
 import com.example.inventory_service.dto.response.CategoryResponse;
+import com.example.inventory_service.dto.response.ServiceResponse;
 import com.example.inventory_service.service.ServiceCategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -41,9 +43,9 @@ public class ServiceCategoryController {
     private final ServiceCategoryService serviceCategoryService;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('SERVICE_READ')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Danh sách nhóm dịch vụ",
-            description = "Phân trang và lọc theo keyword trong mã hoặc tên nhóm.")
+            description = "Phân trang và lọc theo keyword trong mã hoặc tên nhóm. Công khai.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về một trang kết quả nhóm dịch vụ.")
     public ApiResponse<PageResponse<CategoryResponse>> getCategories(
@@ -58,14 +60,27 @@ public class ServiceCategoryController {
     }
 
     @GetMapping("/{categoryId}")
-    @PreAuthorize("hasAuthority('SERVICE_READ')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Chi tiết nhóm dịch vụ")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
-            description = "Trả về chi tiết nhóm dịch vụ.")
+            description = "Trả về chi tiết nhóm dịch vụ. Công khai.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
             description = "Không tìm thấy nhóm dịch vụ.")
     public ApiResponse<CategoryResponse> getCategory(@PathVariable UUID categoryId) {
         return ApiResponse.success(serviceCategoryService.getCategoryById(categoryId));
+    }
+
+    @GetMapping("/{categoryId}/services")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Dịch vụ thuộc nhóm",
+            description = "Trả về danh sách dịch vụ thuộc nhóm, dịch vụ đang hoạt động "
+                    + "xếp trước. Công khai.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Trả về danh sách dịch vụ thuộc nhóm.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+            description = "Không tìm thấy nhóm dịch vụ.")
+    public ApiResponse<List<ServiceResponse>> getCategoryServices(@PathVariable UUID categoryId) {
+        return ApiResponse.success(serviceCategoryService.getServicesByCategory(categoryId));
     }
 
     @PostMapping

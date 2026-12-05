@@ -27,6 +27,14 @@ public interface EstimateService {
 
     void removePart(UUID estimateId, UUID partLineId);
 
+    /**
+     * Xoá cả một Estimate (kèm các dòng dịch vụ và phụ tùng bên trong).
+     *
+     * <p>Dùng để dọn báo giá bổ sung bị gửi nhầm. Yêu cầu authority
+     * {@code ESTIMATE_DELETE}.
+     */
+    void delete(UUID estimateId, Jwt jwt);
+
     EstimateResponse submit(UUID estimateId, Jwt jwt);
 
     EstimateResponse decide(UUID estimateId, EstimateDecisionRequest request, Jwt jwt);

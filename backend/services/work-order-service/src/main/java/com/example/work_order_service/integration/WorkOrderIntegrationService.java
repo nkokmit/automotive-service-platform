@@ -9,6 +9,7 @@ import com.example.work_order_service.integration.client.InventoryServiceClient;
 import com.example.work_order_service.integration.contract.BookingContract;
 import com.example.work_order_service.integration.contract.CustomerContract;
 import com.example.work_order_service.integration.contract.CustomerIdentityContract;
+import com.example.work_order_service.integration.contract.CustomerSummaryContract;
 import com.example.work_order_service.integration.contract.InternalServiceBomContract;
 import com.example.work_order_service.integration.contract.InternalServiceCatalogContract;
 import com.example.work_order_service.integration.contract.InternalServiceQuoteContract;
@@ -16,12 +17,16 @@ import com.example.work_order_service.integration.contract.InternalServiceQuoteP
 import com.example.work_order_service.integration.contract.InternalPartCatalogContract;
 import com.example.work_order_service.integration.contract.ServiceApiResponse;
 import com.example.work_order_service.integration.contract.VehicleContract;
+import com.example.work_order_service.integration.contract.VehicleSummaryContract;
 import com.example.work_order_service.integration.ServiceEstimateCatalog;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service

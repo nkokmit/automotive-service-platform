@@ -15,6 +15,7 @@ import com.example.work_order_service.mapper.EstimateMapper;
 import com.example.work_order_service.repository.EstimateRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderStatusHistoryRepository;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +48,8 @@ class WorkOrderServiceImplTest {
     @Mock
     private WorkOrderStatusHistoryRepository historyRepository;
     @Mock
+    private WorkOrderServiceLineTechnicianRepository technicianRepository;
+    @Mock
     private WorkOrderIntegrationService integrationService;
     @Mock
     private WorkOrderCreationTransaction creationTransaction;
@@ -56,6 +59,8 @@ class WorkOrderServiceImplTest {
     private WorkOrderCompletionTransaction completionTransaction;
     @Mock
     private WorkOrderCancellationTransaction cancellationTransaction;
+    @Mock
+    private WorkOrderDeletionTransaction deletionTransaction;
 
     private WorkOrderServiceImpl service;
 
@@ -70,8 +75,9 @@ class WorkOrderServiceImplTest {
                 diagnosisTransaction,
                 completionTransaction,
                 cancellationTransaction,
+                deletionTransaction,
                 new WorkOrderMapper(),
-                new EstimateMapper());
+                new EstimateMapper(technicianRepository));
     }
 
     @Test
