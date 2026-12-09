@@ -27,6 +27,8 @@ import type {
   PurchaseOrderStatus,
   ServiceBomResponse,
   ServiceResponse,
+  ServiceQuoteResponse,
+  ServiceVehiclePricingResponse,
   StockAvailabilityResponse,
   SupplierResponse,
 } from "../types";
@@ -105,7 +107,16 @@ export interface SupplierWriteRequest {
 }
 
 /** Payload thêm/sửa dòng định mức — khớp `ServiceBomRequest.java`. */
+export interface ServiceVehiclePricingWriteRequest {
+  brand: string;
+  model: string;
+  unitPrice: number;
+  durationMinutes: number;
+}
+
 export interface ServiceBomWriteRequest {
+  brand?: string;
+  model?: string;
   partId: string;
   default_quantity: number;
   note?: string | null;
@@ -113,6 +124,8 @@ export interface ServiceBomWriteRequest {
 
 /** Payload cập nhật dòng định mức — khớp `ServiceBomUpdateRequest.java`. */
 export interface ServiceBomUpdateRequest {
+  brand?: string;
+  model?: string;
   default_quantity: number;
   note?: string | null;
 }
@@ -198,6 +211,33 @@ export const inventoryApi = {
 
   getService: async (id: string): Promise<ServiceResponse> => {
     return client.request<ServiceResponse>(`/api/services/${id}`);
+  },
+
+  getServicePricings: async (serviceId: string): Promise<ServiceVehiclePricingResponse[]> => {
+    return client.request<ServiceVehiclePricingResponse[]>(`/api/services/${serviceId}/pricings`);
+  },
+
+  upsertServicePricing: async (
+    serviceId: string,
+    data: ServiceVehiclePricingWriteRequest,
+  ): Promise<ServiceVehiclePricingResponse> => {
+    return client.request<ServiceVehiclePricingResponse>(`/api/services/${serviceId}/pricings`, {
+      method: "PUT", body: data,
+    });
+  },
+
+  deleteServicePricing: async (serviceId: string, pricingId: string): Promise<void> => {
+    await client.request<void>(`/api/services/${serviceId}/pricings/${pricingId}`, { method: "DELETE" });
+  },
+
+  getServiceQuote: async (
+    serviceId: string,
+    vehicle: { brand?: string | null; model?: string | null } = {},
+  ): Promise<ServiceQuoteResponse> => {
+    const params = new URLSearchParams();
+    if (vehicle.brand != null) params.set("brand", vehicle.brand);
+    if (vehicle.model != null) params.set("model", vehicle.model);
+    return client.request<ServiceQuoteResponse>(`/api/services/${serviceId}/quote?${params}`);
   },
 
   /** Định mức phụ tùng đi kèm dịch vụ (BOM). */

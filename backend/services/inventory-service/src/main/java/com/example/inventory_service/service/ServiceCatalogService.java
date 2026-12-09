@@ -22,6 +22,8 @@ public interface ServiceCatalogService {
 
     ServiceResponse getServiceById(UUID id);
 
+    List<InternalServiceCatalogBatchResponse> getInternalCatalogBatch(List<UUID> ids);
+
     ServiceResponse createService(ServiceRequest request);
 
     ServiceResponse updateService(UUID id, ServiceRequest request);

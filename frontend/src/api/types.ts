@@ -346,7 +346,45 @@ export interface ServiceBomResponse {
   partName: string;
   partUnit: string;
   default_quantity: number;
+  brand: string;
+  model: string;
   note: string | null;
+}
+
+export interface ServiceVehiclePricingResponse {
+  id: string;
+  serviceId: string;
+  brand: string;
+  model: string;
+  unitPrice: number;
+  durationMinutes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceQuotePartResponse {
+  partId: string;
+  partSku: string;
+  partName: string;
+  partUnit: string;
+  quantity: number;
+  unitPrice: number;
+  isActive: boolean;
+  availableStock: number;
+}
+
+export interface ServiceQuoteResponse {
+  serviceId: string;
+  serviceName: string;
+  brand: string;
+  model: string;
+  unitPrice: number;
+  durationMinutes: number;
+  requiredTechs: number;
+  isActive: boolean;
+  pricingSource: "EXACT" | "BRAND" | "BASE";
+  bomSource: "EXACT" | "BRAND" | "DEFAULT";
+  bomParts: ServiceQuotePartResponse[];
 }
 
 /** Khớp PartCompatibilityResponse.java — dòng xe mà phụ tùng lắp được. */
@@ -1012,6 +1050,7 @@ export interface CreateEstimateRequest {
 /** Khớp AddServiceToEstimateRequest.java */
 export interface AddServiceToEstimateRequest {
   serviceId: string;
+  autoExpandBom?: boolean;
 }
 
 /** Khớp AddPartToEstimateRequest.java */

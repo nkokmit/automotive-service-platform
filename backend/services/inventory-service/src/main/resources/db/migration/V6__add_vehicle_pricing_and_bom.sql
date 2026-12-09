@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS `service_vehicle_pricings` (
     CONSTRAINT `chk_svp_brand_not_blank` CHECK (
         CHAR_LENGTH(TRIM(`brand`)) > 0 AND CHAR_LENGTH(TRIM(`model`)) > 0
     )
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 ALTER TABLE `service_boms`
     ADD COLUMN `brand` VARCHAR(100) NOT NULL DEFAULT 'ALL' AFTER `part_id`,

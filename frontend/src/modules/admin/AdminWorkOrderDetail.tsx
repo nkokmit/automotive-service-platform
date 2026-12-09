@@ -53,6 +53,7 @@ import type {
   EstimateType,
   PartResponse,
   ServiceResponse,
+  ServiceQuoteResponse,
   StaffResponse,
   WorkOrderPartLineResponse,
   WorkOrderPartStatus,
@@ -873,6 +874,7 @@ function EstimatePanel({
         {showAddService && (
           <AddServiceToEstimate
             estimateId={estimate.id}
+            workOrder={workOrder}
             onClose={() => setShowAddService(false)}
             onAdded={async () => {
               setShowAddService(false);
@@ -1110,10 +1112,12 @@ function EstimatePanel({
 
 function AddServiceToEstimate({
   estimateId,
+  workOrder,
   onClose,
   onAdded,
 }: {
   estimateId: string;
+  workOrder: WorkOrderResponse;
   onClose: () => void;
   onAdded: () => Promise<void>;
 }) {
@@ -1121,18 +1125,61 @@ function AddServiceToEstimate({
   const [services, setServices] = useState<ServiceResponse[]>([]);
   const [keyword, setKeyword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<ServiceResponse | null>(null);
+  const [quote, setQuote] = useState<ServiceQuoteResponse | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [autoExpandBom, setAutoExpandBom] = useState(true);
+  const reqId = useRef(0);
 
   useEffect(() => {
+    let cancelled = false;
     inventoryApi
-      .listServices({ keyword: keyword || undefined, size: 30 })
-      .then((page) => setServices(page.items ?? []))
-      .catch(() => setServices([]));
+      .listServices({ keyword: keyword || undefined, isActive: true, size: 30 })
+      .then((page) => { if (!cancelled) setServices((page.items ?? []).filter((s) => s.isActive)); })
+      .catch(() => { if (!cancelled) setServices([]); });
+    return () => { cancelled = true; };
   }, [keyword]);
 
-  const add = async (serviceId: string) => {
+  const brand = workOrder.vehicle?.make ?? null;
+  const model = workOrder.vehicle?.model ?? null;
+
+  useEffect(() => {
+    reqId.current++;
+    setSelected(null); setQuote(null); setQuoteError(null); setQuoteLoading(false);
+    return () => { reqId.current++; };
+  }, [brand, model, estimateId]);
+
+  const loadQuote = useCallback((service: ServiceResponse) => {
+    const id = ++reqId.current;
+    setSelected(service);
+    setQuote(null);
+    setQuoteError(null);
+    setQuoteLoading(true);
+    inventoryApi
+      .getServiceQuote(service.id, { brand, model })
+      .then((q) => {
+        if (reqId.current !== id) return;
+        setQuote(q);
+      })
+      .catch((err) => {
+        if (reqId.current !== id) return;
+        setQuoteError(err instanceof Error ? err.message : "Không tải được báo giá");
+      })
+      .finally(() => {
+        if (reqId.current === id) setQuoteLoading(false);
+      });
+  }, [brand, model]);
+
+  const add = async () => {
+    if (!selected || !quote) return;
+    if (quote.isActive === false) return;
     setBusy(true);
     try {
-      await estimateApi.addService(estimateId, { serviceId });
+      await estimateApi.addService(estimateId, {
+        serviceId: selected.id,
+        autoExpandBom,
+      });
       t.success("Đã thêm dịch vụ vào báo giá");
       await onAdded();
     } catch (err) {
@@ -1168,21 +1215,55 @@ function AddServiceToEstimate({
           <button
             key={s.id}
             disabled={busy}
-            onClick={() => void add(s.id)}
-            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-sm flex items-center justify-between gap-2 disabled:opacity-50"
+            onClick={() => loadQuote(s)}
+            className={`w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-sm flex items-center justify-between gap-2 disabled:opacity-50 ${selected?.id === s.id ? "bg-primary/5" : ""}`}
           >
             <span className="truncate">
               {s.name}
               <span className="text-[11px] text-ink-muted ml-1 font-mono">
                 {s.code}
               </span>
+              {!s.isActive && (
+                <span className="ml-1 text-[10px] text-red-500">[ngừng]</span>
+              )}
             </span>
             <span className="text-xs text-ink-muted shrink-0">
-              {fmtMoney(s.baseLaborPrice)}
+              Mặc định: {fmtMoney(s.baseLaborPrice)}
             </span>
           </button>
         ))}
       </div>
+
+      {selected && (
+        <div className="mt-3 border border-ink/10 rounded-lg p-3 bg-white space-y-2">
+          <div className="text-sm font-semibold">{selected.name}</div>
+          {quoteLoading && <p className="text-xs text-ink-muted">Đang tải báo giá...</p>}
+          {quoteError && <p className="text-xs text-red-500">{quoteError}</p>}
+          {quote && (
+            <>
+              <div className="text-xs text-ink-muted space-y-1">
+                <div>Đơn giá: {fmtMoney(quote.unitPrice)} · {quote.durationMinutes ?? 0} phút · {quote.requiredTechs ?? 1} kỹ thuật viên</div>
+                <div>Nguồn giá: {quote.pricingSource} · BOM: {quote.bomSource}</div>
+                {quote.bomParts?.length > 0 && (
+                  <div>BOM: {quote.bomParts.map((p) => `${p.partName} × ${p.quantity}`).join(", ")}</div>
+                )}
+                {quote.isActive === false && <div className="text-red-500">Dịch vụ ngừng hoạt động</div>}
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={autoExpandBom}
+                  onChange={(e) => setAutoExpandBom(e.target.checked)}
+                />
+                Tự động thêm phụ tùng theo định mức
+              </label>
+              <Button size="sm" disabled={busy || quoteLoading || quote.isActive === false || !!quoteError} onClick={() => void add()}>
+                <IconPlus size={13} /> Thêm
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

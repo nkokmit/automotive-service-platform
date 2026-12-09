@@ -51,6 +51,7 @@ import AdminPurchaseOrders from "./modules/admin/AdminPurchaseOrders";
 import AdminInventoryTransactions from "./modules/admin/AdminInventoryTransactions";
 import AdminCategories from "./modules/admin/AdminCategories";
 import AdminServiceBom from "./modules/admin/AdminServiceBom";
+import AdminServiceDetail from "./modules/admin/AdminServiceDetail";
 import AdminUsers from "./modules/admin/AdminUsers";
 import AdminCustomerVehicles from "./modules/admin/AdminCustomerVehicles";
 import AdminBookings from "./modules/admin/AdminBookings";
@@ -155,6 +156,14 @@ hydrateUser().finally(() => {
                 element={
                   <RequireAdmin>
                     <AdminServices />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="services/:serviceId"
+                element={
+                  <RequireAdmin>
+                    <AdminServiceDetail />
                   </RequireAdmin>
                 }
               />

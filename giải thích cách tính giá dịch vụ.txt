@@ -1,0 +1,511 @@
+Tôi đã đọc lại theo nhánh hiện tại:
+
+```text
+Branch: dev/feature-all
+HEAD:   246b76b docs: classdiagram va erd
+Workspace: sạch, không có thay đổi chưa commit
+```
+
+Nhánh mới đã khác đáng kể so với lần đọc trước. Hiện backend **đã hỗ trợ giá dịch vụ theo hãng và dòng xe**.
+
+## 1. Mô hình dữ liệu hiện tại
+
+### Dịch vụ gốc
+
+Dịch vụ vẫn nằm trong bảng `services`, gồm:
+
+```text
+services
+├── id
+├── category_id
+├── code
+├── name
+├── description
+├── duration_minutes
+├── required_techs
+├── base_labor_price
+└── is_active
+```
+
+`base_labor_price` là giá mặc định khi không có cấu hình riêng cho xe.
+
+
+### Giá dịch vụ theo xe
+
+Nhánh hiện tại đã thêm bảng:
+
+```text
+service_vehicle_pricings
+├── id
+├── service_id
+├── brand
+├── model
+├── unit_price
+├── duration_minutes
+├── created_at
+└── updated_at
+```
+
+
+Một cấu hình giá có dạng:
+
+```text
+Dịch vụ: Thay dầu động cơ
+Hãng: TOYOTA
+Dòng: VIOS
+Đơn giá: 180.000đ
+Thời lượng: 60 phút
+```
+
+Hoặc cấu hình cho toàn bộ dòng xe của một hãng:
+
+```text
+Dịch vụ: Thay dầu động cơ
+Hãng: TOYOTA
+Dòng: ALL
+Đơn giá: 170.000đ
+Thời lượng: 60 phút
+```
+
+Giá mặc định:
+
+```text
+services.base_labor_price = 150.000đ
+```
+
+Unique key của bảng là:
+
+```text
+service_id + brand + model
+```
+
+Vì vậy, một dịch vụ không thể có hai cấu hình khác nhau cho cùng một tổ hợp hãng và dòng xe.
+
+## 2. Cách thêm dịch vụ vào catalog
+
+API tạo dịch vụ:
+
+```http
+POST /api/services
+```
+
+Request:
+
+```json
+{
+  "categoryId": "category-uuid",
+  "code": "OIL_CHANGE",
+  "name": "Thay dầu động cơ",
+  "description": "Thay dầu và kiểm tra mức dầu",
+  "duration_minutes": 60,
+  "required_techs": 1,
+  "baseLaborPrice": 150000,
+  "isActive": true
+}
+```
+
+Giá theo xe không truyền trực tiếp trong request tạo dịch vụ. Quy trình là:
+
+```text
+Bước 1: Tạo dịch vụ gốc
+        POST /api/services
+
+Bước 2: Thêm hoặc cập nhật bảng giá theo xe
+        PUT /api/services/{serviceId}/pricings
+```
+
+Request bảng giá:
+
+```json
+{
+  "brand": "Toyota",
+  "model": "Vios",
+  "unitPrice": 180000,
+  "durationMinutes": 60
+}
+```
+
+API quản lý cấu hình giá:
+
+```http
+GET    /api/services/{serviceId}/pricings
+PUT    /api/services/{serviceId}/pricings
+DELETE /api/services/{serviceId}/pricings/{pricingId}
+```
+
+
+## 3. Cách xác định giá theo xe
+
+Khi cần báo giá một dịch vụ cho xe, backend nhận:
+
+```text
+serviceId
+brand
+model
+```
+
+API:
+
+```http
+GET /api/services/{serviceId}/quote?brand=Toyota&model=Vios
+```
+
+Response:
+
+```json
+{
+  "serviceId": "service-uuid",
+  "serviceName": "Thay dầu động cơ",
+  "brand": "TOYOTA",
+  "model": "VIOS",
+  "unitPrice": 180000,
+  "durationMinutes": 60,
+  "requiredTechs": 1,
+  "isActive": true,
+  "pricingSource": "EXACT",
+  "bomSource": "EXACT",
+  "bomParts": []
+}
+```
+
+### Chuẩn hóa hãng và dòng xe
+
+Quy tắc:
+
+```text
+" Toyota " → "TOYOTA"
+"vios"     → "VIOS"
+null       → "ALL"
+""         → "ALL"
+```
+
+Nhờ vậy, các giá trị sau được xem là tương đương:
+
+```text
+Toyota Vios
+TOYOTA VIOS
+ toyota  vios
+```
+
+### Thứ tự fallback của giá
+
+Thứ tự:
+
+```text
+1. Giá chính xác theo hãng + dòng xe
+   TOYOTA + VIOS
+
+2. Giá theo hãng
+   TOYOTA + ALL
+
+3. Giá mặc định của dịch vụ
+   services.base_labor_price
+```
+
+Sơ đồ:
+
+```text
+Xe:
+TOYOTA VIOS
+    │
+    ▼
+Có cấu hình TOYOTA + VIOS?
+    │
+    ├── Có → dùng giá EXACT
+    │
+    └── Không
+          │
+          ▼
+     Có cấu hình TOYOTA + ALL?
+          │
+          ├── Có → dùng giá BRAND
+          │
+          └── Không
+                │
+                ▼
+           Dùng baseLaborPrice
+           pricingSource = BASE
+```
+
+Các giá trị `pricingSource`:
+
+| Giá trị | Ý nghĩa |
+|---|---|
+| `EXACT` | Giá đúng theo hãng và dòng xe |
+| `BRAND` | Giá chung cho hãng, dòng xe là `ALL` |
+| `BASE` | Không có giá riêng, dùng giá mặc định |
+
+Ngoài giá, cấu hình theo xe cũng có thể thay đổi `durationMinutes`.
+
+Ví dụ:
+
+```text
+Toyota Vios:
+Giá: 180.000đ
+Thời lượng: 60 phút
+
+Honda CR-V:
+Giá: 240.000đ
+Thời lượng: 90 phút
+
+Xe khác:
+Giá mặc định: 150.000đ
+Thời lượng mặc định: 60 phút
+```
+
+## 4. BOM phụ tùng cũng đã theo xe
+
+Nhánh này không chỉ thêm giá theo xe mà còn cho phép BOM khác nhau theo hãng/dòng xe.
+
+
+Các trường mới:
+
+```text
+brand
+model
+```
+
+Ví dụ:
+
+```text
+Thay dầu động cơ - TOYOTA VIOS
+├── Dầu nhớt loại A
+└── Lọc dầu loại A
+
+Thay dầu động cơ - HONDA CR-V
+├── Dầu nhớt loại B
+└── Lọc dầu loại B
+```
+
+Request thêm BOM:
+
+
+```json
+{
+  "partId": "part-uuid",
+  "defaultQuantity": 4,
+  "brand": "Toyota",
+  "model": "Vios",
+  "note": "Dùng loại dầu 5W-30"
+}
+```
+
+Nếu không truyền `brand` hoặc `model`, backend chuẩn hóa thành:
+
+```text
+brand = ALL
+model = ALL
+```
+
+### Thứ tự fallback của BOM
+
+```text
+1. BOM chính xác theo hãng + dòng xe
+2. BOM theo hãng với model = ALL
+3. BOM mặc định ALL + ALL
+```
+
+Giá và BOM có thể có nguồn khác nhau:
+
+```text
+pricingSource = EXACT
+bomSource = DEFAULT
+```
+
+Điều này có nghĩa:
+
+- Giá đã có cấu hình riêng cho Toyota Vios.
+- Nhưng phụ tùng không có BOM riêng cho Toyota Vios, nên dùng BOM mặc định.
+
+
+### Luồng backend
+
+```text
+Admin/Cố vấn chọn dịch vụ
+          │
+          ▼
+Work Order Service lấy vehicleId từ Work Order
+          │
+          ▼
+Customer-Vehicle Service trả về:
+- make
+- model
+- vehicleId
+          │
+          ▼
+Work Order gọi Inventory Service:
+GET /internal/services/{serviceId}/quote
+    ?brand={make}
+    &model={model}
+          │
+          ▼
+Inventory Service:
+1. Chuẩn hóa brand/model
+2. Tìm giá EXACT
+3. Nếu không có, tìm giá BRAND
+4. Nếu không có, dùng BASE
+5. Tìm BOM theo cùng cơ chế fallback
+6. Trả giá, thời lượng và BOM
+          │
+          ▼
+Work Order tạo service line
+          │
+          ├── unit_price = quote.unitPrice
+          ├── total_price = unit_price
+          ├── duration = quote.durationMinutes
+          ├── snapshot_name = quote.serviceName
+          └── Nếu autoExpandBom:
+                  tạo các part line từ BOM
+```
+
+
+## 8. UI nên thiết kế theo nhánh hiện tại
+
+### Màn hình danh sách dịch vụ
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│ Quản lý dịch vụ                                     [+ Thêm dịch vụ]  │
+├──────────────────────────────────────────────────────────────────────┤
+│ Tìm kiếm [ Thay dầu... ]  Nhóm [ Tất cả ▼ ]  Trạng thái [ Hoạt động ]│
+├────────┬──────────────────────┬────────────┬─────────────┬───────────┤
+│ Mã     │ Tên dịch vụ          │ Nhóm       │ Giá mặc định│ Thời lượng│
+├────────┼──────────────────────┼────────────┼─────────────┼───────────┤
+│ OIL01  │ Thay dầu động cơ     │ Bảo dưỡng  │ 150.000đ    │ 60 phút   │
+│ BRK01  │ Kiểm tra phanh       │ Sửa chữa   │ 200.000đ    │ 45 phút   │
+└────────┴──────────────────────┴────────────┴─────────────┴───────────┘
+```
+
+Ở đây nên ghi rõ:
+
+```text
+Giá mặc định
+```
+
+thay vì chỉ ghi:
+
+```text
+Giá
+```
+
+vì dịch vụ có thể có nhiều giá theo xe.
+
+### Form tạo dịch vụ
+
+```text
+┌──────────────────────────────────────────────────────┐
+│ Thêm dịch vụ                                          │
+├──────────────────────────────────────────────────────┤
+│ Nhóm dịch vụ *      [ Bảo dưỡng                    ▼] │
+│ Mã dịch vụ *        [ OIL_CHANGE                     ] │
+│ Tên dịch vụ *       [ Thay dầu động cơ              ] │
+│ Mô tả               [ ...                            ] │
+│ Thời lượng mặc định [ 60                 ] phút       │
+│ Kỹ thuật viên       [ 1                              ] │
+│ Giá mặc định        [ 150.000                        ] │
+│ Trạng thái          [● Hoạt động                     ] │
+│                                                      │
+│                         [Hủy] [Tạo dịch vụ]            │
+└──────────────────────────────────────────────────────┘
+```
+
+Sau khi tạo, chuyển người dùng tới trang chi tiết dịch vụ.
+
+### Trang chi tiết dịch vụ
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│ Thay dầu động cơ                              [Sửa] [Vô hiệu hóa]    │
+│ OIL_CHANGE · Bảo dưỡng · Đang hoạt động                              │
+├─────────────────────────────────────────────────────────────────────┤
+│ [Thông tin chung] [Giá theo xe] [BOM phụ tùng]                       │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Tab “Giá theo xe”
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│ Giá mặc định                                                        │
+│ 150.000đ · 60 phút                                                  │
+│                                                                     │
+│ Cấu hình riêng                                      [+ Thêm cấu hình]│
+├───────────────┬────────────────┬──────────────┬────────────┬────────┤
+│ Hãng xe       │ Dòng xe        │ Đơn giá      │ Thời lượng │ Nguồn  │
+├───────────────┼────────────────┼──────────────┼────────────┼────────┤
+│ TOYOTA        │ VIOS           │ 180.000đ     │ 60 phút    │ EXACT  │
+│ TOYOTA        │ ALL            │ 170.000đ     │ 60 phút    │ BRAND  │
+│ HONDA         │ CR-V           │ 240.000đ     │ 90 phút    │ EXACT  │
+└───────────────┴────────────────┴──────────────┴────────────┴────────┘
+```
+
+Form thêm cấu hình:
+
+```text
+┌──────────────────────────────────────────────┐
+│ Thêm giá theo xe                              │
+├──────────────────────────────────────────────┤
+│ Hãng xe *       [ Toyota                    ] │
+│ Dòng xe         [ Vios                      ] │
+│                 [Để trống = toàn bộ hãng]    │
+│ Đơn giá *       [ 180.000                   ] │
+│ Thời lượng *    [ 60              ] phút    │
+│                                              │
+│                    [Hủy] [Lưu cấu hình]       │
+└──────────────────────────────────────────────┘
+```
+
+Nên hiển thị chú thích:
+
+```text
+Nếu dòng xe để trống, cấu hình sẽ áp dụng cho toàn bộ xe của hãng.
+Nếu không có cấu hình phù hợp, hệ thống dùng giá mặc định.
+```
+
+### Tab “BOM phụ tùng”
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│ Cấu hình BOM                                      [+ Thêm phụ tùng]  │
+├───────────────┬────────────────┬──────────────────┬─────────────────┤
+│ Hãng xe       │ Dòng xe        │ Phụ tùng         │ Số lượng        │
+├───────────────┼────────────────┼──────────────────┼─────────────────┤
+│ ALL           │ ALL            │ Dầu nhớt         │ 4               │
+│ TOYOTA        │ ALL            │ Lọc dầu A        │ 1               │
+│ TOYOTA        │ VIOS           │ Lọc dầu B        │ 1               │
+│ HONDA         │ CR-V           │ Lọc dầu C        │ 1               │
+└───────────────┴────────────────┴──────────────────┴─────────────────┘
+```
+
+Nên có bộ lọc xem:
+
+```text
+Hãng xe [Toyota ▼]
+Dòng xe [Vios ▼]
+```
+
+và hiển thị BOM thực tế sau fallback:
+
+```text
+BOM áp dụng cho TOYOTA VIOS
+
+Nguồn:
+- 1 dòng EXACT
+- 1 dòng BRAND
+- 1 dòng DEFAULT
+```
+
+Khác biệt chính so với code ở nhánh trước là:
+
+```text
+Trước:
+Dịch vụ → một baseLaborPrice dùng chung
+
+Hiện tại:
+Dịch vụ
+├── Giá mặc định
+├── Giá theo hãng
+└── Giá theo hãng + dòng xe
+```
+
+Tất cả thao tác trên chỉ là đọc và phân tích code; tôi không chỉnh sửa file nào.

@@ -324,7 +324,7 @@ function ServiceCard({ service }: { service: CatalogService }) {
 
           <div className="mt-auto flex items-end justify-between gap-3 pt-3 border-t border-ink/8">
             <div>
-              <div className="text-xs text-ink-muted">Giá từ</div>
+              <div className="text-xs text-ink-muted">Giá công mặc định</div>
               <div className="text-lg font-bold text-primary">
                 {formatVND(service.priceFrom)}
               </div>

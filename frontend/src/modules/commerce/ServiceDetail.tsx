@@ -28,7 +28,7 @@ import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import type {
   AvailabilitySlotResponse,
-  ServiceBomResponse,
+  ServiceQuoteResponse,
 } from "../../api/types";
 import { useAuth } from "../../data/authStore";
 import { useBookingCart } from "../../data/bookingCart";
@@ -169,39 +169,53 @@ export default function ServiceDetail() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
-  // BOM — định mức phụ tùng đi kèm dịch vụ (`GET /api/services/{id}/bom`).
-  const [bom, setBom] = useState<ServiceBomResponse[]>([]);
-  const [bomLoading, setBomLoading] = useState(false);
-  const [bomError, setBomError] = useState<string | null>(null);
+  // Quote — giá/duration/BOM theo xe (GET /api/services/{id}/quote). Mặc định
+  // không chọn xe → brand/model rỗng → quote base.
+  const [brandInput, setBrandInput] = useState("");
+  const [modelInput, setModelInput] = useState("");
+  const [quoteBrand, setQuoteBrand] = useState("");
+  const [quoteModel, setQuoteModel] = useState("");
+  const [quote, setQuote] = useState<ServiceQuoteResponse | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteReload, setQuoteReload] = useState(0);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Catalog rơi về dữ liệu mẫu → id không phải UUID thật, gọi API vô nghĩa.
-    if (!service || usingFallback) return;
+    if (!service || !isUuid(service.id)) {
+      setQuote(null);
+      setQuoteLoading(false);
+      return;
+    }
+    if (!user) {
+      setQuote(null);
+      setQuoteLoading(false);
+      setQuoteError(null);
+      return;
+    }
     let cancelled = false;
-    setBomLoading(true);
-    setBomError(null);
+    setQuote(null);
+    setQuoteLoading(true);
+    setQuoteError(null);
     inventoryApi
-      .getServiceBom(service.id)
+      .getServiceQuote(service.id, { brand: quoteBrand || null, model: quoteModel || null })
       .then((data) => {
         if (cancelled) return;
-        setBom(Array.isArray(data) ? data : []);
+        setQuote(data);
       })
       .catch((err) => {
         if (cancelled) return;
-        setBom([]);
-        setBomError(
-          err instanceof Error
-            ? err.message
-            : "Không tải được định mức phụ tùng",
+        setQuote(null);
+        setQuoteError(
+          err instanceof Error ? err.message : "Không tải được báo giá dịch vụ",
         );
       })
       .finally(() => {
-        if (!cancelled) setBomLoading(false);
+        if (!cancelled) setQuoteLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [service, usingFallback]);
+  }, [service, quoteBrand, quoteModel, user, quoteReload]);
 
   // Chọn ngày đầu tiên khi có dịch vụ
   useEffect(() => {
@@ -549,35 +563,39 @@ export default function ServiceDetail() {
                   </h4>
                 </div>
 
-                {bomLoading ? (
+                {quoteLoading ? (
                   <div className="space-y-2">
                     {[1, 2, 3].map((i) => (
                       <div key={i} className="h-11 bg-bgsoft rounded-xl animate-pulse" />
                     ))}
                   </div>
-                ) : bomError ? (
+                ) : quoteError ? (
                   <div className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg flex items-start gap-2">
                     <IconWarning size={14} className="shrink-0 mt-0.5" />
                     <span>
                       Không tải được định mức phụ tùng từ máy chủ.
                       <button
-                        onClick={() => setBomError(null)}
+                        onClick={() => setQuoteReload((x) => x + 1)}
                         className="ml-2 text-primary hover:underline inline-flex items-center gap-1"
                       >
-                        <IconRefresh size={12} /> Bỏ qua
+                        <IconRefresh size={12} /> Thử lại
                       </button>
                     </span>
                   </div>
-                ) : bom.length === 0 ? (
+                ) : !user ? (
+                  <p className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg">
+                    Đăng nhập để xem định mức phụ tùng theo xe.
+                  </p>
+                ) : !quote || quote.bomParts.length === 0 ? (
                   <p className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg">
                     Dịch vụ này không có định mức phụ tùng cố định — xưởng sẽ
                     tư vấn linh kiện phù hợp khi tiếp nhận xe.
                   </p>
                 ) : (
                   <div className="border border-ink/8 rounded-xl divide-y divide-ink/5 overflow-hidden">
-                    {bom.map((b) => (
+                    {quote.bomParts.map((b) => (
                       <div
-                        key={b.id}
+                        key={b.partId}
                         className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
                       >
                         <div className="min-w-0">
@@ -586,11 +604,10 @@ export default function ServiceDetail() {
                           </div>
                           <div className="text-[11px] text-ink-muted font-mono">
                             {b.partSku}
-                            {b.note ? ` · ${b.note}` : ""}
                           </div>
                         </div>
                         <div className="text-xs text-ink-muted shrink-0">
-                          {b.default_quantity} {b.partUnit}
+                          {b.quantity} {b.partUnit} · {formatVND(b.unitPrice)}
                         </div>
                       </div>
                     ))}
@@ -683,7 +700,7 @@ export default function ServiceDetail() {
           <Card>
             <div className="p-5">
               <div className="flex items-baseline justify-between mb-1">
-                <span className="text-sm text-ink-muted">Giá từ</span>
+                <span className="text-sm text-ink-muted">Giá tham khảo</span>
                 {service.priceTo > service.priceFrom && (
                   <span className="text-xs text-ink-muted">
                     đến {formatVND(service.priceTo)}
@@ -691,8 +708,13 @@ export default function ServiceDetail() {
                 )}
               </div>
               <div className="text-2xl font-bold text-primary mb-4">
-                {formatVND(service.priceFrom)}
+                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)}
               </div>
+              <p className="text-xs text-ink-muted mb-4">
+                {quote
+                  ? `${quoteBrand || quoteModel ? `Xe ${quote.brand} ${quote.model}` : "Cấu hình mặc định"} · ${quote.durationMinutes} phút · Giá ${quote.pricingSource} · BOM ${quote.bomSource}`
+                  : "Giá công mặc định (chưa chọn xe)"}
+              </p>
 
               {/* Thêm vào giỏ — khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
                   đặt lịch 1 lần từ trang `/booking`. */}
@@ -850,7 +872,43 @@ export default function ServiceDetail() {
                 )}
               </div>
 
-              {/* Optional fields */}
+              <div className="space-y-2 mb-4">
+                <input
+                  type="text"
+                  value={brandInput}
+                  onChange={(e) => setBrandInput(e.target.value)}
+                  placeholder="Hãng xe (VD: Toyota)"
+                  className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                />
+                <input
+                  type="text"
+                  value={modelInput}
+                  onChange={(e) => setModelInput(e.target.value)}
+                  placeholder="Dòng xe (VD: Vios)"
+                  className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                />
+                <Button
+                  fullWidth
+                  variant="outline"
+                  onClick={() => {
+                    if (!user) {
+                      t.info("Vui lòng đăng nhập để xem báo giá theo xe");
+                      navigate("/login", { state: { from: `/services/${slug}` } });
+                      return;
+                    }
+                    if (modelInput.trim() && modelInput.trim().toUpperCase() !== "ALL" && (!brandInput.trim() || brandInput.trim().toUpperCase() === "ALL")) {
+                      t.info("Vui lòng nhập hãng xe khi chọn dòng xe");
+                      return;
+                    }
+                    setQuote(null);
+                    setQuoteBrand(brandInput.trim());
+                    setQuoteModel(modelInput.trim());
+                    setQuoteReload((x) => x + 1);
+                  }}
+                >
+                  Xem báo giá
+                </Button>
+              </div>
               <div className="space-y-2 mb-4">
                 <input
                   type="text"
@@ -937,11 +995,11 @@ export default function ServiceDetail() {
                 🚗 Biển số: {licensePlate || "(chưa nhập)"}
               </div>
               <div className="text-primary font-bold">
-                {formatVND(service.priceFrom)}
+                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)} (công lao động, chưa gồm phụ tùng)
               </div>
             </div>
             <p className="text-sm text-ink-light text-center mb-6">
-              Bạn có thể hủy miễn phí trong vòng 24h trước giờ hẹn.
+              Giá công lao động tham khảo, chưa gồm phụ tùng, không ràng buộc khi đặt lịch.
             </p>
             <div className="space-y-2">
               <Button

@@ -189,6 +189,52 @@ public class WorkOrderIntegrationService {
         return new WorkOrderDetailContext(booking, customer, vehicle);
     }
 
+    public Map<UUID, CustomerSummaryContract> getCustomersBatch(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        ServiceApiResponse<List<CustomerSummaryContract>> response;
+        try {
+            response = customerVehicleClient.getCustomersBatch(List.copyOf(ids));
+        } catch (FeignException exception) {
+            throw invalidIntegrationResponse("Không thể lấy danh sách khách hàng từ Customer-Vehicle Service");
+        }
+        if (response == null || response.code() != 0 || response.result() == null) {
+            throw invalidIntegrationResponse("Customer-Vehicle Service trả về danh sách khách hàng không hợp lệ");
+        }
+        Map<UUID, CustomerSummaryContract> result = new HashMap<>();
+        for (CustomerSummaryContract customer : response.result()) {
+            if (customer == null || customer.id() == null || !ids.contains(customer.id())) {
+                throw invalidIntegrationResponse("Customer-Vehicle Service trả về khách hàng không khớp yêu cầu");
+            }
+            result.put(customer.id(), customer);
+        }
+        return result;
+    }
+
+    public Map<UUID, VehicleSummaryContract> getVehiclesBatch(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        ServiceApiResponse<List<VehicleSummaryContract>> response;
+        try {
+            response = customerVehicleClient.getVehiclesBatch(List.copyOf(ids));
+        } catch (FeignException exception) {
+            throw invalidIntegrationResponse("Không thể lấy danh sách xe từ Customer-Vehicle Service");
+        }
+        if (response == null || response.code() != 0 || response.result() == null) {
+            throw invalidIntegrationResponse("Customer-Vehicle Service trả về danh sách xe không hợp lệ");
+        }
+        Map<UUID, VehicleSummaryContract> result = new HashMap<>();
+        for (VehicleSummaryContract vehicle : response.result()) {
+            if (vehicle == null || vehicle.id() == null || !ids.contains(vehicle.id())) {
+                throw invalidIntegrationResponse("Customer-Vehicle Service trả về xe không khớp yêu cầu");
+            }
+            result.put(vehicle.id(), vehicle);
+        }
+        return result;
+    }
+
     private BookingContract getBooking(UUID bookingId) {
         ServiceApiResponse<BookingContract> response;
         try {
