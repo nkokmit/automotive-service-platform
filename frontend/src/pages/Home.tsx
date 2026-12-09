@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  IconSearch,
   IconMapPin,
   IconArrowRight,
   IconSparkles,
@@ -89,29 +88,6 @@ export default function Home() {
               cả tại một nơi.
             </p>
 
-            {/* Quick search bar */}
-            <div className="mt-8 bg-white p-2 rounded-2xl shadow-card flex flex-col sm:flex-row gap-2">
-              <div className="flex items-center gap-2 flex-1 px-3">
-                <IconSearch size={18} className="text-ink-muted" />
-                <input
-                  placeholder="Tìm dịch vụ sửa chữa..."
-                  className="flex-1 outline-none text-sm bg-transparent"
-                />
-              </div>
-              <div className="flex items-center gap-2 px-3 sm:border-l border-ink/10">
-                <IconMapPin size={18} className="text-ink-muted" />
-                <span className="text-sm text-ink-muted sm:w-40 truncate">
-                  {GARAGE.district}, {GARAGE.city}
-                </span>
-              </div>
-              <Link to="/services" className="sm:self-stretch">
-                <Button size="md">
-                  Tìm kiếm
-                  <IconArrowRight size={16} />
-                </Button>
-              </Link>
-            </div>
-
             {/* Quick category chips */}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               {[
@@ -174,11 +150,12 @@ export default function Home() {
               </div>
               <div>
                 <div className="text-sm font-semibold">
-                  {(summary?.averageRating ?? GARAGE.rating).toFixed(1)} / 5
-                  đánh giá
+                  {summary?.reviewCount
+                    ? `${summary.averageRating.toFixed(1)} / 5 đánh giá`
+                    : "Chưa có đánh giá"}
                 </div>
                 <div className="text-xs text-ink-muted">
-                  {summary?.reviewCount ?? GARAGE.reviewsCount} lượt
+                  {summary?.reviewCount ? `${summary.reviewCount} lượt` : ""}
                 </div>
               </div>
             </div>
@@ -333,9 +310,9 @@ export default function Home() {
                             className="text-accent-hover"
                           />
                           <span className="font-medium">{s.rating}</span>
-                          {s.bookingsCount > 0 && (
+                          {s.reviewsCount > 0 && (
                             <span className="text-ink-muted">
-                              ({s.bookingsCount})
+                              ({s.reviewsCount})
                             </span>
                           )}
                         </div>

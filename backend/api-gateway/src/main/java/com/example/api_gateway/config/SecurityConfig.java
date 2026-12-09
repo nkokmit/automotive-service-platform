@@ -65,7 +65,8 @@ public class SecurityConfig {
                         // tác ghi (gửi đánh giá) đi qua xác thực và kiểm tra sở
                         // hữu ở work-order-service.
                         .pathMatchers(HttpMethod.GET,
-                                "/api/work-orders/reviews/summary"
+                                "/api/work-orders/reviews/summary",
+                                "/api/work-orders/services/*/reviews/summary"
                         ).permitAll()
 
                         // Only health is public; other Actuator endpoints stay protected.

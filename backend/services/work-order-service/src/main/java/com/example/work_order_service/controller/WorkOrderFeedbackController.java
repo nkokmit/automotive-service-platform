@@ -56,6 +56,16 @@ public class WorkOrderFeedbackController {
                         feedbackService.submit(workOrderId, request, jwt)));
     }
 
+    @GetMapping("/services/{serviceId}/reviews/summary")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Tổng hợp đánh giá của dịch vụ đã hoàn thành")
+    public ApiResponse<HomepageReviewSummaryResponse> getServiceSummary(
+            @PathVariable UUID serviceId,
+            @RequestParam(defaultValue = "5") int limit
+    ) {
+        return ApiResponse.success(feedbackService.getServiceSummary(serviceId, limit));
+    }
+
     @GetMapping("/reviews/summary")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Tổng hợp đánh giá công khai cho trang chủ")

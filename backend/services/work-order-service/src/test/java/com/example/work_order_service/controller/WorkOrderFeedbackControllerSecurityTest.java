@@ -45,6 +45,17 @@ class WorkOrderFeedbackControllerSecurityTest {
     }
 
     @Test
+    void serviceSummaryIsPublic() {
+        var serviceId = java.util.UUID.randomUUID();
+        var summary = new HomepageReviewSummaryResponse(BigDecimal.valueOf(4.5), 2, List.of());
+        when(feedbackService.getServiceSummary(serviceId, 5)).thenReturn(summary);
+
+        controller.getServiceSummary(serviceId, 5);
+
+        verify(feedbackService).getServiceSummary(serviceId, 5);
+    }
+
+    @Test
     void customerEligibilityRequiresAuthentication() {
         assertThrows(AuthenticationException.class,
                 () -> controller.getEligibleWorkOrders(null, 0, 20));

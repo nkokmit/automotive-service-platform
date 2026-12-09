@@ -18,6 +18,9 @@ import com.example.work_order_service.repository.WorkOrderFeedbackRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -34,6 +37,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
 
@@ -109,12 +113,24 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
     @Override
     @Transactional(readOnly = true)
     public HomepageReviewSummaryResponse getHomepageSummary(int limit) {
+        return buildSummary(null, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public HomepageReviewSummaryResponse getServiceSummary(UUID serviceId, int limit) {
+        return buildSummary(serviceId, limit);
+    }
+
+    private HomepageReviewSummaryResponse buildSummary(UUID serviceId, int limit) {
         if (limit < 1 || limit > MAX_RECENT_REVIEWS) {
             throw new ApiException(ErrorCode.INVALID_REQUEST,
                     "limit phải nằm trong khoảng 1 đến " + MAX_RECENT_REVIEWS);
         }
 
-        FeedbackAggregateProjection aggregate = feedbackRepository.summarize();
+        FeedbackAggregateProjection aggregate = serviceId == null
+                ? feedbackRepository.summarize()
+                : feedbackRepository.summarizeByServiceId(serviceId);
         long reviewCount = aggregate == null || aggregate.getReviewCount() == null
                 ? 0 : aggregate.getReviewCount();
         long ratingSum = aggregate == null || aggregate.getRatingSum() == null
@@ -124,14 +140,17 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
                 : BigDecimal.valueOf(ratingSum)
                         .divide(BigDecimal.valueOf(reviewCount), 2, RoundingMode.HALF_UP);
 
-        List<WorkOrderFeedback> recentFeedback = feedbackRepository
-                .findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, limit))
+        List<WorkOrderFeedback> recentFeedback = (serviceId == null
+                ? feedbackRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, limit))
+                : feedbackRepository.findByCompletedServiceId(serviceId, PageRequest.of(0, limit)))
                 .getContent();
         Map<UUID, List<String>> completedServicesByWorkOrder =
                 loadCompletedServices(recentFeedback);
 
+        Map<UUID, String> customerNames = loadCustomerNames(recentFeedback);
         List<HomepageReviewResponse> recentReviews = recentFeedback.stream()
                 .map(feedback -> new HomepageReviewResponse(
+                        customerNames.get(feedback.getCustomerId()),
                         feedback.getRating(),
                         feedback.getComment(),
                         feedback.getCreatedAt(),
@@ -139,6 +158,28 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
                                 feedback.getWorkOrder().getId(), List.of())))
                 .toList();
         return new HomepageReviewSummaryResponse(averageRating, reviewCount, recentReviews);
+    }
+
+    private Map<UUID, String> loadCustomerNames(List<WorkOrderFeedback> feedback) {
+        var customerIds = feedback.stream()
+                .map(WorkOrderFeedback::getCustomerId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            Map<UUID, String> names = new HashMap<>();
+            integrationService.getCustomersBatch(customerIds).forEach((id, customer) -> {
+                if (customer.fullName() != null && !customer.fullName().isBlank()) {
+                    names.put(id, customer.fullName().trim());
+                }
+            });
+            return names;
+        } catch (ApiException exception) {
+            log.warn("Cannot load customer names for public reviews: {}", exception.getMessage());
+            return Map.of();
+        }
     }
 
     private Map<UUID, List<String>> loadCompletedServices(List<WorkOrderFeedback> feedback) {

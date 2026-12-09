@@ -40,9 +40,6 @@ export interface GarageProfile {
   /** Số năm hoạt động. */
   yearsActive: number;
 
-  rating: number;
-  reviewsCount: number;
-
   amenities: string[];
   /** Ảnh đại diện xưởng. */
   image: string;
@@ -64,9 +61,9 @@ export const GARAGE: GarageProfile = {
   description:
     "AutoCare Workshop là xưởng bảo dưỡng và sửa chữa ô tô chuyên nghiệp với đội ngũ kỹ thuật viên hơn 10 năm kinh nghiệm. Chúng tôi cam kết phụ tùng chính hãng, báo giá minh bạch và bảo hành rõ ràng trên mọi dịch vụ.",
 
-  address: "128 Nguyễn Văn Cừ, Phường Ngọc Lâm",
+  address: "96A Đ. Trần Phú",
   city: "Hà Nội",
-  district: "Quận Long Biên",
+  district: "Hà Đông",
   phone: "024 3876 1234",
   hotline: "1900 6868",
   email: "support@autocare.vn",
@@ -76,9 +73,6 @@ export const GARAGE: GarageProfile = {
   technicians: 8,
   bays: 6,
   yearsActive: 11,
-
-  rating: 4.8,
-  reviewsCount: 234,
 
   amenities: [
     "Wifi miễn phí",
@@ -96,7 +90,7 @@ export const GARAGE: GarageProfile = {
     IMG("photo-1492144534655-ae79c964c9d7"),
   ],
 
-  mapUrl: "https://maps.google.com/?q=128+Nguyen+Van+Cu+Long+Bien+Ha+Noi",
+  mapUrl: "https://maps.google.com/?q=96A+Tran+Phu+Ha+Dong+Ha+Noi",
   telHref: "tel:02438761234",
 };
 

@@ -33,43 +33,11 @@ import type {
 import { useAuth } from "../../data/authStore";
 import { useBookingCart } from "../../data/bookingCart";
 import { isUuid } from "../../utils/uuid";
+import { workOrderFeedbackApi } from "../../api/endpoints/workOrder";
+import type { HomepageReviewSummaryResponse } from "../../api/types";
 
 const formatVND = (n: number) =>
   new Intl.NumberFormat("vi-VN").format(n) + "đ";
-
-// Mock reviews cho từng dịch vụ
-const mockReviews = [
-  {
-    id: "rv1",
-    author: "Nguyễn Văn A",
-    avatar:
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=70",
-    rating: 5,
-    date: "12/09/2026",
-    content:
-      "Dịch vụ tốt, nhân viên nhiệt tình. Làm nhanh, đúng giờ. Sẽ quay lại.",
-  },
-  {
-    id: "rv2",
-    author: "Trần Thị B",
-    avatar:
-      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=200&q=70",
-    rating: 4,
-    date: "05/09/2026",
-    content:
-      "Giá hơi cao một chút nhưng chất lượng ổn. Xưởng sạch sẽ, có phòng chờ máy lạnh.",
-  },
-  {
-    id: "rv3",
-    author: "Lê Văn C",
-    avatar:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=70",
-    rating: 5,
-    date: "28/08/2026",
-    content:
-      "Đặt lịch online tiện lợi, xưởng xác nhận nhanh. Kỹ thuật viên tay nghề cao.",
-  },
-];
 
 type TabId = "description" | "includes" | "policy" | "reviews";
 
@@ -119,6 +87,27 @@ export default function ServiceDetail() {
     () => (slug ? findServiceBySlug(services, slug) : null),
     [services, slug],
   );
+
+  const [reviews, setReviews] = useState<HomepageReviewSummaryResponse | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState(false);
+  const [reviewsReload, setReviewsReload] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setReviews(null);
+    setReviewsError(false);
+    if (!service || !isUuid(service.id)) {
+      setReviewsLoading(false);
+      return;
+    }
+    setReviewsLoading(true);
+    workOrderFeedbackApi.getServiceSummary(service.id, 10)
+      .then((data) => { if (!cancelled) setReviews(data); })
+      .catch(() => { if (!cancelled) setReviewsError(true); })
+      .finally(() => { if (!cancelled) setReviewsLoading(false); });
+    return () => { cancelled = true; };
+  }, [service?.id, reviewsReload]);
 
   const [tab, setTab] = useState<TabId>("description");
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -304,7 +293,7 @@ export default function ServiceDetail() {
     { id: "description", label: "Mô tả" },
     { id: "includes", label: "Bao gồm" },
     { id: "policy", label: "Chính sách" },
-    { id: "reviews", label: `Đánh giá (${mockReviews.length})` },
+    { id: "reviews", label: reviews ? `Đánh giá (${reviews.reviewCount})` : "Đánh giá" },
   ];
 
   // =========================
@@ -448,24 +437,12 @@ export default function ServiceDetail() {
                   {service.name}
                 </h1>
 
-                <div className="flex items-center gap-1 mb-3">
+                <div className="flex items-center gap-1 mb-3" aria-label="Đánh giá dịch vụ">
                   {[1, 2, 3, 4, 5].map((s) => (
-                    <IconStar
-                      key={s}
-                      size={16}
-                      className={
-                        s <= Math.round(service.rating)
-                          ? "text-accent-hover"
-                          : "text-ink/15"
-                      }
-                    />
+                    <IconStar key={s} size={16} className={s <= Math.round(reviews?.averageRating ?? 0) ? "text-accent-hover" : "text-ink/15"} />
                   ))}
-                  <span className="font-semibold ml-1">{service.rating}</span>
-                  {service.bookingsCount > 0 && (
-                    <span className="text-ink-muted text-sm">
-                      ({service.bookingsCount} lượt đặt)
-                    </span>
-                  )}
+                  <span className="font-semibold ml-1">{reviewsLoading ? "Đang tải đánh giá..." : reviewsError ? "Chưa tải được đánh giá" : reviews?.reviewCount ? reviews.averageRating.toFixed(1) : "Chưa có đánh giá"}</span>
+                  {Boolean(reviews?.reviewCount) && <span className="text-ink-muted text-sm">({reviews?.reviewCount} đánh giá)</span>}
                 </div>
 
                 {/* Thông tin xưởng - dùng chung hồ sơ GARAGE */}
@@ -479,13 +456,6 @@ export default function ServiceDetail() {
                     {GARAGE.address}, {GARAGE.district}, {GARAGE.city}
                   </div>
                   <div className="flex items-center gap-3 text-xs">
-                    <div className="flex items-center gap-1 text-ink-light">
-                      <IconStar size={12} className="text-accent-hover" />
-                      <span className="font-medium">{GARAGE.rating}</span>
-                      <span className="text-ink-muted">
-                        ({GARAGE.reviewsCount})
-                      </span>
-                    </div>
                     <div className="flex items-center gap-1 text-ink-muted">
                       <IconClock size={12} />~{service.durationMin} phút
                     </div>
@@ -660,37 +630,35 @@ export default function ServiceDetail() {
 
           {tab === "reviews" && (
             <div className="space-y-4">
-              {mockReviews.map((r) => (
-                <Card key={r.id} hover={false}>
-                  <div className="p-4 flex gap-3">
-                    <img
-                      src={r.avatar}
-                      alt={r.author}
-                      className="w-10 h-10 rounded-full object-cover"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium">{r.author}</span>
-                        <span className="text-xs text-ink-muted">{r.date}</span>
+              <p className="text-sm text-ink-muted">Đánh giá trải nghiệm từ các phiếu sửa chữa có dịch vụ này đã hoàn thành. Một phiếu có thể bao gồm nhiều dịch vụ.</p>
+              {reviewsLoading ? (
+                <p className="text-sm text-ink-muted py-6 text-center">Đang tải đánh giá...</p>
+              ) : reviewsError ? (
+                <div className="text-sm text-ink-muted py-6 text-center">
+                  <p>Không tải được đánh giá từ máy chủ.</p>
+                  <button onClick={() => setReviewsReload((n) => n + 1)} className="text-primary hover:underline mt-2">Thử lại</button>
+                </div>
+              ) : !isUuid(service.id) ? (
+                <p className="text-sm text-ink-muted py-6 text-center">Đánh giá thật sẽ hiển thị khi dịch vụ được tải từ máy chủ.</p>
+              ) : !reviews || reviews.reviewCount === 0 ? (
+                <p className="text-sm text-ink-muted py-6 text-center">Chưa có khách hàng đánh giá dịch vụ này.</p>
+              ) : (
+                reviews.recentReviews.map((review, index) => (
+                  <Card key={`${review.createdAt}-${index}`} hover={false}>
+                    <div className="p-4">
+                      <p className="font-semibold text-ink mb-2">{review.customerName?.trim() || "Khách hàng"}</p>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((star) => <IconStar key={star} size={14} className={star <= review.rating ? "text-accent-hover" : "text-ink/15"} />)}
+                          <span className="font-medium ml-1">{review.rating}/5</span>
+                        </div>
+                        <span className="text-xs text-ink-muted">{new Date(review.createdAt).toLocaleDateString("vi-VN")}</span>
                       </div>
-                      <div className="flex items-center gap-1 mb-2">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <IconStar
-                            key={s}
-                            size={14}
-                            className={
-                              s <= r.rating
-                                ? "text-accent-hover"
-                                : "text-ink/15"
-                            }
-                          />
-                        ))}
-                      </div>
-                      <p className="text-sm text-ink-light">{r.content}</p>
+                      <p className="text-sm text-ink-light">{review.comment || "Khách hàng không để lại nhận xét"}</p>
                     </div>
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                ))
+              )}
             </div>
           )}
         </div>

@@ -493,6 +493,15 @@ export const workOrderFeedbackApi = {
       `/api/work-orders/reviews/summary?limit=${limit}`,
     );
   },
+
+  getServiceSummary: async (
+    serviceId: string,
+    limit = 5,
+  ): Promise<HomepageReviewSummaryResponse> => {
+    return client.request<HomepageReviewSummaryResponse>(
+      `/api/work-orders/services/${serviceId}/reviews/summary?limit=${limit}`,
+    );
+  },
 };
 
 // ── API quản trị đánh giá ────────────────────────────────────────────────────

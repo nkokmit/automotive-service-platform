@@ -174,3 +174,5 @@ outputs/
 !frontend/public/**
 !frontend/src/assets/**
 !docs/**
+.gitnexus
+.claude

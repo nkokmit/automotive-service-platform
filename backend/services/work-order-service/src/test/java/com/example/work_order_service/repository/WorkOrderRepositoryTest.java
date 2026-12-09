@@ -114,6 +114,26 @@ class WorkOrderRepositoryTest {
         insertServiceLine(estimateId, "Completed repair", "COMPLETED");
         insertServiceLine(estimateId, "Rejected add-on", "REJECTED");
 
+        UUID completedServiceId = UUID.fromString(jdbcTemplate.queryForObject(
+                "select service_id from work_order_services where estimate_id = ? and status = 'COMPLETED'",
+                String.class, estimateId.toString()));
+        UUID rejectedServiceId = UUID.fromString(jdbcTemplate.queryForObject(
+                "select service_id from work_order_services where estimate_id = ? and status = 'REJECTED'",
+                String.class, estimateId.toString()));
+        // The same service may occur more than once on a work order; count its feedback once.
+        jdbcTemplate.update("""
+                INSERT INTO work_order_services
+                    (id, estimate_id, service_id, snapshot_name, duration_minutes, required_techs,
+                     unit_price, total_price, status, created_at, updated_at)
+                VALUES (?, ?, ?, 'Duplicate repair', 30, 1, 0, 0, 'COMPLETED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, UUID.randomUUID().toString(), estimateId.toString(), completedServiceId.toString());
+        var serviceSummary = feedbackRepository.summarizeByServiceId(completedServiceId);
+        assertEquals(5L, serviceSummary.getRatingSum());
+        assertEquals(1L, serviceSummary.getReviewCount());
+        assertEquals(1L, feedbackRepository.findByCompletedServiceId(completedServiceId, PageRequest.of(0, 5)).getTotalElements());
+        assertEquals(0L, feedbackRepository.summarizeByServiceId(rejectedServiceId).getReviewCount());
+        assertEquals(0L, feedbackRepository.findByCompletedServiceId(UUID.randomUUID(), PageRequest.of(0, 5)).getTotalElements());
+
         FeedbackAggregateProjection aggregate = feedbackRepository.summarize();
         var recent = feedbackRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, 5));
         var serviceLines = serviceLineRepository.findCompletedSnapshotsByWorkOrderIds(List.of(workOrder.getId()));
@@ -121,8 +141,8 @@ class WorkOrderRepositoryTest {
         assertEquals(5L, aggregate.getRatingSum());
         assertEquals(1L, aggregate.getReviewCount());
         assertEquals(1, recent.getTotalElements());
-        assertEquals(List.of("Completed repair"),
-                serviceLines.stream().map(CompletedServiceLineProjection::getSnapshotName).toList());
+        assertEquals(java.util.Set.of("Completed repair", "Duplicate repair"),
+                new java.util.HashSet<>(serviceLines.stream().map(CompletedServiceLineProjection::getSnapshotName).toList()));
     }
 
     private WorkOrder workOrder() {

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record HomepageReviewResponse(
+        String customerName,
         Integer rating,
         String comment,
         Instant createdAt,

@@ -279,12 +279,6 @@ function ServiceCard({ service }: { service: CatalogService }) {
               <div className="flex items-center gap-1 text-xs text-ink-muted">
                 <span>Tại</span>
                 <span className="font-medium text-ink">{GARAGE.name}</span>
-                <IconStar
-                  size={12}
-                  className="text-accent-hover ml-1"
-                />
-                <span className="font-medium">{GARAGE.rating}</span>
-                <span>({GARAGE.reviewsCount})</span>
               </div>
             </div>
             <div className="text-right shrink-0">
@@ -294,9 +288,9 @@ function ServiceCard({ service }: { service: CatalogService }) {
                   <span className="font-semibold">{service.rating}</span>
                 </div>
               )}
-              {service.bookingsCount > 0 && (
+              {service.reviewsCount > 0 && (
                 <div className="text-xs text-ink-muted">
-                  {service.bookingsCount} lượt đặt
+                  {service.reviewsCount} đánh giá
                 </div>
               )}
             </div>

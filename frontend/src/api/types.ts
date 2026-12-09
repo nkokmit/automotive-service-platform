@@ -847,6 +847,7 @@ export interface WorkOrderFeedbackResponse {
 
 /** Khớp `HomepageReviewResponse.java` - một đánh giá trong tổng hợp trang chủ. */
 export interface HomepageReviewResponse {
+  customerName: string | null;
   rating: number;
   comment: string | null;
   createdAt: string;
