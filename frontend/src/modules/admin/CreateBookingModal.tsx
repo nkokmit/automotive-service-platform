@@ -1,10 +1,10 @@
 /**
- * `CreateBookingModal` — modal tạo lịch hẹn hộ khách (kênh ngoài online).
+ * `CreateBookingModal` - modal tạo lịch hẹn hộ khách (kênh ngoài online).
  *
  * <p>Backend `POST /api/staff/bookings` đã có sẵn và chỉ nhận `source` =
  * `PHONE` hoặc `WALK_IN` (xem `StaffBookingServiceImpl.validateSourceAndStart`).
  * Trước đây frontend chưa có màn hình nào gọi endpoint này nên cột "Nguồn"
- * trong bảng "Lịch hẹn xưởng" luôn hiển thị "Online" — vì mọi booking đều do
+ * trong bảng "Lịch hẹn xưởng" luôn hiển thị "Online" - vì mọi booking đều do
  * khách tự đặt. Modal này là nơi duy nhất trong giao diện tạo ra booking
  * `PHONE` / `WALK_IN`.
  *
@@ -36,17 +36,17 @@ import type {
   VehicleResponse,
 } from "../../api/types";
 
-/** Chỉ hai kênh này được phép — `ONLINE` bị backend từ chối (chỉ khách tự đặt). */
+/** Chỉ hai kênh này được phép - `ONLINE` bị backend từ chối (chỉ khách tự đặt). */
 const STAFF_SOURCES: { id: Exclude<BookingSource, "ONLINE">; label: string; hint: string }[] = [
   {
     id: "PHONE",
     label: "Điện thoại",
-    hint: "Khách gọi điện đặt lịch — giờ bắt đầu phải nằm trong tương lai.",
+    hint: "Khách gọi điện đặt lịch - giờ bắt đầu phải nằm trong tương lai.",
   },
   {
     id: "WALK_IN",
     label: "Tại xưởng",
-    hint: "Khách đang ở quầy — cho phép lùi tối đa 15 phút so với hiện tại.",
+    hint: "Khách đang ở quầy - cho phép lùi tối đa 15 phút so với hiện tại.",
   },
 ];
 
@@ -184,7 +184,7 @@ export default function CreateBookingModal({
   }, [licensePlate]);
 
   // ══════════════════════════════════════════════════════════════════════════
-  // Khung giờ trống — chỉ là GỢI Ý, không chặn nhân viên (backend mới là
+  // Khung giờ trống - chỉ là GỢI Ý, không chặn nhân viên (backend mới là
   // nguồn sự thật và trả 409 nếu hết sức chứa).
   //
   // Endpoint `GET /api/bookings/availability` cần authority
@@ -208,7 +208,7 @@ export default function CreateBookingModal({
     } catch {
       setSlots([]);
       setSlotsError(
-        "Không tải được khung giờ trống — nhân viên vẫn có thể chọn giờ thủ công, backend sẽ kiểm tra sức chứa khi lưu.",
+        "Không tải được khung giờ trống - nhân viên vẫn có thể chọn giờ thủ công, backend sẽ kiểm tra sức chứa khi lưu.",
       );
     }
   }, [date, serviceIds]);
@@ -270,7 +270,7 @@ export default function CreateBookingModal({
       t.error(
         err instanceof Error
           ? err.message
-          : "Không tạo được lịch hẹn — vui lòng thử lại",
+          : "Không tạo được lịch hẹn - vui lòng thử lại",
       );
     } finally {
       setBusy(false);
@@ -292,7 +292,7 @@ export default function CreateBookingModal({
           <div>
             <h3 className="text-lg font-bold">Thêm lịch hẹn xưởng</h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Lịch hẹn tạo tại quầy — khách chưa đặt qua web.
+              Lịch hẹn tạo tại quầy - khách chưa đặt qua web.
             </p>
           </div>
           <button
@@ -379,7 +379,7 @@ export default function CreateBookingModal({
             </select>
             <p className="text-[11px] text-ink-muted mt-1.5">
               Khách hàng phải đã có hồ sơ trong hệ thống. Nếu chưa, bấm “Khách
-              mới” để tạo hồ sơ — lịch hẹn sẽ gắn vào hồ sơ đó.
+              mới” để tạo hồ sơ - lịch hẹn sẽ gắn vào hồ sơ đó.
             </p>
           </div>
 
@@ -527,7 +527,7 @@ export default function CreateBookingModal({
         </div>
       </div>
 
-      {/* Modal thêm khách hàng — mở ngay tại đây khi quầy gặp khách mới. */}
+      {/* Modal thêm khách hàng - mở ngay tại đây khi quầy gặp khách mới. */}
       {addingCustomer && (
         <AddCustomerModal
           onClose={() => setAddingCustomer(false)}

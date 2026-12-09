@@ -50,7 +50,7 @@ public class CurrentActorIdProvider {
      * @return tên hiển thị của user hiện tại.
      *
      * <p>JWT do user-service sinh chỉ mang {@code sub} (username) và
-     * {@code userId} — không có claim tên hiển thị — nên fallback về username.
+     * {@code userId} - không có claim tên hiển thị - nên fallback về username.
      */
     public String getCurrentUserName() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -62,7 +62,7 @@ public class CurrentActorIdProvider {
             name = jwtAuthentication.getToken().getClaimAsString("name");
         }
         if (name == null || name.isBlank()) {
-            // user-service chỉ đưa `sub` (username) vào token — dùng làm tên hiển thị.
+            // user-service chỉ đưa `sub` (username) vào token - dùng làm tên hiển thị.
             name = jwtAuthentication.getToken().getSubject();
         }
         return (name == null || name.isBlank()) ? null : name;

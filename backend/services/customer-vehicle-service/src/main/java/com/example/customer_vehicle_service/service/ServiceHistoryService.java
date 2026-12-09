@@ -11,17 +11,17 @@ import java.util.UUID;
  * Nghiệp vụ lịch sử bảo dưỡng (PLAN.md bước 5).
  *
  * <p>Phạm vi cố ý hẹp: chỉ lưu bản ghi lịch sử của một xe. Không lưu chi tiết
- * hạng mục sửa chữa, phụ tùng, báo giá hay hoá đơn — những dữ liệu đó thuộc
+ * hạng mục sửa chữa, phụ tùng, báo giá hay hoá đơn - những dữ liệu đó thuộc
  * work-order-service, giữ ở đây sẽ tạo hai nguồn sự thật.
  *
  * <p>Bản ghi loại {@code GARAGE_SERVICE} (sinh ra từ Work Order hoàn thành) không
- * tạo được qua service này — xem {@link #createServiceHistory}.
+ * tạo được qua service này - xem {@link #createServiceHistory}.
  *
  * <p>Hai cách đọc lịch sử, tách bạch về mặt ý nghĩa:
  * <ul>
- *   <li>{@link #getServiceHistory} — lịch sử kỹ thuật của một xe, chỉ nhân viên.
+ *   <li>{@link #getServiceHistory} - lịch sử kỹ thuật của một xe, chỉ nhân viên.
  *       Xem tất cả các lần xe từng tới gara, bất kể ai mang tới.</li>
- *   <li>{@link #getServiceHistoryByCustomer} — lịch sử của chính khách hàng đang
+ *   <li>{@link #getServiceHistoryByCustomer} - lịch sử của chính khách hàng đang
  *       đăng nhập, chỉ những lần CHÍNH họ mang xe tới.</li>
  * </ul>
  */
@@ -30,7 +30,7 @@ public interface ServiceHistoryService {
     /**
      * Lịch sử bảo dưỡng của một xe, sắp xếp {@code service_date} giảm dần.
      *
-     * <p>Chỉ nhân viên gọi được — xem {@code ServiceHistoryServiceImpl} để biết vì
+     * <p>Chỉ nhân viên gọi được - xem {@code ServiceHistoryServiceImpl} để biết vì
      * sao khách hàng bị chặn thay vì được lọc theo xe.
      *
      * <p>Lịch sử tra được cả khi xe đã xoá mềm, vì bảng lịch sử cố ý không có
@@ -49,10 +49,10 @@ public interface ServiceHistoryService {
      * <p>Phục vụ hai loại caller khác nhau, tách quyền ở tầng controller chứ không
      * ở đây:
      * <ul>
-     *   <li>khách hàng đang đăng nhập — {@code GET /api/service-history/me},
+     *   <li>khách hàng đang đăng nhập - {@code GET /api/service-history/me},
      *       {@code currentCustomerService} ánh xạ token thành hồ sơ trước khi
      *       gọi tới đây;</li>
-     *   <li>nhân viên xem hồ sơ được chỉ định —
+     *   <li>nhân viên xem hồ sơ được chỉ định -
      *       {@code GET /api/customers/{customerId}/service-history}.</li>
      * </ul>
      * Cố ý không thêm kiểm tra sở hữu cho nhánh nhân viên: đó là dữ liệu vận

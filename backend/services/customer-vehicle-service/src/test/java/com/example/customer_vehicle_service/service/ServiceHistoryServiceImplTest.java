@@ -92,7 +92,7 @@ class ServiceHistoryServiceImplTest {
         assertThatThrownBy(() -> serviceHistoryService.getServiceHistory(VEHICLE_ID, PageRequest.of(0, 20)))
                 .isInstanceOf(VehicleNotFoundException.class);
 
-        // Không query lịch sử khi xe không tồn tại — trả 2101 thay vì trang rỗng.
+        // Không query lịch sử khi xe không tồn tại - trả 2101 thay vì trang rỗng.
         verifyNoInteractions(historyRepository);
     }
 
@@ -311,7 +311,7 @@ class ServiceHistoryServiceImplTest {
     }
 
     /**
-     * Khách hàng không còn hoạt động vẫn gửi xe bảo dưỡng được — {@code isActive =
+     * Khách hàng không còn hoạt động vẫn gửi xe bảo dưỡng được - {@code isActive =
      * FALSE} chính là "đang gửi xe đi bảo dưỡng", nên chặn ở đây sẽ loại đúng người
      * ta muốn phục vụ.
      */

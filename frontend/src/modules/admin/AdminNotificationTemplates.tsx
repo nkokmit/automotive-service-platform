@@ -178,7 +178,7 @@ export default function AdminNotificationTemplates() {
                     </td>
                     <td className="px-4 py-3 text-xs max-w-[200px]">
                       <span className="line-clamp-2">
-                        {tpl.subjectTemplate || "—"}
+                        {tpl.subjectTemplate || "-"}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-[340px]">

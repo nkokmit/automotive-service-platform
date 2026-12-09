@@ -15,7 +15,7 @@ import java.util.List;
  * Danh sách kỹ thuật viên cho service nội bộ.
  *
  * <p>Chỉ trả về tối thiểu id/mã/họ tên/chức vụ của những nhân viên được đánh
- * dấu là kỹ thuật viên và đang hoạt động — đủ để {@code work-order-service}
+ * dấu là kỹ thuật viên và đang hoạt động - đủ để {@code work-order-service}
  * dựng danh sách chọn thợ mà không cần authority quản lý nhân viên.
  */
 @RestController

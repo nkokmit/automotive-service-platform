@@ -1,5 +1,5 @@
 /**
- * NewsDetail — trang đọc bài viết tin tức (public) + khu vực bình luận.
+ * NewsDetail - trang đọc bài viết tin tức (public) + khu vực bình luận.
  *
  * Nguồn dữ liệu (news-service):
  *  - GET /api/news-articles/{slug}              → nội dung bài viết
@@ -7,7 +7,7 @@
  *  - GET /api/news-comments/articles/{id}       → bình luận
  *  - POST /api/news-comments/articles/{id}      → gửi bình luận (cần đăng nhập)
  *
- * Bình luận yêu cầu authority `NEWS_COMMENT_CREATE` — nếu chưa đăng nhập,
+ * Bình luận yêu cầu authority `NEWS_COMMENT_CREATE` - nếu chưa đăng nhập,
  * hiển thị lời nhắc đăng nhập thay vì form.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -73,7 +73,7 @@ export default function NewsDetail() {
   const canComment = hasTokenAuthority("NEWS_COMMENT_CREATE");
 
   /**
-   * Cây bình luận — dựng từ danh sách phẳng để hiển thị phân cấp
+   * Cây bình luận - dựng từ danh sách phẳng để hiển thị phân cấp
    * (bình luận cha/con thụt lền rõ ràng).
    */
   const commentTree = useMemo(
@@ -288,7 +288,7 @@ export default function NewsDetail() {
                 </figure>
               )}
 
-              {/* Nội dung do quản lý soạn (HTML) — render trực tiếp. */}
+              {/* Nội dung do quản lý soạn (HTML) - render trực tiếp. */}
               <div
                 className="news-content text-[15px] leading-[1.75] text-ink"
                 dangerouslySetInnerHTML={{

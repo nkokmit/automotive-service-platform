@@ -83,13 +83,13 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     public void deletePermission(UUID id) {
-        // Native query để bypass @SQLRestriction — idempotent nếu permission đã bị xoá trước đó.
+        // Native query để bypass @SQLRestriction - idempotent nếu permission đã bị xoá trước đó.
         // `id.toString()` vì native query bind UUID thành binary 16 byte, không khớp cột varchar(36).
         Permission permission = permissionRepository.findByIdRaw(id.toString())
                 .orElseThrow(() -> new PermissionNotFoundException("Không tìm thấy permission với id: " + id));
 
         if (permission.getDeletedAt() != null) {
-            log.info("Permission {} đã được xoá trước đó — bỏ qua (idempotent)", id);
+            log.info("Permission {} đã được xoá trước đó - bỏ qua (idempotent)", id);
             return;
         }
         permission.setDeletedAt(Instant.now());

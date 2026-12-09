@@ -87,7 +87,7 @@ public class NewsCategoryServiceImpl implements NewsCategoryService {
     @Override
     public void deleteCategory(UUID id) {
         NewsCategory category = findCategory(id);
-        // Chặn xoá khi danh mục còn bài viết — kể cả bài nháp/lưu trữ.
+        // Chặn xoá khi danh mục còn bài viết - kể cả bài nháp/lưu trữ.
         //
         // Lý do phải tính cả bài không publish: bài bị "xoá" thực tế vẫn còn
         // dòng trong bảng `news_articles`, và FK `fk_news_articles_category`

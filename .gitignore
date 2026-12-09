@@ -49,7 +49,7 @@ venv.bak/
 *.pfx
 
 # ── Java / Maven / Gradle Build Output ────────────────────────────────────────
-# Build artifacts (jars, .class) must never be committed — the fat jar exceeds
+# Build artifacts (jars, .class) must never be committed - the fat jar exceeds
 # GitHub's 100 MB per-file limit and blocks the push.
 target/
 build/

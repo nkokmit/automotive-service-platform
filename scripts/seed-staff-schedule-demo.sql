@@ -57,7 +57,7 @@ ON DUPLICATE KEY UPDATE
 UPDATE work_shifts SET is_active = TRUE WHERE code = 'CA-2';
 
 -- -----------------------------------------------------------------------------
--- 2. TAI KHOAN NGUOI DUNG (role MECHANIC) — de dang nhap /admin/work-orders/mine
+-- 2. TAI KHOAN NGUOI DUNG (role MECHANIC) - de dang nhap /admin/work-orders/mine
 -- -----------------------------------------------------------------------------
 -- Password tat ca la `Admin@123` (BCrypt, giong tai khoan `admin` co san).
 INSERT INTO user_service.users (id, username, password, email, full_name, is_active)

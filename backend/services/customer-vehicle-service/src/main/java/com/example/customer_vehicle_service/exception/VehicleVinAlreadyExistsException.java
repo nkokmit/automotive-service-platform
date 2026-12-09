@@ -3,7 +3,7 @@ package com.example.customer_vehicle_service.exception;
 /**
  * VIN đã gắn với một xe khác (PLAN.md bước 4).
  *
- * <p>Khớp với ràng buộc {@code uk_vehicles_vin} — cột này UNIQUE thật trong DB
+ * <p>Khớp với ràng buộc {@code uk_vehicles_vin} - cột này UNIQUE thật trong DB
  * nên VIN không thể trùng, kể cả khi xe cũ đã bị xoá mềm (xem
  * {@code VehicleRepository#countByVinIncludingDeleted}).
  *

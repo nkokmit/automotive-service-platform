@@ -25,7 +25,7 @@ import java.util.UUID;
  * đang đăng nhập, một bên là hồ sơ được chỉ định trong URL. Tách khỏi
  * {@link VehicleServiceHistoryController} vì lịch sử theo khách hàng gom mọi
  * lần khách đó mang BẤT KỲ xe nào tới, còn lịch sử theo xe là dữ liệu kỹ thuật
- * của một chiếc xe — hai cách nhìn khác nhau trên cùng một bảng dữ liệu.
+ * của một chiếc xe - hai cách nhìn khác nhau trên cùng một bảng dữ liệu.
  *
  * <p>Controller mỏng: nhận request, dựng {@link Pageable}, gọi service, trả về
  * (GLOBAL_RULES §11). Chỉ khác {@code /me} ở chỗ lấy {@code customerId} từ
@@ -54,7 +54,7 @@ public class CustomerServiceHistoryByIdController {
      * sơ cần điều tra nhất lại không đọc được.
      *
      * <p>Hệ quả cần biết: id khách hàng sai vẫn trả 200 với trang rỗng, không
-     * phải 404. Endpoint này không phải existence oracle — khách hàng và nhân
+     * phải 404. Endpoint này không phải existence oracle - khách hàng và nhân
      * viên vốn không cần che id của nhau, và {@code @PreAuthorize} đã chặn khách
      * hàng từ trước khi tới đây.
      *
@@ -62,27 +62,27 @@ public class CustomerServiceHistoryByIdController {
      * thứ tự {@code serviceDate} giảm dần là ý nghĩa của màn hình "lần bảo
      * dưỡng gần nhất", và repository {@code findByCustomerIdOrderByServiceDateDesc}
      * đã cố định sắp xếp đó. Cho client đảo thứ tự sẽ làm người dùng tưởng
-     * lần mới nhất nằm cuối danh sách — cùng lý do {@code /me} đã chọn.
+     * lần mới nhất nằm cuối danh sách - cùng lý do {@code /me} đã chọn.
      *
      * <p>Điều kiện phân quyền gồm hai mệnh đề, cả hai đều cần thiết:
      * <ul>
-     *   <li>{@code hasAuthority('SERVICE_HISTORY_READ')} — quyền đọc lịch sử của
+     *   <li>{@code hasAuthority('SERVICE_HISTORY_READ')} - quyền đọc lịch sử của
      *       nhân viên. {@code V7__restrict_customer_service_history_reads.sql} đã
      *       thu hồi quyền này khỏi CUSTOMER nên mệnh đề này chặn được khách
      *       hàng ở trạng thái cấu hình hiện tại.</li>
-     *   <li>{@code not hasAuthority('ROLE_CUSTOMER')} — chốt chặn cuối cùng,
+     *   <li>{@code not hasAuthority('ROLE_CUSTOMER')} - chốt chặn cuối cùng,
      *       lặp lại đúng cách {@code ServiceHistoryServiceImpl#requireCallerIsNotCustomer}
      *       bảo vệ API lịch sử theo xe. Nếu sau này có migration cấp lại
      *       {@code SERVICE_HISTORY_READ} cho CUSTOMER (giống V6 đã làm một lần),
      *       endpoint này sẽ biến thành nơi rò toàn bộ lịch sử của mọi khách hàng
-     *       chỉ bằng cách đoán id — trong khi API theo xe vẫn được bảo vệ. Kiểm
+     *       chỉ bằng cách đoán id - trong khi API theo xe vẫn được bảo vệ. Kiểm
      *       tra theo role bám vào authority {@code ROLE_CUSTOMER} do
      *       {@code User#getAuthorities} sinh ra, nên không phụ thuộc dữ liệu quyền.</li>
      * </ul>
      *
      * <p>Đánh đổi của mệnh đề thứ hai: một nhân viên kiêm khách hàng (đang giữ
      * cả hai role) cũng bị chặn ở endpoint này. Chấp nhận được vì đây là đường
-     * bảo vệ dữ liệu và fail-closed là ưu tiên — nhân viên vẫn xem được lịch sử
+     * bảo vệ dữ liệu và fail-closed là ưu tiên - nhân viên vẫn xem được lịch sử
      * của chính mình qua {@code /api/service-history/me}.
      */
     @GetMapping

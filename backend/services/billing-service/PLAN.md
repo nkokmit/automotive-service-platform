@@ -16,7 +16,7 @@ Tài liệu này là bản thiết kế kỹ thuật và chỉ dẫn thực thi 
 
 ## 🔄 2. Thiết Kế Inbox & Transactional Outbox
 
-### 2.1. Inbox Pattern (`processed_events` — Chống xử lý trùng sự kiện)
+### 2.1. Inbox Pattern (`processed_events` - Chống xử lý trùng sự kiện)
 Kafka đảm bảo giao hàng *At-Least-Once*, nên consumer có thể nhận lặp cùng một sự kiện khi rebalance hoặc retry.
 * **Cơ chế hoạt động:**
   1. Mọi sự kiện Kafka đều mang `eventId` (UUID duy nhất, sinh từ `outbox_events.id` của service gửi).
@@ -25,7 +25,7 @@ Kafka đảm bảo giao hàng *At-Least-Once*, nên consumer có thể nhận l�
   4. Nếu là sự kiện mới, consumer thực thi logic nghiệp vụ (ví dụ: tạo hóa đơn `UNPAID` từ `WorkOrderCompletedEvent`) trong cùng transaction đó. Nếu nghiệp vụ lỗi, toàn bộ transaction rollback kể cả dòng trong `processed_events` để Kafka retry an toàn.
 * **Dọn dẹp dữ liệu:** Một `@Scheduled` job chạy hằng ngày xóa các bản ghi trong `processed_events` cũ hơn 30 ngày.
 
-### 2.2. Transactional Outbox Polling (`outbox_events` — Chống lỗi Dual-Write)
+### 2.2. Transactional Outbox Polling (`outbox_events` - Chống lỗi Dual-Write)
 Khi hóa đơn được thanh toán đủ (`paid_amount == grand_total`), hệ thống phải cập nhật `invoices.status = PAID` trong MySQL đồng thời thông báo cho `work-order-service` đóng lệnh sửa chữa (`CLOSED`).
 * **Ghi Outbox:** Trong cùng `@Transactional` xác nhận thanh toán, service chèn 1 dòng `PENDING` vào `outbox_events` với `aggregate_id = work_order_id` (dùng làm Kafka partition key để giữ đúng thứ tự sự kiện trên từng Work Order).
 * **Polling Worker (`@Scheduled`):**
@@ -110,7 +110,7 @@ Khi hóa đơn được thanh toán đủ (`paid_amount == grand_total`), hệ t
   * Gán toàn bộ quyền cho `ADMIN` và `MANAGER`; tạo role thu ngân `CASHIER` với quyền đọc hóa đơn/thanh toán và ghi nhận thanh toán.
 
 ### 📌 Pha 5: Kiểm Chứng & Kiểm Thử
-* [ ] Kiểm thử đồng thời (Concurrency): Gửi 2 request `POST /api/payments` song song cho cùng 1 hóa đơn với số tiền bằng toàn bộ dư nợ — đảm bảo chỉ 1 request thành công, request còn lại bị chặn bởi `SELECT FOR UPDATE` + check constraint.
-* [ ] Kiểm thử Inbox Idempotency: Gửi trùng message `WorkOrderCompletedEvent` nhiều lần lên Kafka — đảm bảo chỉ sinh 1 hóa đơn duy nhất.
-* [ ] Kiểm thử Outbox Polling: Giả lập Kafka broker tạm ngắt kết nối khi thu tiền đủ hóa đơn, sau đó bật lại Kafka — đảm bảo `outbox_events` tự động retry và đẩy `PaymentCompletedEvent` thành công.
+* [ ] Kiểm thử đồng thời (Concurrency): Gửi 2 request `POST /api/payments` song song cho cùng 1 hóa đơn với số tiền bằng toàn bộ dư nợ - đảm bảo chỉ 1 request thành công, request còn lại bị chặn bởi `SELECT FOR UPDATE` + check constraint.
+* [ ] Kiểm thử Inbox Idempotency: Gửi trùng message `WorkOrderCompletedEvent` nhiều lần lên Kafka - đảm bảo chỉ sinh 1 hóa đơn duy nhất.
+* [ ] Kiểm thử Outbox Polling: Giả lập Kafka broker tạm ngắt kết nối khi thu tiền đủ hóa đơn, sau đó bật lại Kafka - đảm bảo `outbox_events` tự động retry và đẩy `PaymentCompletedEvent` thành công.
 * [ ] Chạy `mvnw.cmd compile` trên `billing-service`, `api-gateway`, `user-service` và rà soát toàn bộ schema.

@@ -64,11 +64,11 @@ export default function Home() {
             </h1>
             <p className="mt-4 text-ink-light text-base md:text-lg max-w-lg">
               Hệ sinh thái ô tô: tìm xe phù hợp, mua phụ kiện chính hãng,
-              đặt lịch dịch vụ tại garage uy tín — tất cả ở một nơi, có AI
+              đặt lịch dịch vụ tại garage uy tín - tất cả ở một nơi, có AI
               hỗ trợ 24/7.
             </p>
 
-            {/* Quick search bar — bám sát use-case 4.4 */}
+            {/* Quick search bar - bám sát use-case 4.4 */}
             <div className="mt-8 bg-white p-2 rounded-2xl shadow-card flex flex-col sm:flex-row gap-2">
               <div className="flex items-center gap-2 flex-1 px-3">
                 <IconSearch size={18} className="text-ink-muted" />
@@ -137,7 +137,7 @@ export default function Home() {
                 className="w-full h-full object-cover opacity-90"
               />
             </div>
-            {/* Floating cards — gắn với 3 nghiệp vụ chính (mua xe / phụ kiện / dịch vụ) */}
+            {/* Floating cards - gắn với 3 nghiệp vụ chính (mua xe / phụ kiện / dịch vụ) */}
             <div className="absolute -bottom-6 -left-6 bg-white rounded-2xl shadow-cardHover p-4 flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-accent flex items-center justify-center">
                 <IconCar size={22} className="text-ink" />
@@ -270,7 +270,7 @@ export default function Home() {
               Dịch vụ gara nổi bật
             </h2>
             <p className="text-ink-light mt-1">
-              Đặt lịch nhanh với garage uy tín — có xác nhận trong vài phút
+              Đặt lịch nhanh với garage uy tín - có xác nhận trong vài phút
             </p>
           </div>
           <Link

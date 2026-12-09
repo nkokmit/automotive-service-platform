@@ -1,9 +1,9 @@
 /**
- * Hồ sơ garage — nguồn dữ liệu DUY NHẤT cho thông tin gara của web.
+ * Hồ sơ garage - nguồn dữ liệu DUY NHẤT cho thông tin gara của web.
  *
  * Trước đây web là marketplace đa garage: mỗi dịch vụ mang `provider.city`,
  * `provider.rating`… và trang list có bộ lọc "Khu vực". Nay web phục vụ
- * đúng MỘT xưởng sửa chữa — "AutoCare Workshop" — nên toàn bộ thông tin
+ * đúng MỘT xưởng sửa chữa - "AutoCare Workshop" - nên toàn bộ thông tin
  * nhà xưởng gom về đây để UI chỉ cần import một chỗ.
  *
  * Backend hiện KHÔNG có bảng `garage` (đã kiểm tra: booking-service,
@@ -17,9 +17,9 @@ export interface GarageProfile {
   name: string;
   /** Tên thương hiệu (logo, tiêu đề tab). */
   brand: string;
-  /** Mô tả ngắn — dùng ở hero, meta description. */
+  /** Mô tả ngắn - dùng ở hero, meta description. */
   tagline: string;
-  /** Mô tả dài — dùng ở trang giới thiệu / footer. */
+  /** Mô tả dài - dùng ở trang giới thiệu / footer. */
   description: string;
 
   address: string;
@@ -31,7 +31,7 @@ export interface GarageProfile {
 
   /** Giờ mở cửa (dạng hiển thị). */
   workingHours: string;
-  /** Giờ mở cửa ngắn — dùng cho header card. */
+  /** Giờ mở cửa ngắn - dùng cho header card. */
   workingHoursShort: string;
   /** Số kỹ thuật viên tại xưởng. */
   technicians: number;
@@ -48,7 +48,7 @@ export interface GarageProfile {
   image: string;
   gallery: string[];
 
-  /** Link bản đồ (Google Maps) — mở ở tab mới. */
+  /** Link bản đồ (Google Maps) - mở ở tab mới. */
   mapUrl: string;
   /** Link gọi nhanh. */
   telHref: string;
@@ -101,7 +101,7 @@ export const GARAGE: GarageProfile = {
 };
 
 /**
- * Ảnh placeholder theo nhóm dịch vụ — backend chưa trả field `image` cho
+ * Ảnh placeholder theo nhóm dịch vụ - backend chưa trả field `image` cho
  * service/part nên catalog thật cần ảnh dự phòng cho tới khi có media service.
  */
 export const SERVICE_IMAGE_FALLBACK = IMG("photo-1487754180451-c456f719a1fc");

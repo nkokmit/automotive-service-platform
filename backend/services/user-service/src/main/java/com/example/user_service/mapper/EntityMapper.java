@@ -35,7 +35,7 @@ public interface EntityMapper {
     RoleResponse toRoleResponse(Role role);
 
     /**
-     * Map Role sang RoleResponse rút gọn (không kèm permissions) — dùng khi embed vào UserResponse.
+     * Map Role sang RoleResponse rút gọn (không kèm permissions) - dùng khi embed vào UserResponse.
      */
     PermissionResponse toPermissionResponse(Permission permission);
 
@@ -58,7 +58,7 @@ public interface EntityMapper {
     }
 
     /**
-     * Helper rút gọn — không bao gồm permissions để tránh đệ quy.
+     * Helper rút gọn - không bao gồm permissions để tránh đệ quy.
      */
     default RoleResponse toRoleSummary(Role role) {
         if (role == null) return null;

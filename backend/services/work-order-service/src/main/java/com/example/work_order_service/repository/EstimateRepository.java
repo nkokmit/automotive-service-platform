@@ -1,6 +1,7 @@
 package com.example.work_order_service.repository;
 
 import com.example.work_order_service.entity.Estimate;
+import com.example.work_order_service.enums.EstimateStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,6 +15,9 @@ import java.util.UUID;
 public interface EstimateRepository extends JpaRepository<Estimate, UUID> {
 
     List<Estimate> findByWorkOrder_IdOrderByCreatedAtAsc(UUID workOrderId);
+
+    List<Estimate> findByWorkOrder_CustomerIdAndStatusOrderByUpdatedAtDesc(
+            UUID customerId, EstimateStatus status);
 
     void deleteAllByWorkOrder_Id(UUID workOrderId);
 

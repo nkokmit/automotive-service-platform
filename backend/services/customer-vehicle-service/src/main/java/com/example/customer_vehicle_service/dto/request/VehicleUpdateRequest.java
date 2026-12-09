@@ -7,7 +7,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 /**
- * Request cập nhật hồ sơ xe — cập nhật một phần (PLAN.md bước 4).
+ * Request cập nhật hồ sơ xe - cập nhật một phần (PLAN.md bước 4).
  *
  * <p>Field null được bỏ qua. {@code @Pattern} chặn chuỗi toàn khoảng trắng
  * khi cập nhật các field bắt buộc nhưng vẫn cho phép bỏ qua field bằng null.

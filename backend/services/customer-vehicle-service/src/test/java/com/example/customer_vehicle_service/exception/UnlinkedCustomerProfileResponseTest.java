@@ -85,7 +85,7 @@ class UnlinkedCustomerProfileResponseTest {
     }
 
     /**
-     * Thiếu quyền trên operation vẫn trả message chung — hợp đồng song song cần
+     * Thiếu quyền trên operation vẫn trả message chung - hợp đồng song song cần
      * giữ, không phải thứ bị sửa nhầm khi mở message cho {@code /me}. Nếu handler
      * riêng nuốt luôn case này thì mọi lỗi phân quyền đều lộ chi tiết nội bộ.
      */

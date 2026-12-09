@@ -13,7 +13,7 @@ import org.mapstruct.Mapper;
  * <p>Chỉ map chiều đọc (Entity → DTO). Chiều ghi được xử lý thủ công trong
  * {@code CustomerServiceImpl} vì {@link Customer} dùng Lombok
  * {@code @Builder} cùng {@code @PrePersist}/{@code @PreUpdate} để quản lý
- * {@code created_at}/{@code updated_at} — gán qua builder sẽ bỏ qua các hook
+ * {@code created_at}/{@code updated_at} - gán qua builder sẽ bỏ qua các hook
  * đó.
  */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = org.mapstruct.ReportingPolicy.IGNORE)

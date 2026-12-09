@@ -1,7 +1,7 @@
 /**
  * Chụp lại các màn hình trạng thái (bell panel, chat widget) với selector CHÍNH XÁC.
  *
- * Lý do: bản trước dùng `header button.last()` — trên giao diện khách hàng
+ * Lý do: bản trước dùng `header button.last()` - trên giao diện khách hàng
  * nút cuối cùng là "Mở menu" (mobile), không phải chuông thông báo.
  *
  * Run:  node LamDocx/_scripts/capture-states2.mjs
@@ -69,7 +69,7 @@ await page.locator('button[type="submit"]').first().click();
 await page.waitForTimeout(2500);
 log("logged in");
 
-// 1. Public site — notification bell (aria-label="Thông báo")
+// 1. Public site - notification bell (aria-label="Thông báo")
 try {
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2200);
@@ -81,7 +81,7 @@ try {
   log(`  [FAIL] 79: ${e.message}`);
 }
 
-// 2. Admin — notification bell
+// 2. Admin - notification bell
 try {
   await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2200);
@@ -93,7 +93,7 @@ try {
   log(`  [FAIL] 78: ${e.message}`);
 }
 
-// 3. Public site — AI floating chat widget
+// 3. Public site - AI floating chat widget
 try {
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2200);
@@ -105,9 +105,9 @@ try {
   log(`  [FAIL] 80: ${e.message}`);
 }
 
-// 4. Admin — AI floating chat widget (AdminLayout khong render widget,
+// 4. Admin - AI floating chat widget (AdminLayout khong render widget,
 //    nên thu lai chat tren trang khach hang o tren).
-// 5. Admin — user menu / avatar dropdown
+// 5. Admin - user menu / avatar dropdown
 try {
   await page.goto(`${BASE}/admin`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2000);
@@ -118,7 +118,7 @@ try {
   log(`  [FAIL] 87: ${e.message}`);
 }
 
-// 6. Public — user account dropdown
+// 6. Public - user account dropdown
 try {
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2000);
@@ -129,7 +129,7 @@ try {
   log(`  [FAIL] 88: ${e.message}`);
 }
 
-// 7. Public — cart / service cart popover
+// 7. Public - cart / service cart popover
 try {
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2000);

@@ -1,4 +1,4 @@
-# AutoCare — Frontend Mockups
+# AutoCare - Frontend Mockups
 
 Prototype giao diện 6 trang chính của dự án **Automotive Service Platform**.
 
@@ -48,9 +48,9 @@ Mở http://localhost:5173
 
 ## Responsive
 
-- ✅ Mobile (<640px) — header collapse thành menu hamburger
+- ✅ Mobile (<640px) - header collapse thành menu hamburger
 - ✅ Tablet (640-1024px)
-- ✅ Desktop (>1024px) — booking widget sticky
+- ✅ Desktop (>1024px) - booking widget sticky
 
 ## Ghi chú
 

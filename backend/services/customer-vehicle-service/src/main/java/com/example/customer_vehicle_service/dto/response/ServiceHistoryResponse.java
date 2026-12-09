@@ -8,11 +8,11 @@ import java.util.UUID;
 /**
  * DTO trả về cho API lịch sử bảo dưỡng (PLAN.md bước 5).
  *
- * <p>Có {@code workOrderId} — khác {@link ServiceHistoryCreateRequest} — vì đây
+ * <p>Có {@code workOrderId} - khác {@link ServiceHistoryCreateRequest} - vì đây
  * là chiều đọc: client cần biết bản ghi nào đến từ Work Order nào của hệ thống.
  * Bản ghi nhập từ gara ngoài hoặc khách hàng có trường này là {@code null}.
  *
- * <p>Có {@code customerId} — khách hàng ĐÃ MANG XE ĐẾN lần tiếp nhận này, không
+ * <p>Có {@code customerId} - khách hàng ĐÃ MANG XE ĐẾN lần tiếp nhận này, không
  * phải chủ sở hữu xe. Cùng một xe có thể xuất hiện ở nhiều khách hàng khác nhau
  * với {@code customerId} khác nhau. Đây là trường duy nhất cho biết khách hàng
  * liên quan tới một lần tiếp nhận, nên nó phải nằm ở chiều đọc.

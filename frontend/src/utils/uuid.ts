@@ -2,7 +2,7 @@
  * Kiểm tra chuỗi có phải UUID hợp lệ hay không.
  *
  * Backend `booking-service` nhận `@RequestParam("serviceIds") List<UUID>` và
- * `@RequestBody List<UUID>` — nếu gửi chuỗi không phải UUID (như `id` của dữ
+ * `@RequestBody List<UUID>` - nếu gửi chuỗi không phải UUID (như `id` của dữ
  * liệu mẫu: `"sv1"`), Spring không bind được và trả 400 "Tham số 'serviceIds'
  * phải là List".
  *

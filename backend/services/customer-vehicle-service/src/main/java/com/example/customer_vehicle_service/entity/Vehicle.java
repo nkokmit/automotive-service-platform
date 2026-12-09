@@ -24,13 +24,13 @@ import java.util.UUID;
  * Entity đại diện cho xe.
  *
  * <p>Cố ý KHÔNG có quan hệ với {@link Customer}. Mô hình đã đổi: Customer là
- * hồ sơ người liên hệ, không phải chủ sở hữu pháp lý của xe — bất kỳ ai cũng
+ * hồ sơ người liên hệ, không phải chủ sở hữu pháp lý của xe - bất kỳ ai cũng
  * có thể mang bất kỳ xe nào đến gara. Việc ai mang xe đến lần tiếp nhận được
  * ghi ở {@link VehicleServiceHistory#getCustomer()}, theo từng bản ghi.
  * Xem {@code V3__decouple_customer_from_vehicle.sql} và
  * {@code CUSTOMER_VEHICLE_RELATIONSHIP_CONTEXT.md}.
  *
- * <p>Soft delete được áp dụng thông qua {@code @SQLRestriction} — mọi truy vấn
+ * <p>Soft delete được áp dụng thông qua {@code @SQLRestriction} - mọi truy vấn
  * JPA sẽ tự động bỏ qua xe đã bị xoá ({@code deleted_at IS NOT NULL}).
  */
 @Entity
@@ -63,7 +63,7 @@ public class Vehicle {
 
     /**
      * Năm sản xuất. Dùng {@code Short} để khớp {@code SMALLINT} trong
-     * migration — nếu dùng {@code Integer}, Hibernate validate sẽ kỳ vọng
+     * migration - nếu dùng {@code Integer}, Hibernate validate sẽ kỳ vọng
      * {@code INT} và fail.
      */
     @Column(name = "model_year")

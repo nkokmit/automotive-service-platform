@@ -79,7 +79,7 @@ public class ServiceCategoryServiceImpl implements ServiceCategoryService {
     @Override
     public void deleteCategory(UUID id) {
         ServiceCategory category = findCategory(id);
-        // Chặn xoá khi nhóm còn bất kỳ dịch vụ nào — kể cả dịch vụ đã ẩn.
+        // Chặn xoá khi nhóm còn bất kỳ dịch vụ nào - kể cả dịch vụ đã ẩn.
         //
         // Lý do phải tính cả dịch vụ đã ẩn: dịch vụ bị "xoá" đi thực tế là
         // soft-delete (set isActive = false), dòng vẫn còn trong bảng

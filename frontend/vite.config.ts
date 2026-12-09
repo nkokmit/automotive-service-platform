@@ -13,7 +13,7 @@ export default defineConfig({
         target: process.env.VITE_API_PROXY_TARGET ?? "http://localhost:8000",
         changeOrigin: true,
       },
-      // AI services chạy trực tiếp (không qua gateway) — frontend tự có
+      // AI services chạy trực tiếp (không qua gateway) - frontend tự có
       // namespace riêng /ai/* rồi rewrite về /api/v1/* phía service.
       "/ai/chat": {
         target: process.env.VITE_AGENT_PROXY_TARGET ?? "http://localhost:8002",

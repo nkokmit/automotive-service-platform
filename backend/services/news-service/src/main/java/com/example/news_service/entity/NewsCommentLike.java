@@ -11,7 +11,7 @@ import java.util.UUID;
 /**
  * Lượt thích của một người dùng cho một bình luận bài viết.
  *
- * <p>{@code userId} là UUID của user-service — chỉ lưu UUID, không tạo FK
+ * <p>{@code userId} là UUID của user-service - chỉ lưu UUID, không tạo FK
  * (GLOBAL_RULES §2). Ràng buộc UNIQUE {@code (comment_id, user_id)} ở DB
  * đảm bảo mỗi người chỉ thích một bình luận duy nhất.
  */
@@ -35,7 +35,7 @@ public class NewsCommentLike {
     private NewsComment comment;
 
     /**
-     * UUID người thích — thuộc user-service nên chỉ lưu dạng chuỗi.
+     * UUID người thích - thuộc user-service nên chỉ lưu dạng chuỗi.
      */
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "user_id", length = 36, nullable = false)

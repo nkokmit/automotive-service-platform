@@ -27,7 +27,7 @@ SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- 0. DON DECH CU (neu chay lai nhieu lan)
 -- -----------------------------------------------------------------------------
 -- Dung dinh danh co dinh (90000000-...) de don dep chinh xac, khong phu thuoc
--- vao ma phieu — ma phieu doi theo ngay nen khong dua vao dieu kien LIKE.
+-- vao ma phieu - ma phieu doi theo ngay nen khong dua vao dieu kien LIKE.
 --
 -- Thu tu xoa: phu tung -> dich vu -> bao gia -> lich hen -> phieu.
 -- (Lich hen phai xoa truoc phieu vi `work_orders.booking_id` co FK sang
@@ -90,7 +90,7 @@ INSERT INTO tmp_demo_refs (role_key, id, name, unit_price, duration_min, require
 -- -----------------------------------------------------------------------------
 -- Work Order luon tro ve 1 lich hen. Muon mo man hinh chi tiet phieu (hien
 -- ten khach, bien so, thong tin xe) thi booking-service phai tra duoc ban ghi
--- do — nen script nay tao ca booking thật, trang thai CHECKED_IN (da nhan
+-- do - nen script nay tao ca booking thật, trang thai CHECKED_IN (da nhan
 -- xe), roi lien ket nguoc lai qua `work_order_id`.
 --
 -- Lich hen dat trong 5 ngay qua de khong anh huong bao cao lich hen sap toi.
@@ -121,7 +121,7 @@ INSERT INTO tmp_demo_bookings (idx, id, work_order_id, customer_id, vehicle_id, 
 -- vi `work_orders.booking_id` co FK sang `bookings`.
 --
 -- Ghi chu: `bookings.id` dung collation mac dinh cua MySQL 9 (utf8mb4_0900)
--- khac voi bang tam (utf8mb4_unicode_ci) — nen ep collation khi so sanh de
+-- khac voi bang tam (utf8mb4_unicode_ci) - nen ep collation khi so sanh de
 -- tranh loi "Illegal mix of collations".
 DELETE FROM booking_service.bookings WHERE id COLLATE utf8mb4_unicode_ci IN (
     SELECT id FROM tmp_demo_bookings
@@ -340,7 +340,7 @@ ON DUPLICATE KEY UPDATE
 -- Ghi chu: MySQL khong ho tro `UPDATE ... FROM`, nen tinh tong o bang tam
 -- roi JOIN nguoc lai de gan vao `estimates`.
 -- Khong dung `IN (SELECT ... tmp_demo_estimates)` vi MySQL khong cho phep tham
--- chieu cung mot bang tam nhieu lan trong cung cau lenh — loc bang dinh danh
+-- chieu cung mot bang tam nhieu lan trong cung cau lenh - loc bang dinh danh
 -- co dinh cua báo giá demo thay the.
 DROP TEMPORARY TABLE IF EXISTS tmp_demo_totals;
 CREATE TEMPORARY TABLE tmp_demo_totals (

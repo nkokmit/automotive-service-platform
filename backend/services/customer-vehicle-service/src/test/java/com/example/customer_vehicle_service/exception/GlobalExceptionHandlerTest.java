@@ -84,7 +84,7 @@ class GlobalExceptionHandlerTest {
      * Path variable/query param không ép kiểu được thì Spring để
      * {@code requiredType} là {@code null}, và handler phải sống sót chứ không
      * {@code NullPointerException}. Trường hợp này không dễ dựng từ constructor
-     * công khai, nên test gọi thẳng handler với exception dựng sẵn — thứ cần khoá
+     * công khai, nên test gọi thẳng handler với exception dựng sẵn - thứ cần khoá
      * là hành vi khi thiếu kiểu đích, không phải cách Spring tạo exception.
      */
     @Test

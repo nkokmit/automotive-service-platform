@@ -37,7 +37,7 @@ public class SecurityConfig {
                         // ── Catalog công khai ──────────────────────────────────────
                         // Khách chưa đăng nhập vẫn xem được danh mục dịch vụ và phụ
                         // tùng (trang /services, /parts của storefront là trang public).
-                        // Chỉ GET — mọi thao tác ghi vẫn đi qua xác thực ở service.
+                        // Chỉ GET - mọi thao tác ghi vẫn đi qua xác thực ở service.
                         .pathMatchers(HttpMethod.GET,
                                 "/api/services/**",
                                 "/api/service-categories/**",
@@ -47,7 +47,7 @@ public class SecurityConfig {
 
                         // ── Tin tức công khai ─────────────────────────────────────────
                         // Khách chưa đăng nhập vẫn đọc được tin tức, danh mục bài
-                        // viết và bình luận. Chỉ GET — mọi thao tác ghi (đăng bài,
+                        // viết và bình luận. Chỉ GET - mọi thao tác ghi (đăng bài,
                         // quản lý danh mục, kiểm duyệt bình luận) đi qua xác thực
                         // và phân quyền ở news-service.
                         .pathMatchers(HttpMethod.GET,
@@ -61,7 +61,7 @@ public class SecurityConfig {
 
                         // ── Đánh giá sửa chữa công khai ─────────────────────────────
                         // Trang chủ hiển thị điểm đánh giá trung bình và nhận xét
-                        // mới nhất cho khách CHƯA đăng nhập. Chỉ GET — mọi thao
+                        // mới nhất cho khách CHƯA đăng nhập. Chỉ GET - mọi thao
                         // tác ghi (gửi đánh giá) đi qua xác thực và kiểm tra sở
                         // hữu ở work-order-service.
                         .pathMatchers(HttpMethod.GET,

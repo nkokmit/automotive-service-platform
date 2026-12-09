@@ -81,10 +81,10 @@ public class CurrentCustomerResolver {
      * Phân biệt "không có hồ sơ khách hàng" với "service lỗi".
      *
      * <p>customer-vehicle-service trả HTTP 400 kèm mã nghiệp vụ {@code 2001}
-     * (CUSTOMER_NOT_FOUND) khi tài khoản chưa có hồ sơ — vì exception handler
+     * (CUSTOMER_NOT_FOUND) khi tài khoản chưa có hồ sơ - vì exception handler
      * bên đó map mọi {@code ApiException} về 400. Nên phải đọc body để biết
      * đây là "chưa liên kết" (lỗi của người dùng) hay "service hỏng" (lỗi hệ
-     * thống) — hai trường hợp này cần thông báo khác nhau.
+     * thống) - hai trường hợp này cần thông báo khác nhau.
      */
     private boolean isCustomerNotFound(FeignException exception) {
         if (exception.status() == 404) {
@@ -98,7 +98,7 @@ public class CurrentCustomerResolver {
      * Đọc claim {@code userId} từ JWT.
      *
      * <p>Fail closed: token thiếu/sai claim thì từ chối, không suy đoán danh
-     * tính — nếu suy đoán sai thì khách có thể thấy hóa đơn của người khác.
+     * tính - nếu suy đoán sai thì khách có thể thấy hóa đơn của người khác.
      */
     private UUID extractUserId(Jwt jwt) {
         if (jwt == null) {

@@ -9,7 +9,7 @@ info:
     - Endpoint refresh là `/auth/refresh-token`, nhận `{ rawToken }`.
     - User có `username` + `fullName` + `roles[]`; không có `avatar`/`tier`/
       `memberSince`/`loyaltyPoints` (chưa có trong DB, chỉ là ý tưởng UI).
-    - Mọi response bọc trong `ApiResponse<T>` — kiểm tra `code` (0 = thành công),
+    - Mọi response bọc trong `ApiResponse<T>` - kiểm tra `code` (0 = thành công),
       không chỉ HTTP status.
     - Phân trang dùng `page` **0-based** + `size`.
     - Phân quyền theo **authority** (`USER_READ`, `ROLE_WRITE`, ...), không theo
@@ -18,7 +18,7 @@ info:
       public; tất cả route khác yêu cầu Bearer token.
 
     Base URL qua API Gateway: `http://localhost:8000/api/...` (Gateway chạy port 8000,
-    KHÔNG phải 4000 — xem `docker-compose.yml`).
+    KHÔNG phải 4000 - xem `docker-compose.yml`).
   version: 1.0.0
   contact:
     name: Thành viên 2
@@ -40,7 +40,7 @@ paths:
       tags: [Auth]
       summary: Đăng ký tài khoản mới
       description: |
-        Role được server gán cứng là `CUSTOMER` — client **không** được gửi
+        Role được server gán cứng là `CUSTOMER` - client **không** được gửi
         `roleIds`/`isActive` (chống privilege escalation). Thành công thì trả về
         cả access + refresh token nên client vào thẳng phiên, không cần gọi login.
       requestBody:
@@ -81,7 +81,7 @@ paths:
       summary: Lấy access token mới từ refresh token
       description: |
         Refresh token đã bị revoke hoặc hết hạn sẽ bị từ chối.
-        Response chỉ chứa `accessToken` mới — refresh token cũ vẫn dùng được.
+        Response chỉ chứa `accessToken` mới - refresh token cũ vẫn dùng được.
       requestBody:
         required: true
         content:
@@ -115,7 +115,7 @@ paths:
       tags: [Users]
       summary: Hồ sơ user hiện tại
       description: |
-        Đọc danh tính từ `sub` của access token, không nhận tham số id — vì vậy
+        Đọc danh tính từ `sub` của access token, không nhận tham số id - vì vậy
         không thể dùng endpoint này để xem hồ sơ người khác.
       security: [{ bearerAuth: [] }]
       responses:
@@ -149,7 +149,7 @@ paths:
       summary: Tạo user (quản trị)
       description: |
         Cần authority `USER_CREATE`. Gán role `ADMIN` chỉ thành công khi caller
-        có `ROLE_ADMIN` — nếu không sẽ bị chặn ở service.
+        có `ROLE_ADMIN` - nếu không sẽ bị chặn ở service.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -283,7 +283,7 @@ paths:
       tags: [Roles]
       summary: Tạo role
       description: |
-        Cần authority `ROLE_WRITE`. Gửi `name` **không** kèm prefix `ROLE_` —
+        Cần authority `ROLE_WRITE`. Gửi `name` **không** kèm prefix `ROLE_` -
         service tự thêm thành `ROLE_<NAME>`.
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -531,7 +531,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ApiResponseError' }
     Conflict:
-      description: Dữ liệu trùng — username/email/số điện thoại đã tồn tại
+      description: Dữ liệu trùng - username/email/số điện thoại đã tồn tại
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ApiResponseError' }
@@ -545,7 +545,7 @@ components:
         code:
           type: integer
           description: |
-            `0` = thành công. Khác 0 là lỗi nghiệp vụ — kiểm tra field này,
+            `0` = thành công. Khác 0 là lỗi nghiệp vụ - kiểm tra field này,
             **không** chỉ dựa vào HTTP status.
           example: 0
         message: { type: string, example: Success }
@@ -598,7 +598,7 @@ components:
         accessToken: { type: string }
         refreshToken: { type: string }
       description: |
-        Không có field `expiresIn` trong response — TTL lấy từ claim `exp`
+        Không có field `expiresIn` trong response - TTL lấy từ claim `exp`
         của access token.
 
     RefreshTokenResponse:
@@ -621,7 +621,7 @@ components:
         roles:
           type: array
           description: |
-            Role rút gọn — `permissions` luôn `null` khi embed trong User để
+            Role rút gọn - `permissions` luôn `null` khi embed trong User để
             tránh đệ quy vô hạn. Gọi `/roles/{id}` nếu cần danh sách permission.
           items: { $ref: '#/components/schemas/Role' }
 
@@ -642,7 +642,7 @@ components:
 
     UserUpdateRequest:
       type: object
-      description: Mọi field đều tuỳ chọn — chỉ field có mặt mới được cập nhật.
+      description: Mọi field đều tuỳ chọn - chỉ field có mặt mới được cập nhật.
       properties:
         username: { type: string, minLength: 3, maxLength: 50 }
         password: { type: string, format: password, minLength: 6, maxLength: 100 }

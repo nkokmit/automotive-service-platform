@@ -37,7 +37,7 @@ export default function FoundationDemo() {
           Foundation Components
         </p>
         <h1 className="text-3xl md:text-4xl font-bold text-ink mb-2">
-          F11 · F12 · F13 — Toast / Loading / Error Boundary
+          F11 · F12 · F13 - Toast / Loading / Error Boundary
         </h1>
         <p className="text-ink-light max-w-2xl">
           Bộ 3 component nền tảng dùng chung cho mọi trang sau này. Toast ở góc
@@ -50,7 +50,7 @@ export default function FoundationDemo() {
       <section>
         <div className="flex items-end justify-between mb-4">
           <h2 className="text-xl md:text-2xl font-bold">
-            F11 — Toast notification
+            F11 - Toast notification
           </h2>
           <button
             onClick={() => t.clear()}
@@ -114,7 +114,7 @@ export default function FoundationDemo() {
               variant="ghost"
               onClick={() => {
                 for (let i = 1; i <= 7; i++) {
-                  t.info(`Toast thứ ${i} — test giới hạn stack 5`);
+                  t.info(`Toast thứ ${i} - test giới hạn stack 5`);
                 }
               }}
             >
@@ -127,7 +127,7 @@ export default function FoundationDemo() {
       {/* ============== F12 - LOADING ============== */}
       <section>
         <h2 className="text-xl md:text-2xl font-bold mb-4">
-          F12 — Loading states
+          F12 - Loading states
         </h2>
 
         {/* Spinner */}
@@ -184,7 +184,7 @@ export default function FoundationDemo() {
             </div>
             <div>
               <p className="text-xs text-ink-muted mb-2">
-                SkeletonGrid — 4 card (sẽ tự ẩn sau 3s)
+                SkeletonGrid - 4 card (sẽ tự ẩn sau 3s)
               </p>
               {skeletonVisible ? (
                 <SkeletonGrid key={skeletonKey} count={4} />
@@ -207,7 +207,7 @@ export default function FoundationDemo() {
         {/* SkeletonCard */}
         <Card className="p-6 mb-5">
           <h3 className="font-semibold mb-4">
-            SkeletonCard — composite (ảnh + title + lines)
+            SkeletonCard - composite (ảnh + title + lines)
           </h3>
           <div className="grid sm:grid-cols-3 gap-5">
             <SkeletonCard lines={3} />
@@ -225,7 +225,7 @@ export default function FoundationDemo() {
       {/* ============== F13 - ERROR BOUNDARY ============== */}
       <section>
         <h2 className="text-xl md:text-2xl font-bold mb-4">
-          F13 — Error Boundary
+          F13 - Error Boundary
         </h2>
         <Card className="p-6">
           <p className="text-sm text-ink-light mb-4">

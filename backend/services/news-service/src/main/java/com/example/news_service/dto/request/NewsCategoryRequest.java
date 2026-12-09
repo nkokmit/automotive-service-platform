@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Payload tạo/sửa danh mục bài viết — khớp {@code NewsCategoryRequest.java}.
+ * Payload tạo/sửa danh mục bài viết - khớp {@code NewsCategoryRequest.java}.
  */
 public record NewsCategoryRequest(
         @NotBlank(message = "Mã danh mục không được để trống")

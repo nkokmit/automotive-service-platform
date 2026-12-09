@@ -16,7 +16,7 @@ import Input from "./Input";
 import { useToast } from "./Toast";
 
 // =========================
-// AdminTable — table CRUD dùng chung cho admin pages
+// AdminTable - table CRUD dùng chung cho admin pages
 // - Tìm kiếm + Filter chips
 // - Table với custom cell renderers
 // - Row actions: View / Edit / Delete

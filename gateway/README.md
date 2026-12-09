@@ -1,4 +1,4 @@
-# Automotive Service Platform — API Gateway
+# Automotive Service Platform - API Gateway
 
 > **Thành viên phụ trách:** TV1 (đồ án sinh viên)
 > **Stack:** Spring Cloud Gateway (WebFlux reactive) + Spring Security + SpringDoc
@@ -61,7 +61,7 @@ gateway/
 
 ## Cách chạy
 
-### Cách 1: Maven (dev — chưa cần user-service)
+### Cách 1: Maven (dev - chưa cần user-service)
 
 ```bash
 cd gateway
@@ -70,7 +70,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 
 Gateway sẽ chạy ở `http://localhost:4000`. Ở profile `dev`, JWT bị tắt → mọi request public.
 
-### Cách 2: Maven (prod — cần JWT)
+### Cách 2: Maven (prod - cần JWT)
 
 ```bash
 # 1. Tạo cặp key RS256 cho JWT
@@ -232,7 +232,7 @@ docker run --rm -p 4000:4000 \
 
 ### Trong docker-compose toàn hệ thống
 
-Xem `docker-compose.yml` ở root project — Gateway sẽ chạy trước, các service khác `depends_on: gateway`.
+Xem `docker-compose.yml` ở root project - Gateway sẽ chạy trước, các service khác `depends_on: gateway`.
 
 ## Endpoints test nhanh
 
@@ -249,4 +249,4 @@ curl -H "Authorization: Bearer <token>" http://localhost:4000/api/v1/users/me
 
 ## License
 
-MIT — Đồ án tốt nghiệp.
+MIT - Đồ án tốt nghiệp.

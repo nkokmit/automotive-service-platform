@@ -1,14 +1,14 @@
-# LamDocx — Tai lieu do an AutoCare
+# LamDocx - Tai lieu do an AutoCare
 
-Thu muc nay chua **tai lieu dung cho bao cao do an** — KHONG thuoc ve he thong
+Thu muc nay chua **tai lieu dung cho bao cao do an** - KHONG thuoc ve he thong
 chay that, nen tach rieng de quan ly.
 
 ## Ket qua
 
 | File | Mo ta |
 |---|---|
-| `Kiem-thu-he-thong.docx` | **Phan kiem thu he thong** — 36 trang, 174 test case, 15 bang |
-| `Giao-dien-he-thong.docx` | **Tai lieu giao dien** — 52 trang, 67 hinh chup man hinh that |
+| `Kiem-thu-he-thong.docx` | **Phan kiem thu he thong** - 36 trang, 174 test case, 15 bang |
+| `Giao-dien-he-thong.docx` | **Tai lieu giao dien** - 52 trang, 67 hinh chup man hinh that |
 | `images/` | 68 anh PNG chup tu dong tu he thong dang chay |
 | `_scripts/` | Script dung de sinh lai tai lieu |
 
@@ -83,17 +83,17 @@ python check_layout.py    # doi chieu so anh / chu thich tung trang
 
 ## Tai khoan dung de chup
     40|
-- `admin` / `Admin@123` — tai khoan seed cua `user-service` (V4__seed_data.sql)
+- `admin` / `Admin@123` - tai khoan seed cua `user-service` (V4__seed_data.sql)
 
 ## Diem can luu
 
 - Script chup **chan SSE** (`/api/notifications/stream`) vi stream nay khong bao gio
   dung, `networkidle` se treo vo han.
 - Tren giao dien khach hang, `header button` cuoi cung la **"Mo menu"** (mobile),
-  khong phai chuong thong bao — phai dung selector `aria-label="Thong bao"`.
+  khong phai chuong thong bao - phai dung selector `aria-label="Thong bao"`.
 - Anh chup toan trang rat cao (1440x4081) nen duoc cat thanh nhieu doan de khong
     50|  tran trang trong Word.
-- API tra ve envelope `{code, message, result}` — doc `result`, khong phai `data`.
+- API tra ve envelope `{code, message, result}` - doc `result`, khong phai `data`.
 - Khi tach mot test case, dung `~` lam dau dong moi trong o "Du lieu dau vao" va
   "Ket qua mong doi"; script tu tach thanh dong `<w:br/>`.
 - Moi dong trong bang co `cantSplit` nen mot test case luon nam tron mot trang;

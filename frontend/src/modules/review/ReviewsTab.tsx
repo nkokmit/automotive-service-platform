@@ -143,7 +143,7 @@ export default function ReviewsTab() {
                 <div className="text-xs text-ink-muted mt-0.5">
                   Mã phiếu:{" "}
                   <span className="font-mono">{shortCode(item.workOrderCode)}</span>
-                  {" · "}Đã hoàn tất — hãy cho chúng tôi biết trải nghiệm
+                  {" · "}Đã hoàn tất - hãy cho chúng tôi biết trải nghiệm
                   của bạn
                 </div>
               </div>

@@ -215,7 +215,7 @@ export default function Checkout() {
         t.error("Vui lòng điền đầy đủ thông tin bắt buộc");
       }
     } else if (step === 1) {
-      // Place order — clear cart sau một tick nhỏ để tránh guard navigate
+      // Place order - clear cart sau một tick nhỏ để tránh guard navigate
       const newOrderId = `ORD-${Date.now().toString().slice(-8)}`;
       setOrderId(newOrderId);
       setStep(2);

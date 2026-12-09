@@ -32,7 +32,7 @@ import ServiceCategoryManager, {
 import ServiceCategoryEditor from "./ServiceCategoryEditor";
 
 // =========================
-// AdminServices — quản lý dịch vụ
+// AdminServices - quản lý dịch vụ
 // Nguồn dữ liệu: GET/POST/PUT/DELETE /api/services (inventory-service)
 // Cần authority: SERVICE_READ (xem) / SERVICE_WRITE (ghi)
 // =========================
@@ -224,10 +224,10 @@ export default function AdminServices() {
     void load();
   }, [load]);
 
-  /** Số dịch vụ của từng nhóm — để cảnh báo khi xoá nhóm còn dịch vụ. */
+  /** Số dịch vụ của từng nhóm - để cảnh báo khi xoá nhóm còn dịch vụ. */
   const serviceCountByCategoryId = useServiceCountByCategoryId(services);
 
-  /** Số dịch vụ đã ẩn của từng nhóm — để hiển thị "(+N ẩn)". */
+  /** Số dịch vụ đã ẩn của từng nhóm - để hiển thị "(+N ẩn)". */
   const hiddenServiceCountByCategoryId =
     useHiddenServiceCountByCategoryId(services);
 
@@ -401,7 +401,7 @@ export default function AdminServices() {
   );
 
   /**
-   * Bật/ẩn dịch vụ ngay tại bảng — không cần mở form sửa.
+   * Bật/ẩn dịch vụ ngay tại bảng - không cần mở form sửa.
    *
    * <p>Backend `PUT /api/services/{id}` cần payload đầy đủ nên ta dựng lại từ
    * dòng hiện tại, chỉ đổi cờ `isActive`.

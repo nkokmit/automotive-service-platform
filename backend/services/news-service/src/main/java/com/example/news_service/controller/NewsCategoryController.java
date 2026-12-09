@@ -61,7 +61,7 @@ public class NewsCategoryController {
     @GetMapping("/all")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Danh sách danh mục bài viết (dạng list)",
-            description = "Trả về toàn bộ danh mục dạng list — dùng cho dropdown bộ lọc.")
+            description = "Trả về toàn bộ danh mục dạng list - dùng cho dropdown bộ lọc.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về toàn bộ danh mục bài viết.")
     public ApiResponse<List<NewsCategoryResponse>> getAllCategories() {

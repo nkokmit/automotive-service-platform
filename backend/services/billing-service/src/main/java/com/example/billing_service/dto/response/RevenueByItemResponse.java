@@ -8,10 +8,10 @@ import java.util.UUID;
 /**
  * Doanh thu của một hạng mục cụ thể (một dịch vụ hoặc một phụ tùng).
  *
- * <p>Tên hiển thị lấy từ {@code invoice_items.snapshot_name} — snapshot tại thời
+ * <p>Tên hiển thị lấy từ {@code invoice_items.snapshot_name} - snapshot tại thời
  * điểm lập hóa đơn, nên đổi tên dịch vụ sau này KHÔNG làm sai lịch sử báo cáo.
  *
- * <p>{@code catalogId} trỏ tới danh mục ở {@code inventory-service} — dùng để
+ * <p>{@code catalogId} trỏ tới danh mục ở {@code inventory-service} - dùng để
  * gom theo nhóm dịch vụ khi service đó cung cấp thông tin.
  */
 public record RevenueByItemResponse(

@@ -45,7 +45,7 @@ public interface WorkOrderFeedbackRepository extends JpaRepository<WorkOrderFeed
     /**
      * Đếm số đánh giá theo từng mức sao (1..5).
      *
-     * <p>Trả về một projection cho mỗi mức sao ĐANG CÓ đánh giá — mức sao
+     * <p>Trả về một projection cho mỗi mức sao ĐANG CÓ đánh giá - mức sao
      * không có bản ghi sẽ không xuất hiện trong kết quả (service tự điền 0).
      */
     @Query("""

@@ -95,7 +95,7 @@ export default function PartsList() {
     }
   }, [params, setParams]);
 
-  // Cart state — tự động re-render khi cart thay đổi
+  // Cart state - tự động re-render khi cart thay đổi
   const cartCount = useCartCount();
 
   const filtered = useMemo(() => {
@@ -195,7 +195,7 @@ export default function PartsList() {
             <IconShoppingBag size={14} /> Phụ kiện &amp; phụ tùng
           </Badge>
           <h1 className="text-2xl md:text-3xl font-bold mb-2">
-            Phụ kiện ô tô chính hãng — giao nhanh toàn quốc
+            Phụ kiện ô tô chính hãng - giao nhanh toàn quốc
           </h1>
           <p className="text-ink-light">
             {loading ? (
@@ -203,7 +203,7 @@ export default function PartsList() {
             ) : (
               <>
                 <strong className="text-ink">{filtered.length}</strong> /{" "}
-                {parts.length} sản phẩm — đổi trả 14 ngày, bảo hành chính
+                {parts.length} sản phẩm - đổi trả 14 ngày, bảo hành chính
                 hãng
               </>
             )}
@@ -363,7 +363,7 @@ export default function PartsList() {
             <EmptyState onReset={resetFilters} />
           ) : (
             <>
-              {/* Toolbar trên cùng (mobile) — quick category chips */}
+              {/* Toolbar trên cùng (mobile) - quick category chips */}
               <div className="lg:hidden flex gap-2 overflow-x-auto pb-3 mb-2 -mx-4 px-4">
                 {allCategories.map((c) => (
                   <button

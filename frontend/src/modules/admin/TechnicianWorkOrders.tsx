@@ -1,5 +1,5 @@
 /**
- * TechnicianWorkOrders — không gian làm việc của kỹ thuật viên.
+ * TechnicianWorkOrders - không gian làm việc của kỹ thuật viên.
  *
  * Nguồn dữ liệu (work-order-service):
  *  - GET  /api/work-order-service-lines/me           → các service line được giao
@@ -9,7 +9,7 @@
  * Yêu cầu authority: `SERVICE_LINE_READ_ASSIGNED`, `SERVICE_LINE_START`,
  * `SERVICE_LINE_COMPLETE` (role MECHANIC / ADMIN / MANAGER).
  *
- * Route: `/admin/work-orders/mine` — tách riêng khỏi danh sách phiếu của xưởng
+ * Route: `/admin/work-orders/mine` - tách riêng khỏi danh sách phiếu của xưởng
  * vì kỹ thuật viên chỉ được thấy đúng các hạng mục được giao cho mình.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -59,7 +59,7 @@ const STATUS_TONE: Record<
 };
 
 function fmtTime(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Date(iso).toLocaleString("vi-VN", {
       day: "2-digit",
@@ -90,7 +90,7 @@ export default function TechnicianWorkOrders() {
     if (!canRead) {
       setLoading(false);
       setError(
-        "Tài khoản của bạn không có quyền SERVICE_LINE_READ_ASSIGNED — chỉ kỹ thuật viên (và quản lý) mới xem được danh sách này.",
+        "Tài khoản của bạn không có quyền SERVICE_LINE_READ_ASSIGNED - chỉ kỹ thuật viên (và quản lý) mới xem được danh sách này.",
       );
       return;
     }
@@ -236,7 +236,7 @@ export default function TechnicianWorkOrders() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-semibold text-sm truncate">
-                    {line.snapshotName ?? "—"}
+                    {line.snapshotName ?? "-"}
                   </div>
                   <div className="text-[11px] text-ink-muted font-mono mt-0.5">
                     Phiếu {line.workOrderCode}

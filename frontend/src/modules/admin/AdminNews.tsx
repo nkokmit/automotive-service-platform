@@ -1,5 +1,5 @@
 /**
- * AdminNews — quản lý bài viết tin tức.
+ * AdminNews - quản lý bài viết tin tức.
  *
  * Nguồn dữ liệu (news-service):
  *  - GET    /api/news-articles/admin          → danh sách bài viết (mọi trạng thái)
@@ -74,7 +74,7 @@ const COMMENT_SORT_OPTIONS: { value: NewsCommentSort; label: string }[] = [
  * Trình soạn thảo rich-text (TipTap) được lazy-load.
  *
  * Lý do: thư viện TipTap khá nặng (~700 KB) và chỉ cần cho màn hình quản lý
- * bài viết — không nên kéo vào bundle của trang tin tức công khai.
+ * bài viết - không nên kéo vào bundle của trang tin tức công khai.
  */
 const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
 
@@ -415,7 +415,7 @@ export default function AdminNews() {
   );
 
   /**
-   * Cây bình luận dựng từ danh sách phẳng — dùng để render phân cấp trong
+   * Cây bình luận dựng từ danh sách phẳng - dùng để render phân cấp trong
    * modal kiểm duyệt (bình luận cha/con có thụt lền rõ ràng).
    */
   const commentTree = useMemo(
@@ -566,7 +566,7 @@ export default function AdminNews() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted">
-                      {a.authorName || "—"}
+                      {a.authorName || "-"}
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted">
                       <span className="inline-flex items-center gap-1">
@@ -577,7 +577,7 @@ export default function AdminNews() {
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">
                       {a.publishedAt
                         ? new Date(a.publishedAt).toLocaleDateString("vi-VN")
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
@@ -802,7 +802,7 @@ export default function AdminNews() {
                   />
                 </Suspense>
                 <span className="text-xs text-ink-muted">
-                  Soạn văn bản trực tiếp như Facebook — không cần biết HTML.
+                  Soạn văn bản trực tiếp như Facebook - không cần biết HTML.
                   Nội dung hiển thị trên trang đọc bài đúng như bạn thấy ở đây.
                 </span>
               </div>

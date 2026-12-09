@@ -22,7 +22,7 @@ import { permissionApi, roleApi } from "../../api/endpoints/rbac";
 import type { PermissionResponse, RoleResponse } from "../../api/types";
 
 // =========================
-// AdminRoles — quản lý vai trò (role) và gán quyền cho vai trò
+// AdminRoles - quản lý vai trò (role) và gán quyền cho vai trò
 // Nguồn dữ liệu:
 //   GET/POST/PUT/DELETE /api/roles            (role-service → user-service)
 //   GET/POST/DELETE    /api/permissions       (user-service)
@@ -58,7 +58,7 @@ export default function AdminRoles() {
   const [deleteTarget, setDeleteTarget] = useState<RoleResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  /** Chi tiết vai trò — nạp qua GET /api/roles/{id}. */
+  /** Chi tiết vai trò - nạp qua GET /api/roles/{id}. */
   const [detail, setDetail] = useState<RoleResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -213,7 +213,7 @@ export default function AdminRoles() {
     }
   };
 
-  /** Modal xem chi tiết role — nạp qua GET /api/roles/{id}. */
+  /** Modal xem chi tiết role - nạp qua GET /api/roles/{id}. */
   const openDetail = async (r: RoleResponse) => {
     setDetail(r);
     setDetailLoading(true);
@@ -388,7 +388,7 @@ export default function AdminRoles() {
                       )}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-muted">
-                      <div className="line-clamp-2">{r.description ?? "—"}</div>
+                      <div className="line-clamp-2">{r.description ?? "-"}</div>
                     </td>
                     <td className="px-4 py-3 text-center">
                       <Badge
@@ -452,11 +452,11 @@ export default function AdminRoles() {
       <p className="text-xs text-ink-muted flex items-center gap-1">
         <IconWarning size={12} />
         Tên vai trò gửi lên không có tiền tố{" "}
-        <code className="bg-bgsoft px-1 py-0.5 rounded">ROLE_</code> — backend tự
+        <code className="bg-bgsoft px-1 py-0.5 rounded">ROLE_</code> - backend tự
         thêm khi dựng authority.
       </p>
 
-      {/* Form modal — tạo / sửa role */}
+      {/* Form modal - tạo / sửa role */}
       {form && (
         <div
           className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4"
@@ -593,7 +593,7 @@ export default function AdminRoles() {
                 {selectedPerms.length > 0 && (
                 <div>
                   <div className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">
-                    Đang gán — bấm để gỡ ngay
+                    Đang gán - bấm để gỡ ngay
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedPerms.map((id) => {
@@ -728,7 +728,7 @@ export default function AdminRoles() {
                 <dt className="text-xs text-ink-muted uppercase tracking-wider">
                   Mô tả
                 </dt>
-                <dd className="text-ink mt-0.5">{detail.description ?? "—"}</dd>
+                <dd className="text-ink mt-0.5">{detail.description ?? "-"}</dd>
               </div>
               <div>
                 <dt className="text-xs text-ink-muted uppercase tracking-wider">

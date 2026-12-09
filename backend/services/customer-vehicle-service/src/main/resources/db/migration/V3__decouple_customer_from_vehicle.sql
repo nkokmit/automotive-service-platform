@@ -13,18 +13,18 @@
 --   - Lịch sử sử dụng dịch vụ của Customer : WHERE customer_id = ?
 --   - Lịch sử kỹ thuật của Vehicle        : WHERE vehicle_id  = ?
 --
--- Không tạo bảng mới — cùng một dòng lịch sử phục vụ cả hai chiều.
+-- Không tạo bảng mới - cùng một dòng lịch sử phục vụ cả hai chiều.
 --
 -- GLOBAL_RULES §7: mỗi thay đổi tạo migration mới. V1 và V2 đã được dùng và
 -- chia sẻ nên giữ nguyên, thay đổi này nằm ở V3.
 --
 -- Về `customer_id` có foreign key (khác `work_order_id` không có):
---   `work_order_id` trỏ sang work-order-service — cross-service nên chỉ lưu
+--   `work_order_id` trỏ sang work-order-service - cross-service nên chỉ lưu
 --   ID, không FK (GLOBAL_RULES §2). Còn `customer_id` trỏ sang `customers`
 --   thuộc CHÍNH service này, nên là quan hệ nội bộ và dùng FK đúng như
 --   `vehicle_id`. Lợi ích cụ thể: lịch sử không bao giờ trỏ tới một khách
 --   hàng không tồn tại, và entity được dùng @ManyToOne thay vì UUID thuần.
---   RESTRICT an toàn vì `customers` chỉ bị XOÁ MỀM — dòng dữ liệu không bao
+--   RESTRICT an toàn vì `customers` chỉ bị XOÁ MỀM - dòng dữ liệu không bao
 --   giờ bị xoá cứng nên FK này thực tế không bao giờ kích hoạt.
 
 -- 1. Ghi nhận khách hàng tại từng lần tiếp nhận.
@@ -42,7 +42,7 @@ ALTER TABLE `vehicle_service_histories`
 --
 --    KHÔNG backfill customer_id từ vehicles.customer_id: dữ liệu demo đã được
 --    xoá trước khi migration này chạy, nên không có dòng lịch sử nào để giữ.
---    Dù có dữ liệu thì cũng không nên tự động chuyển — CUSTOMER_VEHICLE... §5
+--    Dù có dữ liệu thì cũng không nên tự động chuyển - CUSTOMER_VEHICLE... §5
 --    nói rõ không chuyển khi chưa xác minh dữ liệu cũ thể hiện "khách của
 --    lần tiếp nhận" chứ không phải "chủ sở hữu".
 ALTER TABLE `vehicles`
@@ -54,13 +54,13 @@ ALTER TABLE `vehicles`
 -- 3. Dữ liệu mẫu bù lại (LOCAL DEVELOPMENT ONLY, cùng convention với V2).
 --
 -- Vì migration này bỏ `vehicles.customer_id`, V2 chạy TRƯỚC nên dữ liệu demo mà
--- V2 tạo ra không hề có `customer_id` trên lịch sử — cột đó lúc đó chưa tồn
+-- V2 tạo ra không hề có `customer_id` trên lịch sử - cột đó lúc đó chưa tồn
 -- tại. Mục 3 và 4 dưới đây ghi lại liên kết "ai mang xe đến" cho dữ liệu demo,
 -- đồng thời minh hoạ mô hình mới.
 --
 -- Liên kết được viết TAY, không suy ra bằng join `vehicles.customer_id` (cột đã
 -- bị drop): người viết dữ liệu demo tự quyết định ai là người mang xe tới
--- lần tiếp nhận đó. Đây đúng là điểm cốt lõi của thay đổi — cùng một xe có
+-- lần tiếp nhận đó. Đây đúng là điểm cốt lõi của thay đổi - cùng một xe có
 -- thể xuất hiện trong lịch sử của nhiều khách hàng khác nhau.
 
 -- 3a. Gắn khách hàng cho các bản ghi lịch sử mà V2 đã seed (idempotent):

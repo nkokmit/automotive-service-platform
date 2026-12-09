@@ -1,5 +1,5 @@
 /**
- * RequireAuth — bảo vệ route cần đăng nhập.
+ * RequireAuth - bảo vệ route cần đăng nhập.
  *
  * Cách hoạt động:
  *  1. Đọc token trong localStorage. Không có → chuyển hướng `/login` ngay.

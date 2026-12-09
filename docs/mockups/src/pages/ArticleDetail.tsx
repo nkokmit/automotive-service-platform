@@ -238,7 +238,7 @@ export default function ArticleDetail() {
               </div>
             </article>
 
-          {/* Sidebar — TOC + related */}
+          {/* Sidebar - TOC + related */}
           <aside className="space-y-6">
             {/* TOC */}
             {toc.length > 1 && (
@@ -388,7 +388,7 @@ function SectionRenderer({ section }: { section: ArticleSection }) {
           </p>
           {section.cite && (
             <cite className="block mt-2 text-xs text-ink-muted not-italic">
-              — {section.cite}
+              - {section.cite}
             </cite>
           )}
         </blockquote>

@@ -41,7 +41,7 @@ public class WorkOrderCompletionTransaction {
      * Hoàn thành Work Order theo luồng chuẩn.
      *
      * <p>Bắt buộc mọi service line đã COMPLETED hoặc REJECTED và mọi part line
-     * đã được quyết định — nếu không, trả lỗi 409.
+     * đã được quyết định - nếu không, trả lỗi 409.
      */
     @Transactional
     public void complete(UUID workOrderId, UUID changedBy) {
@@ -182,7 +182,7 @@ public class WorkOrderCompletionTransaction {
      * Bỏ các dòng phụ tùng chưa được quyết định để không còn chờ giữ kho.
      *
      * <p>Các dòng đang giữ chỗ ({@code RESERVED} / {@code PARTIALLY_RESERVED})
-     * được giữ lại — chúng sẽ được giải phóng bằng
+     * được giữ lại - chúng sẽ được giải phóng bằng
      * {@link WorkOrderPartTransaction#releaseOutstandingParts} sau khi phiếu
      * chuyển sang COMPLETED.
      */

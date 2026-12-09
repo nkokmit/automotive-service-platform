@@ -172,7 +172,7 @@ const frontendRaw = []; // { file, httpMethod, path }
 /**
  * Client call trong frontend.
  *
- * Lưu ý: generic type có thể lồng nhau — `client.requestPage<PageResponse<PermissionResponse>>(`.
+ * Lưu ý: generic type có thể lồng nhau - `client.requestPage<PageResponse<PermissionResponse>>(`.
  * Vì vậy phần generic phải cân bằng dấu `<` / `>`, không dùng `[^>]*`.
  */
 const CALL_RE =
@@ -190,7 +190,7 @@ function extractFirstPath(text) {
 /**
  * Gom vùng lệnh gọi: từ dòng `i` cho tới khi ngoặc ngoài cùng đóng lại.
  *
- * Phải BỎ QUA dấu `(` / `)` nằm trong chuỗi string — ví dụ
+ * Phải BỎ QUA dấu `(` / `)` nằm trong chuỗi string - ví dụ
  * `` `/api/staff/availability?${qs.toString()}` `` chứa `toString()` làm
  * lệch số ngoặc nếu đếm mù.
  */
@@ -271,13 +271,13 @@ for (const file of frontFiles) {
  *
  * Cần xử lý interpolation **lồng nhau**: ví dụ
  *   `/api/work-order-service-lines/me${status ? `?status=${status}` : ""}`
- * có `${` chứa `${` bên trong — regex `\$\{[^}]*\}` đơn giản sẽ cắt sai.
+ * có `${` chứa `${` bên trong - regex `\$\{[^}]*\}` đơn giản sẽ cắt sai.
  */
 function normalizePath(p) {
   // Bỏ query string (dấu ? đầu tiên ngoài interpolation)
   let s = p;
 
-  // Thay interpolation lồng nhau bằng :p — quét từ trái sang, đếm cân bằng {}
+  // Thay interpolation lồng nhau bằng :p - quét từ trái sang, đếm cân bằng {}
   let out = "";
   let i = 0;
   while (i < s.length) {
@@ -355,7 +355,7 @@ for (const b of backendUnique.values()) {
  * Vấn đề: `/api/users/me` khớp cả regex của `/api/users/{id}` (vì `[^/]+`
  * khớp "me"). Nếu chỉ "first match wins" thì `/api/users/me` bị nuốt mất.
  *
- * Giải pháp: chấm điểm — mỗi segment LITERAL của backend khớp chính xác được
+ * Giải pháp: chấm điểm - mỗi segment LITERAL của backend khớp chính xác được
  * điểm cao hơn segment placeholder. Sau đó lấy ứng viên điểm cao nhất.
  */
 function pathSegments(p) {
@@ -432,7 +432,7 @@ for (const g of gaps) {
 }
 
 console.log("=".repeat(78));
-console.log("GAP ANALYSIS — backend endpoints chưa được frontend gọi");
+console.log("GAP ANALYSIS - backend endpoints chưa được frontend gọi");
 console.log("=".repeat(78));
 console.log();
 console.log(`Tổng endpoint backend (unique method+path): ${backendUnique.size}`);

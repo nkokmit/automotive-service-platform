@@ -8,10 +8,10 @@
 
 | Câu hỏi của bạn | Trạng thái |
 |---|---|
-| Backend có biết **nhân viên có ca rảnh** không? | ✅ **Có** — `staff-service` tổng hợp lịch, `booking-service` dùng sweep-line kiểm tra sức chứa khi đặt lịch |
-| Backend có **kết nối** phần ca rảnh với **phiếu sửa chữa** không? | ❌ **KHÔNG** — `work-order-service` khi phân công **không** kiểm tra ca làm việc, cũng **không** kiểm tra xung đột giờ |
-| 1 nhân viên có thể làm nhiều phiếu cùng lúc không? | ⚠️ **Có, và không có quy luật gì cả** — đã kiểm chứng thực tế bên dưới |
-| Frontend đã kết nối? | ⚠️ **Một nửa** — có màn hình lịch trình & tra cứu NV rảnh, nhưng **màn hình phân công không dùng** dữ liệu rảnh |
+| Backend có biết **nhân viên có ca rảnh** không? | ✅ **Có** - `staff-service` tổng hợp lịch, `booking-service` dùng sweep-line kiểm tra sức chứa khi đặt lịch |
+| Backend có **kết nối** phần ca rảnh với **phiếu sửa chữa** không? | ❌ **KHÔNG** - `work-order-service` khi phân công **không** kiểm tra ca làm việc, cũng **không** kiểm tra xung đột giờ |
+| 1 nhân viên có thể làm nhiều phiếu cùng lúc không? | ⚠️ **Có, và không có quy luật gì cả** - đã kiểm chứng thực tế bên dưới |
+| Frontend đã kết nối? | ⚠️ **Một nửa** - có màn hình lịch trình & tra cứu NV rảnh, nhưng **màn hình phân công không dùng** dữ liệu rảnh |
 
 **Nói ngắn gọn:** phần "lịch trình / ca làm việc" đã làm khá đầy đủ ở `staff-service` và đã có UI. Nhưng **mối liên kết giữa lịch trình và việc phân công thợ trong phiếu sửa chữa thì chưa tồn tại**. Đây là một khoảng trống thật, không phải chỉ là thiếu dữ liệu demo.
 
@@ -19,7 +19,7 @@
 
 ## 2. Những gì ĐÃ có (và dùng được)
 
-### 2.1 `staff-service` — nguồn sự thật về lịch trình
+### 2.1 `staff-service` - nguồn sự thật về lịch trình
 
 Đã có đầy đủ 3 tầng dữ liệu:
 
@@ -44,7 +44,7 @@ Tổng hợp thành lịch thực tế tại `StaffScheduleAggregationServiceImp
 
 > Lưu ý: `/api/staff/availability` chỉ kiểm tra **có phải ca làm việc hay không**, **KHÔNG** trừ các việc đã được giao/phân công. Đây là điểm mấu chốt.
 
-### 2.2 `booking-service` — kiểm tra sức chứa (sweep-line)
+### 2.2 `booking-service` - kiểm tra sức chứa (sweep-line)
 
 Đây là phần **đáng chú ý nhất** trong hệ thống. Khi khách đặt lịch, booking-service:
 
@@ -58,7 +58,7 @@ Tổng hợp thành lịch thực tế tại `StaffScheduleAggregationServiceImp
 
 **Nghĩa là:** khi *đặt lịch*, hệ thống **có** chặn trường hợp xưởng không đủ thợ. Rất tốt.
 
-### 2.3 `work-order-service` — phân công thợ (rất mỏng)
+### 2.3 `work-order-service` - phân công thợ (rất mỏng)
 
 Endpoint: `PATCH /api/work-order-service-lines/{serviceLineId}/assign` (`WorkOrderServiceLineController`)
 
@@ -100,7 +100,7 @@ Một Service Line
 Một Primary Mechanic
 ```
 
-> *"Do not introduce scheduling rules."* — trong `backend/automotive-ai-context/SERVICES/work-order-service.md` dòng 130.
+> *"Do not introduce scheduling rules."* - trong `backend/automotive-ai-context/SERVICES/work-order-service.md` dòng 130.
 
 ---
 
@@ -122,7 +122,7 @@ NV-TV01  Vo Thi Tu Van 01    ← ca sáng
 
 Đúng như thiết kế: NV chỉ làm ca chiều (KT03), ca tối (KT06) **không** xuất hiện.
 
-### 3.2 ❌ Một thợ bị gán cho 2 phiếu cùng lúc — không bị chặn
+### 3.2 ❌ Một thợ bị gán cho 2 phiếu cùng lúc - không bị chặn
 
 Tôi gán `NV-KT01` vào **2 service line thuộc 2 phiếu khác nhau**, cả hai đều `IN_PROGRESS`:
 
@@ -133,7 +133,7 @@ f01dbd9a-...-165ea  Can bang nhanh xe          APPROVED  → a2000000-...-0001 (
 
 **Cả 2 lệnh đều trả HTTP 200.** Không có cảnh báo, không có lỗi 409.
 
-### 3.3 ❌ Tư vấn viên (không phải thợ) cũng được gán — không bị chặn
+### 3.3 ❌ Tư vấn viên (không phải thợ) cũng được gán - không bị chặn
 
 Tôi gán `NV-TV01` (position = *"Tu van vien"*) vào một dòng dịch vụ:
 
@@ -143,7 +143,7 @@ f01dbd9a-...-165ea  Can bang nhanh xe  →  NV-TV01 (Tu van vien)
 
 **HTTP 200.** Backend chỉ kiểm tra "nhân viên có hoạt động hay không", **không** kiểm tra chức vụ có phải kỹ thuật viên hay không.
 
-### 3.4 ❌ Gán thợ ngoài ca làm việc — không bị chặn
+### 3.4 ❌ Gán thợ ngoài ca làm việc - không bị chặn
 
 Backend **không** hề gọi `staff-service` để tra lịch khi phân công. `StaffServiceClient` chỉ có 2 method:
 
@@ -163,9 +163,9 @@ Không có `getGarageSchedule` / `getAvailability`. Nghĩa là **gán thợ đan
 
 | Màn hình | Route | Trạng thái |
 |---|---|---|
-| Danh sách NV | `/admin/staff` | ✅ `AdminStaff.tsx` — CRUD đầy đủ |
-| Lịch trình 1 NV | `/admin/staff/:staffId/schedule` | ✅ `AdminStaffSchedule.tsx` — lịch lặp lại, nghỉ, ngoại lệ, lịch tổng hợp |
-| Lịch trình cả xưởng + tra cứu NV rảnh | `/admin/schedule` | ✅ `AdminScheduleBoard.tsx` — có ô "Tra cứu nhân viên rảnh" |
+| Danh sách NV | `/admin/staff` | ✅ `AdminStaff.tsx` - CRUD đầy đủ |
+| Lịch trình 1 NV | `/admin/staff/:staffId/schedule` | ✅ `AdminStaffSchedule.tsx` - lịch lặp lại, nghỉ, ngoại lệ, lịch tổng hợp |
+| Lịch trình cả xưởng + tra cứu NV rảnh | `/admin/schedule` | ✅ `AdminScheduleBoard.tsx` - có ô "Tra cứu nhân viên rảnh" |
 | Ca làm việc | `/admin/work-shifts` | ✅ `AdminWorkShifts.tsx` |
 | **Phân công thợ trong phiếu** | `/admin/work-orders` → chi tiết phiếu | ⚠️ **Có, nhưng "mù"** |
 
@@ -197,7 +197,7 @@ Dropdown chỉ liệt kê NV có chức vụ khớp từ khoá. **Không có:**
 
 ## 5. Khoảng trống cần vá (đề xuất)
 
-### 5.1 Backend — `work-order-service`
+### 5.1 Backend - `work-order-service`
 
 **A. Thêm kiểm tra ca làm việc khi phân công** (ưu tiên cao, giá trị cao nhất)
 
@@ -209,7 +209,7 @@ ServiceApiResponse<List<StaffScheduleContract>> getGarageSchedule(@RequestParam 
 ```
 
 Rồi trong `WorkOrderServiceLineTransaction.assign()`:
-1. Lấy `booking.startAt` / `endAt` của phiếu (qua `BookingClient` — `BookingContract` đã có sẵn `startAt`/`endAt`)
+1. Lấy `booking.startAt` / `endAt` của phiếu (qua `BookingClient` - `BookingContract` đã có sẵn `startAt`/`endAt`)
 2. Gọi `staff-service` lấy lịch xưởng trong ngày đó
 3. Nếu NV không có khoảng ca phủ hết `booking.startAt → booking.endAt` → trả `409 STAFF_SCHEDULE_CONFLICT`
 
@@ -247,7 +247,7 @@ CREATE TABLE work_order_service_line_technicians (
 
 ### 5.3 Đồng bộ giữa các service
 
-Hiện `booking-service` đã có `CapacitySweepLineCalculator` rất tốt. **Nên tái sử dụng** logic đó cho `work-order-service` thay vì viết mới — hoặc tốt hơn: **đưa `capacity` module xuống thành lib dùng chung**.
+Hiện `booking-service` đã có `CapacitySweepLineCalculator` rất tốt. **Nên tái sử dụng** logic đó cho `work-order-service` thay vì viết mới - hoặc tốt hơn: **đưa `capacity` module xuống thành lib dùng chung**.
 
 ---
 
@@ -300,16 +300,16 @@ docker exec -i automotive-service-platform-mysql-1 mysql -uroot -pRoot@123456 \
 | Đăng nhập làm thợ | `kt01` / `Admin@123` → `/admin/work-orders/mine` |
 
 ### Lưu ý về múi giờ
-Server dùng `SCHEDULE_ZONE_ID=Asia/Ho_Chi_Minh`, MySQL chạy `SYSTEM` (UTC). Ca 08:00 VN được trả về frontend dạng `2026-12-01T01:00:00Z`. Đây là hành vi **đúng** — `AdminScheduleBoard` đã tự quy đổi sang giờ local khi hiển thị.
+Server dùng `SCHEDULE_ZONE_ID=Asia/Ho_Chi_Minh`, MySQL chạy `SYSTEM` (UTC). Ca 08:00 VN được trả về frontend dạng `2026-12-01T01:00:00Z`. Đây là hành vi **đúng** - `AdminScheduleBoard` đã tự quy đổi sang giờ local khi hiển thị.
 
 ---
 
 ## 7. Đề xuất thứ tự ưu tiên
 
-1. **Ưu tiên 1** — Chặn gán thợ ngoài ca làm việc (5.1-A) + cảnh báo bận (5.1-B).
+1. **Ưu tiên 1** - Chặn gán thợ ngoài ca làm việc (5.1-A) + cảnh báo bận (5.1-B).
    Đây là thứ bạn cần nhất: hiện tại hệ thống cho phép sắp xếp thợ vào ca họ **không đi làm**.
-2. **Ưu tiên 2** — Chặn gán người không phải thợ (5.1-C). Rẻ, 1 field + 1 check.
-3. **Ưu tiên 3** — Hỗ trợ nhiều thợ / `requiredTechs` (5.1-D + 5.2). Đây là thay đổi schema lớn nhất.
-4. **Ưu tiên 4** — Frontend hiển thị workload + lọc NV rảnh (5.2).
+2. **Ưu tiên 2** - Chặn gán người không phải thợ (5.1-C). Rẻ, 1 field + 1 check.
+3. **Ưu tiên 3** - Hỗ trợ nhiều thợ / `requiredTechs` (5.1-D + 5.2). Đây là thay đổi schema lớn nhất.
+4. **Ưu tiên 4** - Frontend hiển thị workload + lọc NV rảnh (5.2).
 
 > **Lưu ý về mô hình nghiệp vụ:** hiện tại `booking-service` coi sức chứa là **ước tính** ("đây là mô hình ước tính để đặt lịch, không phải cam kết… Việc phân công và lập kế hoạch sửa chữa thực tế thuộc quy trình Work Order"). Nếu bạn muốn `work-order-service` kiểm tra nghiêm ngặt, cần quyết định rõ: **lịch trình là ràng buộc cứng (hard constraint) hay chỉ là cảnh báo mềm (soft warning)?** Tôi khuyến nghị: **cứng với ca làm việc** (không thể gán thợ đang nghỉ), **mềm với xung đột giữa các phiếu** (cho phép gán nhưng cảnh báo), vì nếu cứng cả hai thì việc gán sẽ rất khó trong thực tế xưởng.

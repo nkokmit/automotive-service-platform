@@ -37,9 +37,9 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   CARD: "Thẻ",
 };
 
-/** Định dạng ISO-8601 sang ngày giờ kiểu Việt Nam; trả về "—" nếu thiếu. */
+/** Định dạng ISO-8601 sang ngày giờ kiểu Việt Nam; trả về "-" nếu thiếu. */
 export function fmtDate(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Date(iso).toLocaleString("vi-VN", {
       day: "2-digit",

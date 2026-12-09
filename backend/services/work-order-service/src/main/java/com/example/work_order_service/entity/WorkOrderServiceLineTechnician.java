@@ -37,7 +37,7 @@ public class WorkOrderServiceLineTechnician {
     private WorkOrderServiceLineTechnicianId id;
 
     /**
-     * Dòng dịch vụ được phân công. Chỉ dùng để điều hướng trong JPQL — khóa
+     * Dòng dịch vụ được phân công. Chỉ dùng để điều hướng trong JPQL - khóa
      * thật nằm ở {@link #id}.
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

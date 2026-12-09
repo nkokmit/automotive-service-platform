@@ -59,7 +59,7 @@ export default function Profile() {
   const [params, setParams] = useSearchParams();
   const t = useToast();
 
-  // Active tab — lấy từ URL hoặc mặc định "info"
+  // Active tab - lấy từ URL hoặc mặc định "info"
   const activeTab = (params.get("tab") as TabId) || "info";
 
   const setTab = (id: TabId) => {
@@ -357,7 +357,7 @@ function InfoTab() {
         </div>
       </Card>
 
-      {/* Sidebar — security, tier, quick links */}
+      {/* Sidebar - security, tier, quick links */}
       <div className="space-y-4">
         <Card>
           <div className="p-5">

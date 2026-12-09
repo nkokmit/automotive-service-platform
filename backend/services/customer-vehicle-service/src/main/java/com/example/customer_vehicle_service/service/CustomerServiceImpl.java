@@ -132,19 +132,19 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public void deleteCustomer(UUID id) {
-        // Dùng native query để bypass @SQLRestriction — idempotent nếu đã xoá trước đó.
+        // Dùng native query để bypass @SQLRestriction - idempotent nếu đã xoá trước đó.
         // `id.toString()` vì native query bind UUID thành binary 16 byte, không khớp cột varchar(36).
         Customer customer = customerRepository.findByIdRaw(id.toString())
                 .orElseThrow(() -> new CustomerNotFoundException("Không tìm thấy khách hàng với id: " + id));
 
         if (customer.getDeletedAt() != null) {
-            log.info("Khách hàng {} đã được xoá trước đó — bỏ qua (idempotent)", id);
+            log.info("Khách hàng {} đã được xoá trước đó - bỏ qua (idempotent)", id);
             return;
         }
 
         // Cố ý KHÔNG kiểm tra "còn xe hoạt động" nữa: xe không thuộc về khách hàng
         // nữa nên không có khái niệm xe của khách hàng này. Việc một khách từng
-        // mang xe tới không ngăn được việc xoá hồ sơ — dữ liệu lịch sử được
+        // mang xe tới không ngăn được việc xoá hồ sơ - dữ liệu lịch sử được
         // giữ nguyên để audit, và đây là bản ghi của một sự kiện đã xảy ra, không
         // phải tài sản đang vận hành.
         customer.setDeletedAt(Instant.now());
@@ -167,7 +167,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     /**
-     * Chặn gắn một tài khoản đã thuộc hồ sơ khác — kể cả hồ sơ đã xoá mềm,
+     * Chặn gắn một tài khoản đã thuộc hồ sơ khác - kể cả hồ sơ đã xoá mềm,
      * khớp với ràng buộc {@code uk_customers_user_id}.
      *
      * <p>Chỉ cần exists check: {@link #updateCustomer} chỉ gọi hàm này khi

@@ -1,5 +1,5 @@
 /**
- * AdminWorkOrderDetail — chi tiết phiếu sửa chữa + vòng đời estimate.
+ * AdminWorkOrderDetail - chi tiết phiếu sửa chữa + vòng đời estimate.
  *
  * Nguồn dữ liệu (work-order-service):
  *  - GET    /api/work-orders/{id}                     → chi tiết phiếu
@@ -141,12 +141,12 @@ const PART_STATUS_LABEL: Record<WorkOrderPartStatus, string> = {
 };
 
 function fmtMoney(n: number | null | undefined): string {
-  if (n == null) return "—";
+  if (n == null) return "-";
   return `${n.toLocaleString("vi-VN")}đ`;
 }
 
 function fmtTime(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Date(iso).toLocaleString("vi-VN", {
       day: "2-digit",
@@ -186,7 +186,7 @@ export default function AdminWorkOrderDetail({
   const [estimate, setEstimate] = useState<EstimateResponse | null>(null);
   const [estimateLoading, setEstimateLoading] = useState(false);
 
-  // Quyền — lấy từ claim `authorities` của access token.
+  // Quyền - lấy từ claim `authorities` của access token.
   const can = useCallback(
     (authority: string) => hasTokenAuthority(authority),
     [],
@@ -405,7 +405,7 @@ export default function AdminWorkOrderDetail({
           </InfoBox>
           <InfoBox label="Khách hàng">
             <div className="font-semibold text-xs">
-              {order.customer?.fullName ?? "—"}
+              {order.customer?.fullName ?? "-"}
             </div>
             <div className="text-[11px] text-ink-muted">
               {order.customer?.phone ?? ""}
@@ -415,8 +415,8 @@ export default function AdminWorkOrderDetail({
             <div className="font-semibold text-xs">
               {order.vehicle
                 ? `${order.vehicle.make ?? ""} ${order.vehicle.model ?? ""}`.trim() ||
-                  "—"
-                : "—"}
+                  "-"
+                : "-"}
             </div>
             <div className="text-[11px] text-ink-muted font-mono">
               {order.vehicle?.licensePlate ?? ""}
@@ -426,7 +426,7 @@ export default function AdminWorkOrderDetail({
             <div className="font-semibold text-xs">
               {order.odometerIn != null
                 ? `${order.odometerIn.toLocaleString("vi-VN")} km`
-                : "—"}
+                : "-"}
             </div>
             {order.odometerOut != null && (
               <div className="text-[11px] text-ink-muted">
@@ -702,7 +702,7 @@ export default function AdminWorkOrderDetail({
                     {fmtTime(h.createdAt)}
                   </span>
                   <span className="text-ink">
-                    {h.statusFrom ?? "—"} → <strong>{h.statusTo}</strong>
+                    {h.statusFrom ?? "-"} → <strong>{h.statusTo}</strong>
                   </span>
                   {h.note && (
                     <span className="text-ink-muted">({h.note})</span>
@@ -756,7 +756,7 @@ function EstimatePanel({
   // Tư vấn viên đánh dấu hoàn thành hạng mục thay kỹ thuật viên.
   const canCompleteLine = can("SERVICE_LINE_COMPLETE_FORCE");
   // Báo giá chỉ xoá được khi khách chưa quyết định (DRAFT / PENDING_APPROVAL).
-  // Báo giá ban đầu đã dùng để sửa xe thì backend sẽ từ chối — nên ẩn nút
+  // Báo giá ban đầu đã dùng để sửa xe thì backend sẽ từ chối - nên ẩn nút
   // cho trường hợp đó để tránh bấm nhầm.
   const deletable =
     can("ESTIMATE_DELETE") &&
@@ -894,7 +894,7 @@ function EstimatePanel({
               >
                 <div className="min-w-0">
                   <div className="font-medium text-sm truncate">
-                    {line.snapshotName ?? "—"}
+                    {line.snapshotName ?? "-"}
                   </div>
                   <div className="text-[11px] text-ink-muted">
                     {line.durationMinutes ?? 0} phút ·{" "}
@@ -1002,10 +1002,10 @@ function EstimatePanel({
               >
                 <div className="min-w-0">
                   <div className="font-medium text-sm truncate">
-                    {line.snapshotName ?? "—"}
+                    {line.snapshotName ?? "-"}
                   </div>
                   <div className="text-[11px] text-ink-muted font-mono">
-                    {line.snapshotSku ?? "—"} · yêu cầu {line.requestedQuantity}{" "}
+                    {line.snapshotSku ?? "-"} · yêu cầu {line.requestedQuantity}{" "}
                     {line.snapshotUnit ?? ""} · giữ {line.reservedQuantity} · xuất{" "}
                     {line.issuedQuantity}
                   </div>
@@ -1094,7 +1094,7 @@ function EstimatePanel({
         )}
       </div>
 
-      {/* Phân công & xuất kho — chỉ khi Work Order IN_PROGRESS */}
+      {/* Phân công & xuất kho - chỉ khi Work Order IN_PROGRESS */}
       {workOrder.status === "IN_PROGRESS" && (
         <ServiceLineOps
           estimate={estimate}
@@ -1401,7 +1401,7 @@ function DecisionForm({
     <div className="w-full border border-ink/8 rounded-lg p-3 bg-white">
       <p className="text-xs text-ink-muted mb-2">
         Quyết định của khách cho từng hạng mục. Phải quyết định tất cả{" "}
-        {pendingItems.length} hạng mục còn chờ — nếu bỏ sót, báo giá giữ nguyên
+        {pendingItems.length} hạng mục còn chờ - nếu bỏ sót, báo giá giữ nguyên
         trạng thái chờ duyệt.
       </p>
       <div className="space-y-1.5 max-h-56 overflow-y-auto">
@@ -1518,7 +1518,7 @@ function ServiceLineOps({
   /**
    * Tải danh sách thợ rảnh cho từng dòng đang cần phân công.
    *
-   * Chỉ gọi cho dòng `APPROVED` chưa có thợ — dòng đã gán thì hiển thị nhóm
+   * Chỉ gọi cho dòng `APPROVED` chưa có thợ - dòng đã gán thì hiển thị nhóm
    * thợ hiện tại, không cần danh sách rảnh.
    */
   useEffect(() => {
@@ -1556,7 +1556,7 @@ function ServiceLineOps({
   /** Tên hiển thị của một kỹ thuật viên, ưu tiên họ tên rồi mã nhân viên. */
   const staffLabel = useCallback(
     (staffId: string | null | undefined) => {
-      if (!staffId) return "—";
+      if (!staffId) return "-";
       const found = staff.find((s) => s.id === staffId);
       if (!found) return staffId.slice(0, 8) + "…";
       return found.fullName || found.employeeCode || staffId.slice(0, 8);
@@ -1656,7 +1656,7 @@ function ServiceLineOps({
                                 value={o.staffId}
                                 disabled
                               >
-                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} —{" "}
+                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} -{" "}
                                 {o.unavailableReason}
                               </option>
                             ))}

@@ -54,13 +54,13 @@ export const authApi = {
 
   /**
    * Đăng xuất. Backend cần Bearer token để revoke refresh token.
-   * Dù thất bại vẫn xoá token cục bộ — nếu không, user bị kẹt ở trạng thái đã đăng nhập giả.
+   * Dù thất bại vẫn xoá token cục bộ - nếu không, user bị kẹt ở trạng thái đã đăng nhập giả.
    */
   async logout(): Promise<void> {
     try {
       await client.request<void>("/api/auth/logout", { method: "POST" });
     } catch {
-      /* ignore — vẫn phải clear phiên cục bộ */
+      /* ignore - vẫn phải clear phiên cục bộ */
     } finally {
       clearTokens();
     }
@@ -71,7 +71,7 @@ export const authApi = {
     return client.request<UserResponse>("/api/users/me");
   },
 
-  /** Đã có token chưa — dùng cho guard nhanh, không cần gọi mạng. */
+  /** Đã có token chưa - dùng cho guard nhanh, không cần gọi mạng. */
   hasToken(): boolean {
     return getAccessToken() !== null;
   },

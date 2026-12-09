@@ -29,7 +29,7 @@ export function getPartDiscountPercent(p: CatalogPart): number {
 /**
  * ISO date → "dd/MM/yyyy" theo kiểu Việt Nam.
  *
- * Trả về nguyên chuỗi gốc nếu ngày không parse được — hiển thị chuỗi gốc
+ * Trả về nguyên chuỗi gốc nếu ngày không parse được - hiển thị chuỗi gốc
  * an toàn hơn việc render "Invalid Date".
  */
 export function formatDateVN(iso: string | null | undefined): string {

@@ -3,7 +3,7 @@
  *
  * Chay: node scripts/seed-payment-demo.mjs
  *
- * Muc dich: dua he thong ve trang thai "san sang de test thanh toan" —
+ * Muc dich: dua he thong ve trang thai "san sang de test thanh toan" -
  *   1. Tao lich hen (booking) cho khach hang
  *   2. Check-in tai xuong
  *   3. Tao Work Order tu booking
@@ -176,7 +176,7 @@ console.log(`       xe    : ${vehicle.licensePlate} (${vehicle.make} ${vehicle.m
 
 // -- 2. Chon dich vu ---------------------------------------------------------
 console.log("\n[2] Chon dich vu");
-// Uu tien dich vu can IT KY THUAT VIEN (required_techs = 1) — neu chon
+// Uu tien dich vu can IT KY THUAT VIEN (required_techs = 1) - neu chon
 // dich vu can 2+ ky thuat vien se khong co slot trong (suc chua xuong theo
 // lich ca cua nhan vien).
 const services = rowsOf(
@@ -242,14 +242,14 @@ if (process.env.BOOKING_ID) {
 // -- 4. Check-in -------------------------------------------------------------
 console.log("\n[4] Chuyen lich hen sang CHECKED_IN");
 if (booking.status === "CHECKED_IN") {
-  console.log("       booking da CHECKED_IN — bo qua");
+  console.log("       booking da CHECKED_IN - bo qua");
 } else {
   await call(
     "PATCH",
     `/api/staff/bookings/${booking.id}/status`,
     { status: "CONFIRMED", reason: "Xac nhan qua mang" },
   );
-  // CHECKED_IN khong dat truc tiep qua PATCH /status — phai dung
+  // CHECKED_IN khong dat truc tiep qua PATCH /status - phai dung
   // endpoint tiep nhan xe (check-in) rieng.
   await call("POST", `/api/staff/bookings/${booking.id}/check-in`, {
     vehicleId: vehicle.id,
@@ -274,7 +274,7 @@ const woNow = await call("GET", `/api/work-orders/${workOrder.id}`);
 let estimateId = null;
 
 // Work Order co the da co san (idempotent theo bookingId) va da o trang thai
-// IN_PROGRESS/PENDING_PAYMENT — khi do khong tao lai Estimate.
+// IN_PROGRESS/PENDING_PAYMENT - khi do khong tao lai Estimate.
 if (["CREATED"].includes(woNow.status)) {
   await call("POST", `/api/work-orders/${workOrder.id}/start-diagnosis`);
   const estimate = await call("POST", `/api/work-orders/${workOrder.id}/estimates`, {
@@ -318,7 +318,7 @@ if (["CREATED"].includes(woNow.status)) {
     }
   } else {
     console.log(
-      `       Work Order da o ${woNow.status} — dung estimate san: ${target?.code ?? target?.id ?? "khong co"}`,
+      `       Work Order da o ${woNow.status} - dung estimate san: ${target?.code ?? target?.id ?? "khong co"}`,
     );
   }
 }
@@ -354,7 +354,7 @@ if (estimateId) {
 console.log("\n[8] Hoan thanh Work Order -> PENDING_PAYMENT");
 const woBefore = await call("GET", `/api/work-orders/${workOrder.id}`);
 if (woBefore.status === "PENDING_PAYMENT" || woBefore.status === "CLOSED") {
-  console.log(`       Work Order da o ${woBefore.status} — bo qua`);
+  console.log(`       Work Order da o ${woBefore.status} - bo qua`);
 } else {
   await call("POST", `/api/work-orders/${workOrder.id}/complete`);
   console.log("       OK");

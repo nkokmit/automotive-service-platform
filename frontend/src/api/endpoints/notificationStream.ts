@@ -22,7 +22,7 @@ export interface NotificationStreamHandle {
  * chỉnh, hoặc rỗng nếu event trước vừa kết thúc đúng). Nếu lọc trước rồi
  * `pop()` thì sẽ lấy mất chính event hoàn chỉnh cuối cùng → mất event.
  *
- * @returns `[events, remainder]` — events là các block hoàn chỉnh, remainder là
+ * @returns `[events, remainder]` - events là các block hoàn chỉnh, remainder là
  *          chuỗi chưa hoàn chỉnh cần nối vào chunk tiếp theo.
  */
 function splitEvents(buffer: string): [string[], string] {
@@ -64,7 +64,7 @@ export function openNotificationStream(
   const run = async () => {
     const token = getAccessToken();
     if (!token) {
-      handlers.onError?.(new Error("Chưa đăng nhập — không thể mở stream thông báo"));
+      handlers.onError?.(new Error("Chưa đăng nhập - không thể mở stream thông báo"));
       return;
     }
 
@@ -105,7 +105,7 @@ export function openNotificationStream(
         const { done, value } = await reader.read();
         if (done) {
           // Stream bị đóng (hết hạn / server restart / mạng cắt). Báo lỗi để
-          // tầng trên retry — nếu không, stream sẽ chết âm thầm và badge không
+          // tầng trên retry - nếu không, stream sẽ chết âm thầm và badge không
           // còn cập nhật nữa.
           if (!closed) {
             handlers.onError?.(new Error("Luồng thông báo đã bị đóng"));
@@ -126,7 +126,7 @@ export function openNotificationStream(
           try {
             handlers.onNotification(JSON.parse(data) as NotificationSsePayload);
           } catch {
-            // Payload hỏng — bỏ qua event này, không làm sập cả stream.
+            // Payload hỏng - bỏ qua event này, không làm sập cả stream.
           }
         }
       }

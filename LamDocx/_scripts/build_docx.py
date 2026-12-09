@@ -1,5 +1,5 @@
 """
-Sinh file Word "Giao diện hệ thống" cho đồ án — khớp định dạng với `chuong 3.docx`.
+Sinh file Word "Giao diện hệ thống" cho đồ án - khớp định dạng với `chuong 3.docx`.
 
 Cách dùng:
     python LamDocx/_scripts/build_docx.py
@@ -113,7 +113,7 @@ def add_body(doc, text, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=BODY_SIZE,
 
 
 def add_caption(doc, text):
-    """Chú thích hình: canh giữa, in nghiêng — giống `chuong 3.docx`."""
+    """Chú thích hình: canh giữa, in nghiêng - giống `chuong 3.docx`."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pf = p.paragraph_format
@@ -221,7 +221,7 @@ def shade(cell, hexcolor):
 
 
 def add_page_number_footer(doc):
-    """Footer: 'Trang X' — khớp tài liệu gốc."""
+    """Footer: 'Trang X' - khớp tài liệu gốc."""
     sec = doc.sections[0]
     footer = sec.footer
     p = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
@@ -304,8 +304,8 @@ def build():
             ["3", "Khách hàng", "Chi tiết dịch vụ", "/services/:slug"],
             ["4", "Khách hàng", "Đặt lịch sửa chữa", "/booking"],
             ["5", "Khách hàng", "Tìm kiếm", "/search"],
-            ["6", "Khách hàng", "Tin tức — danh sách", "/news"],
-            ["7", "Khách hàng", "Tin tức — chi tiết bài viết", "/news/:slug"],
+            ["6", "Khách hàng", "Tin tức - danh sách", "/news"],
+            ["7", "Khách hàng", "Tin tức - chi tiết bài viết", "/news/:slug"],
             ["8", "AI", "Phân tích hư hỏng từ ảnh", "/ai/damage"],
             ["9", "AI", "Trợ lý AI (chat)", "/ai/assistant"],
             ["10", "Tài khoản", "Đăng nhập", "/login"],
@@ -339,7 +339,7 @@ def build():
     )
 
     # ═════════════════════════════════════════════════════════════════════
-    # PHẦN 1 — GIAO DIỆN KHÁCH HÀNG
+    # PHẦN 1 - GIAO DIỆN KHÁCH HÀNG
     # ═════════════════════════════════════════════════════════════════════
     doc.add_page_break()
     doc.add_heading("Giao diện khách hàng (Storefront)", level=2)
@@ -449,7 +449,7 @@ def build():
     add_image(doc, img("11-not-found"), f"Hình {next_fig()}. Giao diện trang không tồn tại (404)")
 
     # ═════════════════════════════════════════════════════════════════════
-    # PHẦN 2 — ĐĂNG NHẬP / ĐĂNG KÝ / HỒ SƠ
+    # PHẦN 2 - ĐĂNG NHẬP / ĐĂNG KÝ / HỒ SƠ
     # ═════════════════════════════════════════════════════════════════════
     doc.add_page_break()
     doc.add_heading("Giao diện đăng nhập, đăng ký và hồ sơ cá nhân", level=2)
@@ -476,7 +476,7 @@ def build():
     add_image(doc, img("60-profile"), f"Hình {next_fig()}. Giao diện hồ sơ cá nhân của người dùng")
 
     # ═════════════════════════════════════════════════════════════════════
-    # PHẦN 3 — ADMIN PANEL
+    # PHẦN 3 - ADMIN PANEL
     # ═════════════════════════════════════════════════════════════════════
     doc.add_page_break()
     doc.add_heading("Giao diện quản trị (Admin Panel)", level=2)
@@ -487,7 +487,7 @@ def build():
         "accordion, thanh trên cùng chứa ô tìm kiếm toàn hệ thống, nút quay về "
         "trang khách hàng, trung tâm thông báo và thông tin tài khoản. Giao diện "
         "tự ẩn các mục menu mà người dùng không có quyền truy cập, dựa trên danh "
-        "sách authority trong Access Token — cùng nguồn dữ liệu mà backend dùng "
+        "sách authority trong Access Token - cùng nguồn dữ liệu mà backend dùng "
         "để kiểm tra quyền, nhờ đó không xảy ra tình trạng hiển thị menu nhưng "
         "gọi API bị từ chối 403.",
         align=WD_ALIGN_PARAGRAPH.JUSTIFY,
@@ -518,7 +518,7 @@ def build():
     add_body(
         doc,
         "Cho phép quản trị viên khai báo danh mục dịch vụ (nhóm dịch vụ), định "
-        "giá, thời gian thực hiện và danh sách phụ tùng (BOM — Bill of Materials) "
+        "giá, thời gian thực hiện và danh sách phụ tùng (BOM - Bill of Materials) "
         "đi kèm cho từng dịch vụ. BOM quyết định những phụ tùng nào bị trừ kho "
         "khi thực hiện phiếu sửa chữa.",
         align=WD_ALIGN_PARAGRAPH.JUSTIFY,
@@ -538,7 +538,7 @@ def build():
     add_image(doc, img("23-admin-parts"), f"Hình {next_fig()}. Giao diện quản lý phụ tùng")
     add_image(doc, img("24-admin-suppliers"), f"Hình {next_fig()}. Giao diện quản lý nhà cung cấp")
     add_image(doc, img("25-admin-purchase-orders"), f"Hình {next_fig()}. Giao diện quản lý đơn nhập hàng")
-    add_image(doc, img("26-admin-inventory-transactions"), f"Hình {next_fig()}. Giao diện sổ kho — giao dịch tồn kho")
+    add_image(doc, img("26-admin-inventory-transactions"), f"Hình {next_fig()}. Giao diện sổ kho - giao dịch tồn kho")
 
     doc.add_heading("Quản lý vận hành xưởng", level=3)
     add_body(
@@ -557,7 +557,7 @@ def build():
             f"Hình {next_fig()}. Toàn cảnh danh sách lịch hẹn xưởng (phần {i}/3)",
             max_w=Cm(15.0),
         )
-    add_image(doc, img("70-admin-create-booking-modal"), f"Hình {next_fig()}. Giao diện tiếp nhận xe — thêm mới lịch hẹn xưởng")
+    add_image(doc, img("70-admin-create-booking-modal"), f"Hình {next_fig()}. Giao diện tiếp nhận xe - thêm mới lịch hẹn xưởng")
     add_body(
         doc,
         "Phiếu sửa chữa là hồ sơ theo dõi toàn bộ quá trình sửa chữa của một "
@@ -623,7 +623,7 @@ def build():
         "cho từng tài khoản dựa trên vai trò (Role). Hệ thống đảm bảo nguyên tắc "
         "bảo mật: mỗi nhân sự chỉ được phép thao tác trên các chức năng và dữ liệu "
         "nằm trong phạm vi trách nhiệm của mình. Mô hình phân quyền gồm ba thực "
-        "thể: Người dùng (User) — Vai trò (Role) — Quyền (Permission); mỗi vai trò "
+        "thể: Người dùng (User) - Vai trò (Role) - Quyền (Permission); mỗi vai trò "
         "gắn một tập quyền, mỗi quyền gắn với đúng một API phía backend. Nếu nhân "
         "viên đã có tài khoản, Quản trị viên có thể kích hoạt/khoá hoặc sửa thông "
         "tin tài khoản.",
@@ -659,7 +659,7 @@ def build():
     add_image(doc, img("42-admin-reports"), f"Hình {next_fig()}. Giao diện báo cáo và thống kê")
 
     # ═════════════════════════════════════════════════════════════════════
-    # PHẦN 4 — ĐẶC TẢ THIẾT KẾ GIAO DIỆN
+    # PHẦN 4 - ĐẶC TẢ THIẾT KẾ GIAO DIỆN
     # ═════════════════════════════════════════════════════════════════════
     doc.add_page_break()
     doc.add_heading("Đặc tả thiết kế giao diện", level=2)
@@ -702,11 +702,11 @@ def build():
     doc.add_heading("Cơ chế phân quyền hiển thị trên giao diện", level=3)
     add_body(
         doc,
-        "Giao diện không phải lớp bảo vệ bảo mật — backend vẫn là nơi thực thi "
+        "Giao diện không phải lớp bảo vệ bảo mật - backend vẫn là nơi thực thi "
         "thực sự các kiểm tra quyền. Tuy nhiên để trải nghiệm người dùng tốt, "
         "giao diện chủ động ẩn các chức năng mà người dùng không được phép sử "
-        "dụng. Nguồn dữ liệu là claim authorities trong Access Token (JWT) — cùng "
-        "nguồn với nơi backend kiểm tra @PreAuthorize — nên hiển thị luôn khớp với "
+        "dụng. Nguồn dữ liệu là claim authorities trong Access Token (JWT) - cùng "
+        "nguồn với nơi backend kiểm tra @PreAuthorize - nên hiển thị luôn khớp với "
         "quyền thực tế, không xảy ra tình trạng người dùng bấm nút rồi mới nhận "
         "lỗi 403. Danh sách quyền theo từng màn hình được khai báo tập trung tại "
         "file cấu hình adminAccess.ts.",

@@ -1,9 +1,9 @@
 /**
- * `AddVehicleModal` — modal thêm / sửa phương tiện, dùng chung.
+ * `AddVehicleModal` - modal thêm / sửa phương tiện, dùng chung.
  *
  * <p>Trước đây form này nằm riêng trong trang "Hồ sơ Xe & KH"
  * (`AdminCustomerVehicles.tsx`). Nhân viên xưởng gặp xe lạ khi tiếp nhận phải
- * quay lại trang đó để thêm — mất thời gian và dễ nhầm. Tách thành component
+ * quay lại trang đó để thêm - mất thời gian và dễ nhầm. Tách thành component
  * để màn "Lịch hẹn xưởng" mở được ngay tại chỗ.
  *
  * <p>Dùng cho cả 2 chế độ:
@@ -18,7 +18,7 @@ import { useToast } from "../../components/Toast";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import type { VehicleResponse } from "../../api/types";
 
-/** Giá trị mặc định của form — dùng chung cho cả 2 nơi mở modal. */
+/** Giá trị mặc định của form - dùng chung cho cả 2 nơi mở modal. */
 export function emptyVehicleForm(licensePlate = "") {
   return {
     licensePlate,
@@ -55,12 +55,12 @@ export function vehicleToForm(v: VehicleResponse): VehicleFormState {
 }
 
 export default function AddVehicleModal({
-  /** Xe đang sửa — bỏ trống nghĩa là thêm mới. */
+  /** Xe đang sửa - bỏ trống nghĩa là thêm mới. */
   vehicle,
   /** Biển số điền sẵn (VD: biển số của lịch hẹn đang tiếp nhận). */
   defaultLicensePlate = "",
   onClose,
-  /** Nhận về xe vừa tạo/cập nhật — parent dùng để chọn luôn xe đó. */
+  /** Nhận về xe vừa tạo/cập nhật - parent dùng để chọn luôn xe đó. */
   onCreated,
 }: {
   vehicle?: VehicleResponse | null;

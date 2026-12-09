@@ -1,7 +1,7 @@
 package com.example.news_service.dto.response;
 
 /**
- * Thông tin ảnh sau khi tải lên — khớp {@code NewsImageController.uploadImage}.
+ * Thông tin ảnh sau khi tải lên - khớp {@code NewsImageController.uploadImage}.
  *
  * @param url         URL công khai để nhúng vào nội dung bài viết
  * @param filename    tên file trong kho lưu trữ

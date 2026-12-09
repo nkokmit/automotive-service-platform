@@ -35,7 +35,7 @@ public class SwaggerConfig {
     public OpenAPI gatewayOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Automotive Service Platform — API Gateway")
+                        .title("Automotive Service Platform - API Gateway")
                         .description("""
                                 API Gateway tổng hợp. Mọi request từ Frontend đều đi qua Gateway ở port 4000.
                                 Gateway tự động route đến đúng microservice tương ứng.

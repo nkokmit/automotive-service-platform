@@ -19,6 +19,12 @@ public interface EstimateService {
 
     EstimateResponse get(UUID estimateId);
 
+    List<EstimateSummaryResponse> listCustomerPending(Jwt jwt);
+
+    EstimateResponse getCustomerEstimate(UUID estimateId, Jwt jwt);
+
+    EstimateResponse decideCustomer(UUID estimateId, EstimateDecisionRequest request, Jwt jwt);
+
     EstimateResponse addService(UUID estimateId, AddServiceToEstimateRequest request);
 
     void removeService(UUID estimateId, UUID serviceLineId);

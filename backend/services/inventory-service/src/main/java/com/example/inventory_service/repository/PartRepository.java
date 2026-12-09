@@ -27,7 +27,7 @@ public interface PartRepository extends JpaRepository<Part, UUID> {
      *
      * <p>Dùng cho mọi thao tác biến động tồn kho (giữ chỗ / xuất kho / giải
      * phóng / nhập kho). Không có khóa này, hai request đồng thời cùng đọc
-     * {@code on_hand_stock} rồi cùng ghi lại có thể làm tồn kho âm — vi phạm
+     * {@code on_hand_stock} rồi cùng ghi lại có thể làm tồn kho âm - vi phạm
      * tiêu chí chấp nhận §2 của PLAN.md.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

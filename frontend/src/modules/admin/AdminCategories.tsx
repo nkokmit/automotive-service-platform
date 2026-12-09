@@ -1,5 +1,5 @@
 /**
- * AdminCategories — quản lý nhóm dịch vụ & nhóm phụ tùng.
+ * AdminCategories - quản lý nhóm dịch vụ & nhóm phụ tùng.
  *
  * Nguồn dữ liệu (inventory-service):
  *  - GET    /api/service-categories         → nhóm dịch vụ
@@ -14,7 +14,7 @@
  * Cần authority: SERVICE_READ/SERVICE_WRITE và PART_READ/PART_WRITE.
  *
  * Lưu ý: backend xoá cứng (không soft-delete) và không xoá được nếu nhóm đang
- * có dịch vụ / phụ tùng — API trả 400 kèm message tiếng Việt, hiển thị nguyên
+ * có dịch vụ / phụ tùng - API trả 400 kèm message tiếng Việt, hiển thị nguyên
  * message cho người dùng.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -281,7 +281,7 @@ export default function AdminCategories() {
                     </td>
                     <td className="px-4 py-3 font-medium">{c.name}</td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-[320px]">
-                      <span className="line-clamp-2">{c.description || "—"}</span>
+                      <span className="line-clamp-2">{c.description || "-"}</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">
                       {new Date(c.createdAt).toLocaleDateString("vi-VN")}

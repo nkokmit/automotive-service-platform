@@ -30,7 +30,7 @@ public interface CustomerVehicleClient {
     /**
      * Lấy nhiều hồ sơ khách hàng trong MỘT lần gọi.
      *
-     * <p>Dùng cho danh sách quản trị đánh giá — gọi từng khách sẽ tạo N+1
+     * <p>Dùng cho danh sách quản trị đánh giá - gọi từng khách sẽ tạo N+1
      * request liên service.
      */
     @GetMapping("/internal/customers/batch")
@@ -43,7 +43,7 @@ public interface CustomerVehicleClient {
     /**
      * Lấy nhiều hồ sơ xe trong MỘT lần gọi.
      *
-     * <p>Dùng cho danh sách quản trị đánh giá — gọi từng xe sẽ tạo N+1 request
+     * <p>Dùng cho danh sách quản trị đánh giá - gọi từng xe sẽ tạo N+1 request
      * liên service.
      */
     @GetMapping("/internal/vehicles/batch")

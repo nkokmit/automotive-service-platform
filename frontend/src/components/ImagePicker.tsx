@@ -1,5 +1,5 @@
 /**
- * ImagePicker — chọn ảnh từ máy và tải lên kho ảnh của news-service.
+ * ImagePicker - chọn ảnh từ máy và tải lên kho ảnh của news-service.
  *
  * Luồng:
  *  1. Người dùng bấm "Chọn ảnh" → mở hộp thoại chọn file (input type=file).
@@ -7,7 +7,7 @@
  *  3. Backend trả về URL công khai → truyền qua `onChange`.
  *
  * Ảnh được lưu trong kho của news-service (volume Docker `news-uploads`) và
- * phục vụ lại qua `GET /api/news-images/{filename}` — không phụ thuộc dịch vụ
+ * phục vụ lại qua `GET /api/news-images/{filename}` - không phụ thuộc dịch vụ
  * bên thứ ba nên hoạt động ổn định và không rò rỉ ảnh ra ngoài.
  */
 import { useCallback, useRef, useState } from "react";
@@ -17,7 +17,7 @@ import { resolveMediaUrl } from "../api/media";
 import { useToast } from "./Toast";
 
 interface Props {
-  /** URL ảnh hiện tại (đã lưu) — dùng để hiển thị preview. */
+  /** URL ảnh hiện tại (đã lưu) - dùng để hiển thị preview. */
   value: string;
   /** Gọi khi có URL ảnh mới (upload thành công). */
   onChange: (url: string) => void;
@@ -134,7 +134,7 @@ export default function ImagePicker({
           </div>
 
           <p className="text-xs text-ink-muted">
-            JPEG, PNG, WEBP hoặc GIF — tối đa 5 MB. Ảnh được lưu trong hệ
+            JPEG, PNG, WEBP hoặc GIF - tối đa 5 MB. Ảnh được lưu trong hệ
             thống và dùng lại được cho các bài viết khác.
           </p>
 

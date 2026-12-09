@@ -5,11 +5,11 @@ import java.math.BigDecimal;
 /**
  * Tổng quan doanh thu trong một khoảng thời gian.
  *
- * <p>QUY ƯỚC DOANH THU (quan trọng — đọc khi dùng):
+ * <p>QUY ƯỚC DOANH THU (quan trọng - đọc khi dùng):
  *
  * <ul>
  *   <li><b>Gross</b> ({@code grossRevenue}) = tổng giá trị dòng hóa đơn CHƯA trừ
- *       chiết khấu. Đây là cơ sở để phân bổ "doanh thu theo dịch vụ" — mỗi dịch
+ *       chiết khấu. Đây là cơ sở để phân bổ "doanh thu theo dịch vụ" - mỗi dịch
  *       vụ đóng góp một phần gross.</li>
  *   <li><b>Net</b> ({@code netRevenue}) = gross − chiết khấu + thuế. Khớp với
  *       tổng {@code grand_total} của các hóa đơn đã phát hành (không tính VOID).</li>
@@ -18,7 +18,7 @@ import java.math.BigDecimal;
  *       Đây là dòng tiền thật, không phải doanh thu ghi nhận.</li>
  * </ul>
  *
- * <p>Ba khái niệm này có thể khác nhau — ví dụ hóa đơn đã phát hành nhưng khách
+ * <p>Ba khái niệm này có thể khác nhau - ví dụ hóa đơn đã phát hành nhưng khách
  * chưa thanh toán, hoặc đã thanh toán rồi hoàn tiền. Báo cáo hiển thị cả ba để
  * người quản lý không nhầm lẫn.
  */

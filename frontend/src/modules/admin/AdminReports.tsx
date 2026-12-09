@@ -1,5 +1,5 @@
 /**
- * AdminReports — module Báo cáo & Thống kê doanh thu.
+ * AdminReports - module Báo cáo & Thống kê doanh thu.
  *
  * Nguồn dữ liệu (billing-service):
  *  - GET /api/reports/revenue/overview     → tổng quan kỳ (gross/net, đã thu, công nợ)
@@ -78,7 +78,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   CARD: "Thẻ",
 };
 
-/** Màu theo phương thức thanh toán — dùng cho biểu đồ tròn. */
+/** Màu theo phương thức thanh toán - dùng cho biểu đồ tròn. */
 const PAYMENT_COLORS: Record<string, string> = {
   CASH: "rgb(37 99 235)",
   BANK_TRANSFER: "rgb(16 185 129)",
@@ -91,7 +91,7 @@ const TZ = "Asia/Ho_Chi_Minh";
  * Khoảng [from, to) theo múi giờ Việt Nam.
  *
  * `to` là bắt đầu của ngày KẾ TIẾP (nửa mở) để không bỏ sót hóa đơn trong
- * ngày cuối cùng — khớp với cách backend lọc.
+ * ngày cuối cùng - khớp với cách backend lọc.
  */
 function buildRange(
   preset: PresetKey,
@@ -143,7 +143,7 @@ function buildRange(
 /**
  * Ngày đầu tháng (0-based month) dạng `yyyy-MM-dd`.
  *
- * Tự xử lý việc lùi năm khi month < 0 hoặc vượt 11 — tránh lỗi "2026-00-01"
+ * Tự xử lý việc lùi năm khi month < 0 hoặc vượt 11 - tránh lỗi "2026-00-01"
  * khi tháng trước rơi vào năm trước.
  */
 function monthStartISO(year: number, monthIndex0: number): string {
@@ -163,7 +163,7 @@ function addDays(isoDate: string, days: number): string {
  * Đầu ngày (00:00) theo múi giờ Việt Nam → ISO-8601 instant (UTC).
  *
  * Backend lọc theo `Asia/Ho_Chi_Minh`, nên phải gửi đúng thời điểm nửa đêm
- * giờ VN — nếu dùng `new Date("yyyy-MM-dd")` thì JS hiểu là UTC và lệch 7 tiếng.
+ * giờ VN - nếu dùng `new Date("yyyy-MM-dd")` thì JS hiểu là UTC và lệch 7 tiếng.
  */
 function vnStartOfDay(isoDate: string): string {
   return new Date(`${isoDate}T00:00:00+07:00`).toISOString();
@@ -223,7 +223,7 @@ export default function AdminReports() {
     setLoading(true);
     setError(null);
     try {
-      // Gọi song song 5 endpoint — đều là query tổng hợp trên DB billing.
+      // Gọi song song 5 endpoint - đều là query tổng hợp trên DB billing.
       const [ov, per, itm, cat, pay] = await Promise.all([
         reportApi.overview(range),
         reportApi.revenueByPeriod({ ...range, granularity }),
@@ -369,7 +369,7 @@ export default function AdminReports() {
           icon={<IconTrendUp size={18} className="text-white" />}
           tone="bg-primary"
           label="Doanh thu thuần"
-          value={overview ? compactVND(overview.netRevenue) : "—"}
+          value={overview ? compactVND(overview.netRevenue) : "-"}
           hint={
             overview
               ? `Gross ${compactVND(overview.grossRevenue)} · ${overview.invoiceCount} hóa đơn`
@@ -380,7 +380,7 @@ export default function AdminReports() {
           icon={<IconCash size={18} className="text-white" />}
           tone="bg-emerald-500"
           label="Tiền thực thu"
-          value={overview ? compactVND(netCash) : "—"}
+          value={overview ? compactVND(netCash) : "-"}
           hint={
             overview
               ? `Đã thu ${compactVND(overview.collectedRevenue)} · hoàn ${compactVND(overview.refundedRevenue)}`
@@ -391,7 +391,7 @@ export default function AdminReports() {
           icon={<IconWallet size={18} className="text-white" />}
           tone="bg-amber-500"
           label="Công nợ"
-          value={overview ? compactVND(overview.outstandingRevenue) : "—"}
+          value={overview ? compactVND(overview.outstandingRevenue) : "-"}
           hint={
             overview
               ? `TB ${compactVND(overview.averageInvoiceValue)}/hóa đơn`
@@ -405,7 +405,7 @@ export default function AdminReports() {
           value={
             overview
               ? compactVND(overview.totalDiscount + overview.totalTax)
-              : "—"
+              : "-"
           }
           hint={
             overview
@@ -654,9 +654,9 @@ function KpiCard({
 }
 
 /**
- * Biểu đồ xu hướng — cột (gross) + đường (net).
+ * Biểu đồ xu hướng - cột (gross) + đường (net).
  *
- * Vẽ bằng SVG thuần (không thêm thư viện chart) — đúng pattern của
+ * Vẽ bằng SVG thuần (không thêm thư viện chart) - đúng pattern của
  * `RevenueChart` trong `AdminDashboard.tsx`.
  */
 function TrendChart({
@@ -748,7 +748,7 @@ function TrendChart({
               fill="rgb(203 213 225)"
               rx="2"
             >
-              <title>{`${d.period} — gross ${compactVND(d.grossRevenue)}`}</title>
+              <title>{`${d.period} - gross ${compactVND(d.grossRevenue)}`}</title>
             </rect>
           );
         })}
@@ -775,7 +775,7 @@ function TrendChart({
                   stroke="rgb(37 99 235)"
                   strokeWidth="2"
                 />
-                <title>{`${p.period} — net ${compactVND(p.netRevenue)} · ${p.invoiceCount} hóa đơn`}</title>
+                <title>{`${p.period} - net ${compactVND(p.netRevenue)} · ${p.invoiceCount} hóa đơn`}</title>
               </g>
             ))}
           </>

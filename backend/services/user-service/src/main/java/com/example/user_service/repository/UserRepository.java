@@ -44,7 +44,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * Kiểm tra email đã được user khác dùng chưa, kể cả user đã soft delete.
      *
      * <p>Ép {@code :userId} sang {@code CHAR(36)} vì cột {@code id} là
-     * {@code varchar(36)} còn entity dùng {@code UUID} — bind binary sẽ không khớp.
+     * {@code varchar(36)} còn entity dùng {@code UUID} - bind binary sẽ không khớp.
      */
     @Query(value = "SELECT COUNT(*) FROM users WHERE email = :email AND id <> :userId",
             nativeQuery = true)

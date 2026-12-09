@@ -1,5 +1,5 @@
 /**
- * AdminWorkShifts — quản lý ca làm việc của xưởng.
+ * AdminWorkShifts - quản lý ca làm việc của xưởng.
  *
  * Nguồn dữ liệu (staff-service):
  *  - GET    /api/work-shifts          → danh sách ca (lọc keyword/isActive)
@@ -13,9 +13,9 @@
  * WORK_SHIFT_DELETE (ghi).
  *
  * Lưu ý:
- *  - `startTime` / `endTime` là `LocalTime` của Java — gửi `HH:mm` hoặc `HH:mm:ss`.
- *  - Ca qua đêm (end < start) được backend chấp nhận — hiển thị thêm dấu "+1 ngày".
- *  - Ca đã dùng trong lịch thì backend KHÔNG cho xoá cứng (lỗi 3103) — phải
+ *  - `startTime` / `endTime` là `LocalTime` của Java - gửi `HH:mm` hoặc `HH:mm:ss`.
+ *  - Ca qua đêm (end < start) được backend chấp nhận - hiển thị thêm dấu "+1 ngày".
+ *  - Ca đã dùng trong lịch thì backend KHÔNG cho xoá cứng (lỗi 3103) - phải
  *    tắt hoạt động bằng `isActive=false`.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -47,13 +47,13 @@ import type { WorkShiftResponse } from "../../api/types";
  * Chuẩn hoá giờ của backend (`HH:mm:ss`) về `HH:mm` cho ô nhập.
  *
  * <p>Java `LocalTime` serialize ra `"08:00:00"`, nhưng `<input type="time">`
- * chỉ nhận `"HH:mm"` — nếu gửi nguyên `"08:00:00"` thì browser sẽ từ chối.
+ * chỉ nhận `"HH:mm"` - nếu gửi nguyên `"08:00:00"` thì browser sẽ từ chối.
  */
 function toTimeInput(iso: string): string {
   return (iso ?? "").slice(0, 5);
 }
 
-/** `HH:mm` → `HH:mm:ss` — backend parse `LocalTime` cần giây (hoặc không). */
+/** `HH:mm` → `HH:mm:ss` - backend parse `LocalTime` cần giây (hoặc không). */
 function toApiTime(value: string): string {
   const v = value.trim();
   if (!v) return v;
@@ -170,7 +170,7 @@ export default function AdminWorkShifts() {
     void load();
   }, [load]);
 
-  /** Bật/tắt ca — backend dùng PATCH `/is-active`. */
+  /** Bật/tắt ca - backend dùng PATCH `/is-active`. */
   const handleToggleActive = useCallback(
     async (row: WorkShiftResponse, next: boolean) => {
       try {
@@ -296,7 +296,7 @@ export default function AdminWorkShifts() {
         </div>
       )}
 
-      {/* Bảng — `AdminTable` đã có sẵn header (tiêu đề + nút làm mới + nút
+      {/* Bảng - `AdminTable` đã có sẵn header (tiêu đề + nút làm mới + nút
           thêm), ô tìm kiếm và các chip lọc → đồng nhất với các trang admin
           khác. */}
       <AdminTable<WorkShiftResponse>

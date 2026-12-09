@@ -20,7 +20,7 @@ Tài liệu này là chỉ dẫn thực thi (Implementation Plan) chi tiết dà
 > **Lưu ý về tên:** project **không** có service tên `catalog-inventory-service`.
 > `inventory-service` là nguồn dữ liệu chuẩn cho cả **catalog dịch vụ** và
 > **catalog phụ tùng**. Tên database `inventory_service` và tên service trong
-> `docker-compose.yml` / `api-gateway` là chuẩn — xem `ARCHITECTURE.md` §2 và
+> `docker-compose.yml` / `api-gateway` là chuẩn - xem `ARCHITECTURE.md` §2 và
 > `SERVICES/inventory-service.md`.
 
 ---
@@ -56,7 +56,7 @@ inventory-service/
 
 > Package gốc là `com.example.inventory_service` (không dùng dấu gạch dưới
 > cho service khác trong project cũng vậy). Tên file cấu hình là
-> `application.yaml` — khớp với các service đang có trong repo.
+> `application.yaml` - khớp với các service đang có trong repo.
 
 ---
 
@@ -86,7 +86,7 @@ của project** (tham chiếu `backend/services/staff-service/PLAN.md` §5 và
 - **Phân quyền bằng `@PreAuthorize("hasAuthority('...')")`** với tên permission
   dạng `<RESOURCE>_<ACTION>` (ví dụ `PART_READ`, `PART_WRITE`,
   `PURCHASE_ORDER_READ`). Permission phải được seed ở `user-service` bằng
-  migration mới (`GLOBAL_RULES` §7) — không sửa migration đã dùng.
+  migration mới (`GLOBAL_RULES` §7) - không sửa migration đã dùng.
 - **Mọi endpoint mới phải khai báo route tương ứng trong `api-gateway`**
   (`backend/api-gateway/src/main/resources/application.yaml`, mục
   `spring.cloud.gateway.server.webflux.routes`), ví dụ `Path=/api/parts/**`.
@@ -98,12 +98,12 @@ của project** (tham chiếu `backend/services/staff-service/PLAN.md` §5 và
 Hai điểm tích hợp quan trọng, cả hai đều **cross-service** nên không được tạo
 foreign key hay JPA relationship (`GLOBAL_RULES` §2):
 
-1. **Với `booking-service` — đọc catalog dịch vụ (đồng bộ).**
+1. **Với `booking-service` - đọc catalog dịch vụ (đồng bộ).**
    `booking-service` cần `id`, `name`, `is_active`, `duration_minutes`,
    `required_techs` để tính thời lượng và nhu cầu nhân sự rồi lưu snapshot
    (`booking-service/PLAN.md` §3.1). Endpoint đọc này phải là **synchronous**
    vì caller cần dữ liệu ngay để tạo booking.
-2. **Với `work-order-service` — giữ chỗ phụ tùng (event-driven).**
+2. **Với `work-order-service` - giữ chỗ phụ tùng (event-driven).**
    Khi khách duyệt báo giá, Work Order Service phát Kafka event; Inventory
    Service chỉ giữ chỗ phụ tùng thuộc các item được duyệt. Không cần gọi REST
    API để reserve. Work Order Service **không** được ghi thẳng vào bảng của
@@ -200,7 +200,7 @@ Tên cột trong API phải khớp đúng tên cột trong schema (`duration_min
       `reference_id`).
   * Quy ước schema (khớp `customer-vehicle-service` / `staff-service`):
     * ID kiểu `VARCHAR(36)`, timestamp `DATETIME(6)` do JPA quản lý.
-    * Enum nghiệp vụ lưu `VARCHAR` + `@Enumerated(EnumType.STRING)` — **không**
+    * Enum nghiệp vụ lưu `VARCHAR` + `@Enumerated(EnumType.STRING)` - **không**
       dùng native `ENUM` của MySQL để không khoá cứng giá trị trong schema.
     * `is_active` kiểu `BOOLEAN` (khác `TINYINT(1)`).
     * Foreign key **chỉ** cho quan hệ nội bộ của service này; ID thuộc
@@ -268,7 +268,7 @@ Tên cột trong API phải khớp đúng tên cột trong schema (`duration_min
 > **Về tên event:** `ARCHITECTURE.md` §14 chỉ liệt kê `StockDeducted` và
 > `InsufficientStock` dưới dạng *architectural guidance*. Trước khi implement,
 > phải inspect code/contract hiện có của `work-order-service` và giữ nguyên
-> tên đã thiết lập — không tự đặt tên mới nếu đã có contract.
+> tên đã thiết lập - không tự đặt tên mới nếu đã có contract.
 
 - [ ] **4.1. Kafka Consumers (Lắng nghe sự kiện từ Work Order Service)**
   * **Consumer sự kiện báo giá được duyệt:** Lọc phụ tùng thuộc các item
@@ -300,18 +300,18 @@ Tên cột trong API phải khớp đúng tên cột trong schema (`duration_min
 ### 📌 Pha 5: Kiểm Thử, Swagger Docs & Docker
 - [x] **5.1. Unit Testing & Integration Testing**
   * Write Unit Test cho thuật toán tính Giá vốn bình quân.
-  * ~~Write Integration Test với `Testcontainers` (MySQL & Kafka)~~ — thay bằng
+  * ~~Write Integration Test với `Testcontainers` (MySQL & Kafka)~~ - thay bằng
     unit test thuần Mockito/AssertJ cho nghiệp vụ kho, đơn nhập hàng và hai
     API đồng bộ §4.3 (giống `staff-service` / `customer-vehicle-service`):
     không cần MySQL/Kafka, build nhanh và chạy được mọi máy.
-  * Test cũng là nơi kiểm chứng `ddl-auto=validate` khớp với migration — Hibernate
+  * Test cũng là nơi kiểm chứng `ddl-auto=validate` khớp với migration - Hibernate
     sẽ fail sớm nếu cột/kiểu trong entity lệch schema.
 - [x] **5.2. OpenAPI / Swagger Documentation**
   * Thêm Swagger annotations (`@Operation`, `@ApiResponse`) cho tất cả API Endpoints.
 - [x] **5.3. Dockerization**
   * Tạo `Dockerfile` Multi-stage build cho `inventory-service`.
   * Service đã có sẵn entry trong `docker-compose.yml` (port 8084, biến môi
-    trường `DB_URL` / `INVENTORY_MYSQL_DATABASE`) — không sửa lại hạ tầng
+    trường `DB_URL` / `INVENTORY_MYSQL_DATABASE`) - không sửa lại hạ tầng
     Docker (`GLOBAL_RULES` §17).
 
 ---

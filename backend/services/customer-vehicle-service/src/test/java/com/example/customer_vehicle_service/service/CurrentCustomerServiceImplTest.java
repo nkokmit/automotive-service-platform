@@ -38,7 +38,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
  * <p>Assert trên {@code CustomerProfileUnresolvedException} chứ không phải
  * {@code AccessDeniedException}: kiểu cụ thể là thứ quyết định client có nhận
  * được message nói rõ cần liên kết hồ sơ hay không. Assert trên kiểu rộng sẽ
- * pass ngay cả khi handler bỏ mất message — đúng lỗi đang sửa.
+ * pass ngay cả khi handler bỏ mất message - đúng lỗi đang sửa.
  */
 @ExtendWith(MockitoExtension.class)
 class CurrentCustomerServiceImplTest {
@@ -104,7 +104,7 @@ class CurrentCustomerServiceImplTest {
     /**
      * Case hay gặp nhất: tài khoản đăng ký xong nhưng chưa được gara liên kết
      * hồ sơ. Message phải chỉ ra đúng việc cần làm, không phải câu chung
-     * "bạn không có quyền" — nếu không, người dùng đi tìm vấn đề quyền hạn
+     * "bạn không có quyền" - nếu không, người dùng đi tìm vấn đề quyền hạn
      * trong khi vấn đề là hồ sơ.
      */
     @Test

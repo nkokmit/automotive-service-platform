@@ -24,7 +24,7 @@ public interface WorkOrderServiceLineTechnicianRepository
      * Các dòng dịch vụ đang chiếm kỹ thuật viên {@code staffId} trong khoảng
      * thời gian chồng lấn với {@code [windowStart, windowEnd)}.
      *
-     * <p>Chỉ tính dòng ở trạng thái {@code APPROVED} hoặc {@code IN_PROGRESS} —
+     * <p>Chỉ tính dòng ở trạng thái {@code APPROVED} hoặc {@code IN_PROGRESS} -
      * dòng {@code COMPLETED} đã xong việc nên không còn chiếm nhân lực, còn
      * dòng {@code PENDING} chưa được duyệt thì chưa chốt thợ.
      *

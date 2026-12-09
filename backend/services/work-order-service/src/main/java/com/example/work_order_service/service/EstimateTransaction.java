@@ -101,8 +101,8 @@ public class EstimateTransaction {
      * trước báo giá ban đầu ({@code INITIAL}); trong cùng nhóm thì báo giá tạo
      * sau đứng trước (mới nhất lên đầu).
      *
-     * <p>Lý do: báo giá bổ sung là việc đang diễn ra — khách vừa duyệt thêm
-     * hạng mục — nên tư vấn viên cần thấy nó ngay khi mở phiếu, không phải báo
+     * <p>Lý do: báo giá bổ sung là việc đang diễn ra - khách vừa duyệt thêm
+     * hạng mục - nên tư vấn viên cần thấy nó ngay khi mở phiếu, không phải báo
      * giá ban đầu đã xong từ lâu. Sắp xếp ở backend (thay vì frontend) để mọi
      * client đều thấy cùng một thứ tự.
      */
@@ -232,13 +232,13 @@ public class EstimateTransaction {
      * trong).
      *
      * <p>Áp dụng cho <b>báo giá bổ sung</b> (SUPPLEMENTARY) bị gửi nhầm hoặc
-     * khách đã đổi ý — tư vấn viên cần dọn báo giá thừa mà không muốn ảnh
+     * khách đã đổi ý - tư vấn viên cần dọn báo giá thừa mà không muốn ảnh
      * hưởng tới báo giá ban đầu đã duyệt.
      *
      * <p>Điều kiện xoá:
      * <ul>
      *   <li>Chỉ xoá được Estimate ở {@code DRAFT} hoặc {@code PENDING_APPROVAL}
-     *       — tức là khách chưa quyết định. Đã duyệt rồi thì giữ lại để làm
+     *       - tức là khách chưa quyết định. Đã duyệt rồi thì giữ lại để làm
      *       căn cứ đối soát.</li>
      *   <li>Estimate INITIAL không được xoá nếu Work Order đã sang
      *       {@code IN_PROGRESS}: báo giá ban đầu đã duyệt là căn cứ phát
@@ -267,7 +267,7 @@ public class EstimateTransaction {
         // Ghi chú: không gọi `WorkOrderPartTransaction.releaseOutstandingParts`
         // vì hàm đó chỉ cho phép chạy khi Work Order đã COMPLETED/CANCELED,
         // còn báo giá bổ sung thường bị xoá khi phiếu đang IN_PROGRESS. Thay vào
-        // đó gửi event giải phóng theo danh sách dòng phụ tùng cụ thể —
+        // đó gửi event giải phóng theo danh sách dòng phụ tùng cụ thể -
         // inventory-service xử lý bất đồng bộ và idempotent theo từng dòng.
         releaseReservedPartsOfEstimate(estimate, deletedBy);
 

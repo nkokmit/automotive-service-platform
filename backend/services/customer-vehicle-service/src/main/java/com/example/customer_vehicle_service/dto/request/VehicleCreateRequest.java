@@ -61,7 +61,7 @@ public record VehicleCreateRequest(
         String transmission,
 
         /**
-         * Số km không được âm — cột là {@code INT UNSIGNED} nên MySQL sẽ chặn, nhưng
+         * Số km không được âm - cột là {@code INT UNSIGNED} nên MySQL sẽ chặn, nhưng
          * cần báo lỗi rõ ràng ở tầng API.
          */
         @PositiveOrZero(message = "Số km không được âm")

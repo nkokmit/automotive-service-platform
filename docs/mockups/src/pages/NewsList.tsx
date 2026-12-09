@@ -157,7 +157,7 @@ export default function NewsList() {
         </h1>
         <p className="text-ink-light max-w-2xl">
           Tổng hợp bài viết chuyên môn từ đội ngũ kỹ thuật viên và chuyên gia
-          — giúp bạn chăm xe đúng cách, tiết kiệm chi phí.
+          - giúp bạn chăm xe đúng cách, tiết kiệm chi phí.
         </p>
       </section>
 
@@ -225,7 +225,7 @@ export default function NewsList() {
         </Link>
       )}
 
-      {/* Top bar — search + sort */}
+      {/* Top bar - search + sort */}
       <div className="flex flex-col md:flex-row gap-3 mb-6">
         <div className="flex-1">
           <Input
@@ -249,7 +249,7 @@ export default function NewsList() {
         </select>
       </div>
 
-      {/* Category chips — quick filter (mobile + desktop) */}
+      {/* Category chips - quick filter (mobile + desktop) */}
       <div className="flex gap-2 overflow-x-auto pb-3 mb-6 -mx-4 px-4 lg:mx-0 lg:px-0">
         {["Tất cả", ...allCategories].map((c) => (
           <button

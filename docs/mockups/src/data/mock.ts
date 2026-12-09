@@ -53,7 +53,7 @@ export interface Article {
   };
   publishedAt: string; // ISO date hoặc DD/MM/YYYY
   readMinutes: number;
-  /** Nội dung bài viết dạng các section — render tuần tự. */
+  /** Nội dung bài viết dạng các section - render tuần tự. */
   sections: ArticleSection[];
   /** Từ khoá SEO/tags. */
   tags?: string[];
@@ -571,7 +571,7 @@ export const popularServices = [
 ];
 
 // =========================
-// CAR LISTINGS (mock — dùng cho Commerce Service ở production)
+// CAR LISTINGS (mock - dùng cho Commerce Service ở production)
 // =========================
 export interface Car {
   id: string;
@@ -741,7 +741,7 @@ export const cars: Car[] = [
 ];
 
 // =========================
-// PARTS / ACCESSORIES (mock — dùng cho Commerce Service ở production)
+// PARTS / ACCESSORIES (mock - dùng cho Commerce Service ở production)
 // =========================
 export interface Part {
   id: string;
@@ -911,7 +911,7 @@ export const articles: Article[] = [
     author: {
       name: "Nguyễn Minh Tuấn",
       avatar: IMG("photo-1535713875002-d1d0cf377fde"),
-      role: "Kỹ thuật viên trưởng — Garage Minh Anh",
+      role: "Kỹ thuật viên trưởng - Garage Minh Anh",
     },
     publishedAt: "01/10/2026",
     readMinutes: 5,
@@ -920,7 +920,7 @@ export const articles: Article[] = [
     sections: [
       {
         type: "paragraph",
-        text: "Dầu nhớt là \"máu\" của động cơ — bôi trơn, làm mát, làm sạch và bảo vệ các chi tiết kim loại khỏi mài mòn. Chọn sai loại dầu có thể khiến động cơ kêu to, tốn nhiên liệu, hoặc hỏng nặng sau vài nghìn km.",
+        text: "Dầu nhớt là \"máu\" của động cơ - bôi trơn, làm mát, làm sạch và bảo vệ các chi tiết kim loại khỏi mài mòn. Chọn sai loại dầu có thể khiến động cơ kêu to, tốn nhiên liệu, hoặc hỏng nặng sau vài nghìn km.",
       },
       {
         type: "heading",
@@ -930,14 +930,14 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Mỗi chai dầu đều có dãy thông số theo chuẩn SAE (ví dụ 5W-30, 10W-40). Đây là độ nhớt — khả năng chảy của dầu ở nhiệt độ khác nhau.",
+        text: "Mỗi chai dầu đều có dãy thông số theo chuẩn SAE (ví dụ 5W-30, 10W-40). Đây là độ nhớt - khả năng chảy của dầu ở nhiệt độ khác nhau.",
       },
       {
         type: "list",
         items: [
-          "W (Winter): độ nhớt khi lạnh — số càng nhỏ, dầu chảy càng dễ khi khởi động.",
-          "Số sau W: độ nhớt khi nóng (100°C) — số càng lớn, dầu càng đặc ở nhiệt độ cao.",
-          "VD: 5W-30 — chảy dễ khi lạnh, độ đặc vừa khi nóng.",
+          "W (Winter): độ nhớt khi lạnh - số càng nhỏ, dầu chảy càng dễ khi khởi động.",
+          "Số sau W: độ nhớt khi nóng (100°C) - số càng lớn, dầu càng đặc ở nhiệt độ cao.",
+          "VD: 5W-30 - chảy dễ khi lạnh, độ đặc vừa khi nóng.",
         ],
       },
       {
@@ -958,7 +958,7 @@ export const articles: Article[] = [
       },
       {
         type: "quote",
-        text: "Dùng dầu đặc hơn khuyến cáo sẽ không bảo vệ động cơ tốt hơn — ngược lại còn gây tốn nhiên liệu và mài mòn nhanh hơn.",
+        text: "Dùng dầu đặc hơn khuyến cáo sẽ không bảo vệ động cơ tốt hơn - ngược lại còn gây tốn nhiên liệu và mài mòn nhanh hơn.",
       },
       {
         type: "heading",
@@ -998,13 +998,13 @@ export const articles: Article[] = [
     slug: "bao-lau-bao-duong",
     title: "Bao lâu nên bảo dưỡng định kỳ một lần?",
     excerpt:
-      "Tần suất bảo dưỡng định kỳ theo khuyến cáo của nhà sản xuất — và 4 dấu hiệu xe cần đưa đi kiểm tra ngay.",
+      "Tần suất bảo dưỡng định kỳ theo khuyến cáo của nhà sản xuất - và 4 dấu hiệu xe cần đưa đi kiểm tra ngay.",
     image: IMG("photo-1492144534655-ae79c964c9d"),
     category: "Kiến thức",
     author: {
       name: "Trần Quốc Đạt",
       avatar: IMG("photo-1438761681033-6461ffad8d80"),
-      role: "Chuyên gia tư vấn — AutoCare",
+      role: "Chuyên gia tư vấn - AutoCare",
     },
     publishedAt: "28/09/2026",
     readMinutes: 4,
@@ -1060,13 +1060,13 @@ export const articles: Article[] = [
     slug: "dau-hieu-can-thay-phanh",
     title: "5 dấu hiệu cảnh báo cần thay má phanh",
     excerpt:
-      "Đừng bỏ qua những dấu hiệu này — phanh hỏng có thể gây nguy hiểm nghiêm trọng cho bạn và người xung quanh.",
+      "Đừng bỏ qua những dấu hiệu này - phanh hỏng có thể gây nguy hiểm nghiêm trọng cho bạn và người xung quanh.",
     image: IMG("photo-1632823471565-1ecdf5c6da77"),
     category: "An toàn",
     author: {
       name: "Lê Hoàng Phúc",
       avatar: IMG("photo-1535713875002-d1d0cf377fde"),
-      role: "Thợ sửa chữa cao cấp — Garage Phú Long",
+      role: "Thợ sửa chữa cao cấp - Garage Phú Long",
     },
     publishedAt: "25/09/2026",
     readMinutes: 6,
@@ -1075,7 +1075,7 @@ export const articles: Article[] = [
     sections: [
       {
         type: "paragraph",
-        text: "Má phanh là bộ phận chịu mài mòn nhiều nhất — chúng \"hy sinh\" để bảo vệ đĩa phanh và an toàn cho bạn. Vì vậy, cần kiểm tra định kỳ và thay thế khi đến giới hạn.",
+        text: "Má phanh là bộ phận chịu mài mòn nhiều nhất - chúng \"hy sinh\" để bảo vệ đĩa phanh và an toàn cho bạn. Vì vậy, cần kiểm tra định kỳ và thay thế khi đến giới hạn.",
       },
       {
         type: "heading",
@@ -1085,7 +1085,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Hầu hết má phanh có \"còi cảnh báo\" — miếng kim loại nhỏ cọ vào đĩa khi má mòn tới giới hạn. Khi nghe tiếng rít chói tai, bạn nên đặt lịch thay phanh trong vòng 1-2 tuần.",
+        text: "Hầu hết má phanh có \"còi cảnh báo\" - miếng kim loại nhỏ cọ vào đĩa khi má mòn tới giới hạn. Khi nghe tiếng rít chói tai, bạn nên đặt lịch thay phanh trong vòng 1-2 tuần.",
       },
       {
         type: "heading",
@@ -1115,7 +1115,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Đây là dấu hiệu nguy hiểm — xy-lanh phanh hoặc má phanh bên đó đang bị kẹt. Cần đưa xe đi kiểm tra ngay lập tức.",
+        text: "Đây là dấu hiệu nguy hiểm - xy-lanh phanh hoặc má phanh bên đó đang bị kẹt. Cần đưa xe đi kiểm tra ngay lập tức.",
       },
       {
         type: "heading",
@@ -1125,7 +1125,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Nhiều xe hiện đại có cảm biến độ dày má phanh — khi đèn báo sáng, nghĩa là đã đến lúc thay.",
+        text: "Nhiều xe hiện đại có cảm biến độ dày má phanh - khi đèn báo sáng, nghĩa là đã đến lúc thay.",
       },
       {
         type: "callout",
@@ -1146,7 +1146,7 @@ export const articles: Article[] = [
     author: {
       name: "Phạm Văn Sỹ",
       avatar: IMG("photo-1500648767791-00dcc994a43e"),
-      role: "Chuyên gia thẩm định xe — AutoCare Pro",
+      role: "Chuyên gia thẩm định xe - AutoCare Pro",
     },
     publishedAt: "20/09/2026",
     readMinutes: 8,
@@ -1185,7 +1185,7 @@ export const articles: Article[] = [
         type: "callout",
         tone: "info",
         title: "Mẹo",
-        text: "Dùng nam châm nhỏ để kiểm tra các vị trí sơn lại — nếu nam châm không hút, có thể đã bả sơn.",
+        text: "Dùng nam châm nhỏ để kiểm tra các vị trí sơn lại - nếu nam châm không hút, có thể đã bả sơn.",
       },
       {
         type: "heading",
@@ -1196,7 +1196,7 @@ export const articles: Article[] = [
       {
         type: "list",
         items: [
-          "Khởi động nguội — động cơ phải nổ trong vòng 2-3 giây.",
+          "Khởi động nguội - động cơ phải nổ trong vòng 2-3 giây.",
           "Quan sát khói xả: trắng (nước), đen (xăng), xanh (dầu cháy) đều là dấu hiệu xấu.",
           "Nghe tiếng kêu lạ từ động cơ.",
         ],
@@ -1243,7 +1243,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Sau khi kiểm tra, bạn đã có cơ sở để đàm phán. Lưu ý: giao dịch phải công chứng sang tên tại phòng công chứng — tuyệt đối không đặt cọc trước khi công chứng.",
+        text: "Sau khi kiểm tra, bạn đã có cơ sở để đàm phán. Lưu ý: giao dịch phải công chứng sang tên tại phòng công chứng - tuyệt đối không đặt cọc trước khi công chứng.",
       },
       {
         type: "callout",
@@ -1264,7 +1264,7 @@ export const articles: Article[] = [
     author: {
       name: "Nguyễn Minh Tuấn",
       avatar: IMG("photo-1535713875002-d1d0cf377fde"),
-      role: "Kỹ thuật viên trưởng — Garage Minh Anh",
+      role: "Kỹ thuật viên trưởng - Garage Minh Anh",
     },
     publishedAt: "15/09/2026",
     readMinutes: 5,
@@ -1288,7 +1288,7 @@ export const articles: Article[] = [
         type: "callout",
         tone: "info",
         title: "Mẹo",
-        text: "Kiểm tra áp suất lốp vào sáng sớm (khi lốp còn nguội) theo khuyến cáo của nhà sản xuất — thường 2.2-2.5 bar cho xe phổ thông.",
+        text: "Kiểm tra áp suất lốp vào sáng sớm (khi lốp còn nguội) theo khuyến cáo của nhà sản xuất - thường 2.2-2.5 bar cho xe phổ thông.",
       },
       {
         type: "heading",
@@ -1328,7 +1328,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Tia UV phá huỷ lớp sơn dần theo thời gian. Nên đỗ xe trong bóng râm hoặc dùng bạt phủ — đánh bóng sơn mỗi 6 tháng.",
+        text: "Tia UV phá huỷ lớp sơn dần theo thời gian. Nên đỗ xe trong bóng râm hoặc dùng bạt phủ - đánh bóng sơn mỗi 6 tháng.",
       },
     ],
   },
@@ -1337,7 +1337,7 @@ export const articles: Article[] = [
     slug: "so-sanh-lop-michelin-bridgestone",
     title: "So sánh lốp Michelin vs Bridgestone: Nên chọn loại nào?",
     excerpt:
-      "Hai thương hiệu lốp hàng đầu thế giới — điểm mạnh, điểm yếu và đối tượng phù hợp của từng loại.",
+      "Hai thương hiệu lốp hàng đầu thế giới - điểm mạnh, điểm yếu và đối tượng phù hợp của từng loại.",
     image: IMG("photo-1568844293986-8d0400bd4745"),
     category: "Kinh nghiệm",
     author: {
@@ -1356,7 +1356,7 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Michelin — Tập trung độ bền và an toàn",
+        text: "Michelin - Tập trung độ bền và an toàn",
         id: "michelin",
       },
       {
@@ -1371,7 +1371,7 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Bridgestone — Cân bằng giữa giá và chất lượng",
+        text: "Bridgestone - Cân bằng giữa giá và chất lượng",
         id: "bridgestone",
       },
       {
@@ -1406,13 +1406,13 @@ export const articles: Article[] = [
     slug: "tu-van-chon-xe-cho-nu-lai",
     title: "Tư vấn: Chọn xe ô tô nào phù hợp cho nữ lái mới?",
     excerpt:
-      "Những dòng xe nhỏ gọn, dễ lái, an toàn và tiết kiệm nhiên liệu — phù hợp cho nữ mới học lái.",
+      "Những dòng xe nhỏ gọn, dễ lái, an toàn và tiết kiệm nhiên liệu - phù hợp cho nữ mới học lái.",
     image: IMG("photo-1471444928139-48c5bf5173e"),
     category: "Mua bán xe",
     author: {
       name: "Trần Quốc Đạt",
       avatar: IMG("photo-1438761681033-6461ffad8d80"),
-      role: "Chuyên gia tư vấn — AutoCare",
+      role: "Chuyên gia tư vấn - AutoCare",
     },
     publishedAt: "05/09/2026",
     readMinutes: 6,
@@ -1425,13 +1425,13 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Kia Morning — \"Huyền thoại\" xe nhỏ",
+        text: "Kia Morning - \"Huyền thoại\" xe nhỏ",
         id: "morning",
       },
       {
         type: "list",
         items: [
-          "Kích thước nhỏ gọn — dễ len lỏi trong phố.",
+          "Kích thước nhỏ gọn - dễ len lỏi trong phố.",
           "Chi phí thấp: giá xe mới từ 350 triệu.",
           "Tiết kiệm xăng: ~5L/100km.",
           "Đầy đủ option: cảm biến lùi, camera 360.",
@@ -1440,13 +1440,13 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Hyundai i10 — Cao hơn, tầm nhìn tốt hơn",
+        text: "Hyundai i10 - Cao hơn, tầm nhìn tốt hơn",
         id: "i10",
       },
       {
         type: "list",
         items: [
-          "Khoảng sáng gầm cao — dễ quan sát.",
+          "Khoảng sáng gầm cao - dễ quan sát.",
           "Thiết kế trẻ trung, nhiều màu.",
           "Động cơ 1.2L đủ dùng trong phố.",
         ],
@@ -1454,12 +1454,12 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Honda City — Nếu cần sedan",
+        text: "Honda City - Nếu cần sedan",
         id: "city",
       },
       {
         type: "paragraph",
-        text: "City là lựa chọn an toàn với Honda Sensing (phanh tự động, giữ làn) — rất phù hợp cho người mới lái trên cao tốc.",
+        text: "City là lựa chọn an toàn với Honda Sensing (phanh tự động, giữ làn) - rất phù hợp cho người mới lái trên cao tốc.",
       },
     ],
   },
@@ -1468,13 +1468,13 @@ export const articles: Article[] = [
     slug: "cac-loai-den-led-o-to",
     title: "Các loại đèn LED ô tô phổ biến: Halogen, LED, Xenon, Laser",
     excerpt:
-      "So sánh 4 công nghệ đèn pha ô tô — ưu nhược điểm và loại nào phù hợp với bạn.",
+      "So sánh 4 công nghệ đèn pha ô tô - ưu nhược điểm và loại nào phù hợp với bạn.",
     image: IMG("photo-1493238792000-8113da705763"),
     category: "Kiến thức",
     author: {
       name: "Lê Hoàng Phúc",
       avatar: IMG("photo-1535713875002-d1d0cf377fde"),
-      role: "Thợ sửa chữa cao cấp — Garage Phú Long",
+      role: "Thợ sửa chữa cao cấp - Garage Phú Long",
     },
     publishedAt: "01/09/2026",
     readMinutes: 5,
@@ -1487,7 +1487,7 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Halogen — Giá rẻ, dễ thay thế",
+        text: "Halogen - Giá rẻ, dễ thay thế",
         id: "halogen",
       },
       {
@@ -1502,13 +1502,13 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "LED — Sáng, tiết kiệm, bền",
+        text: "LED - Sáng, tiết kiệm, bền",
         id: "led",
       },
       {
         type: "list",
         items: [
-          "Ánh sáng trắng 5000-6500K — gần giống ánh sáng ban ngày.",
+          "Ánh sáng trắng 5000-6500K - gần giống ánh sáng ban ngày.",
           "Tiết kiệm điện 50-70% so với halogen.",
           "Tuổi thọ 15.000-30.000 giờ.",
           "Giá 800k-3 triệu/cặp.",
@@ -1517,7 +1517,7 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Xenon (HID) — Ánh sáng cực mạnh",
+        text: "Xenon (HID) - Ánh sáng cực mạnh",
         id: "xenon",
       },
       {
@@ -1527,7 +1527,7 @@ export const articles: Article[] = [
       {
         type: "heading",
         level: 2,
-        text: "Laser — Công nghệ cao cấp nhất",
+        text: "Laser - Công nghệ cao cấp nhất",
         id: "laser",
       },
       {
@@ -1538,7 +1538,7 @@ export const articles: Article[] = [
         type: "callout",
         tone: "success",
         title: "Khuyến nghị",
-        text: "Với xe phổ thông tại Việt Nam, LED là lựa chọn tốt nhất — cân bằng giữa giá, hiệu năng và độ bền.",
+        text: "Với xe phổ thông tại Việt Nam, LED là lựa chọn tốt nhất - cân bằng giữa giá, hiệu năng và độ bền.",
       },
     ],
   },
@@ -1553,7 +1553,7 @@ export const chatSuggestions = [
 
 // =========================
 // USERS / ORDERS / ADDRESSES / VEHICLES
-// (dùng cho trang /profile — F11)
+// (dùng cho trang /profile - F11)
 // =========================
 
 export type OrderStatus =
@@ -1640,7 +1640,7 @@ export const mockUsers: MockUser[] = [
         totalVND: 2_890_000,
         shippingVND: 30_000,
         address: "123 Nguyễn Văn Cừ, P. Ngọc Lâm, Q. Long Biên, Hà Nội",
-        trackingNote: "Đang giao — dự kiến 03/10",
+        trackingNote: "Đang giao - dự kiến 03/10",
         items: [
           {
             itemId: "pt8",

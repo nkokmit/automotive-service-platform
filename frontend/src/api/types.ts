@@ -2,7 +2,7 @@
  * Types phản ánh ĐÚNG code backend hiện tại.
  *
  * Nguồn: backend/services/user-service + customer-vehicle-service (ApiResponse record).
- * Khi backend đổi DTO, cập nhật file này — không sửa theo contracts/ nếu hai bên
+ * Khi backend đổi DTO, cập nhật file này - không sửa theo contracts/ nếu hai bên
  * đang lệch nhau (xem contracts/README.md: code là nguồn sự thật).
  */
 
@@ -55,7 +55,7 @@ export interface PermissionResponse {
 }
 
 /**
- * Role rút gọn — khi embed trong UserResponse thì permissions luôn null.
+ * Role rút gọn - khi embed trong UserResponse thì permissions luôn null.
  *
  * `permissions` là mảng JSON (backend trả `Set<PermissionResponse>` → serialize
  * thành array), nên khai báo dạng array cho khớp thực tế.
@@ -71,7 +71,7 @@ export interface RoleResponse {
 /**
  * Khớp PermissionCreateRequest.java.
  *
- * Lưu ý: `name` KHÔNG có tiền tố `PERMISSION_` — backend lưu nguyên văn
+ * Lưu ý: `name` KHÔNG có tiền tố `PERMISSION_` - backend lưu nguyên văn
  * và dùng đúng chuỗi này làm authority (`hasAuthority('PERMISSION_READ')`).
  */
 export interface PermissionCreateRequest {
@@ -80,13 +80,13 @@ export interface PermissionCreateRequest {
   description?: string | null;
 }
 
-/** Khớp PermissionUpdateRequest.java — mọi field đều optional (null = không đổi). */
+/** Khớp PermissionUpdateRequest.java - mọi field đều optional (null = không đổi). */
 export type PermissionUpdateRequest = PermissionCreateRequest;
 
 /**
  * Khớp RoleCreateRequest.java.
  *
- * Lưu ý: `name` KHÔNG bao gồm prefix `ROLE_` — backend tự thêm khi dựng
+ * Lưu ý: `name` KHÔNG bao gồm prefix `ROLE_` - backend tự thêm khi dựng
  * authority (`ROLE_<NAME>`). Phần raw name phải là UPPER_SNAKE_CASE.
  */
 export interface RoleCreateRequest {
@@ -95,10 +95,10 @@ export interface RoleCreateRequest {
   description?: string | null;
 }
 
-/** Khớp RoleUpdateRequest.java — mọi field đều optional (null = không đổi). */
+/** Khớp RoleUpdateRequest.java - mọi field đều optional (null = không đổi). */
 export type RoleUpdateRequest = RoleCreateRequest;
 
-/** Khớp UserResponse.java — không có avatar/tier/memberSince. */
+/** Khớp UserResponse.java - không có avatar/tier/memberSince. */
 export interface UserResponse {
   id: string;
   username: string;
@@ -111,7 +111,7 @@ export interface UserResponse {
   roles: RoleResponse[];
 }
 
-/** Khớp UserUpdateRequest.java — mọi field đều optional (null = không đổi). */
+/** Khớp UserUpdateRequest.java - mọi field đều optional (null = không đổi). */
 export interface UserUpdateRequest {
   username?: string;
   password?: string;
@@ -123,7 +123,7 @@ export interface UserUpdateRequest {
 }
 
 /**
- * Khớp UserCreateRequest.java — `username`, `password`, `email` là bắt buộc
+ * Khớp UserCreateRequest.java - `username`, `password`, `email` là bắt buộc
  * (@NotBlank/@Size/@Email). `roleIds` là `Set<UUID>` → JSON là array.
  */
 export interface UserCreateRequest {
@@ -140,7 +140,7 @@ export interface UserCreateRequest {
   roleIds?: string[];
 }
 
-/** Khớp AuthenticationResponse.java — KHÔNG có field expiresIn. */
+/** Khớp AuthenticationResponse.java - KHÔNG có field expiresIn. */
 export interface AuthenticationResponse {
   accessToken: string;
   refreshToken: string;
@@ -156,7 +156,7 @@ export interface LoginRequest {
   password: string;
 }
 
-/** Khớp RegisterRequest.java — role/isActive do server gán, client không gửi. */
+/** Khớp RegisterRequest.java - role/isActive do server gán, client không gửi. */
 export interface RegisterRequest {
   username: string;
   password: string;
@@ -170,7 +170,7 @@ export interface RefreshTokenRequest {
 }
 
 // ── Customer / Vehicle / ServiceHistory (customer-vehicle-service) ─────────────
-/** Khớp CustomerResponse.java — cố ý không có deletedAt. */
+/** Khớp CustomerResponse.java - cố ý không có deletedAt. */
 export interface CustomerResponse {
   id: string;
   /** null = hồ sơ chưa gắn tài khoản đăng nhập nào ("chưa liên kết"). */
@@ -200,7 +200,7 @@ export type CustomerUpdateRequest = CustomerCreateRequest;
 /**
  * Khớp VehicleResponse.java.
  *
- * Lưu ý: dùng `make` (KHÔNG phải `brand`) và KHÔNG có `customerId` — V3 migration
+ * Lưu ý: dùng `make` (KHÔNG phải `brand`) và KHÔNG có `customerId` - V3 migration
  * đã tách xe khỏi khách hàng. Muốn biết ai từng mang xe thì tra service-history.
  */
 export interface VehicleResponse {
@@ -258,7 +258,7 @@ export interface ServiceHistoryResponse {
   garageName: string | null;
   createdAt: string;
   /**
-   * Biển số / hãng / dòng xe / tên khách hàng — thông tin hiển thị.
+   * Biển số / hãng / dòng xe / tên khách hàng - thông tin hiển thị.
    *
    * Backend Spring trả về 4 trường này (xem `ServiceHistoryResponse.java`).
    * Còn bridge MySQL (`/ai/customer-vehicles/*`) cũng trả chúng.
@@ -284,7 +284,7 @@ export interface ServiceHistoryCreateRequest {
 }
 
 // ── Inventory service (inventory-service) ─────────────────────────────────────
-/** Khớp CategoryResponse.java — dùng chung cho nhóm dịch vụ và nhóm phụ tùng. */
+/** Khớp CategoryResponse.java - dùng chung cho nhóm dịch vụ và nhóm phụ tùng. */
 export interface CategoryResponse {
   id: string;
   code: string;
@@ -297,7 +297,7 @@ export interface CategoryResponse {
  * Khớp ServiceResponse.java.
  *
  * Lưu ý tên field: backend serialize snake_case (`duration_minutes`,
- * `required_techs`, `base_labor_price`) — xem @JsonProperty trong record.
+ * `required_techs`, `base_labor_price`) - xem @JsonProperty trong record.
  */
 export interface ServiceResponse {
   id: string;
@@ -305,11 +305,11 @@ export interface ServiceResponse {
   categoryName: string;
   code: string;
   name: string;
-  /** Mô tả dịch vụ — có thể null nếu dịch vụ chưa được admin nhập mô tả. */
+  /** Mô tả dịch vụ - có thể null nếu dịch vụ chưa được admin nhập mô tả. */
   description?: string | null;
   duration_minutes: number;
   required_techs: number;
-  /** BigDecimal — serialize thành number. */
+  /** BigDecimal - serialize thành number. */
   baseLaborPrice: number;
   isActive: boolean;
   createdAt: string;
@@ -337,7 +337,7 @@ export interface PartResponse {
   updatedAt: string;
 }
 
-/** Khớp ServiceBomResponse.java — định mức phụ tùng của một dịch vụ. */
+/** Khớp ServiceBomResponse.java - định mức phụ tùng của một dịch vụ. */
 export interface ServiceBomResponse {
   id: string;
   serviceId: string;
@@ -387,7 +387,7 @@ export interface ServiceQuoteResponse {
   bomParts: ServiceQuotePartResponse[];
 }
 
-/** Khớp PartCompatibilityResponse.java — dòng xe mà phụ tùng lắp được. */
+/** Khớp PartCompatibilityResponse.java - dòng xe mà phụ tùng lắp được. */
 export interface PartCompatibilityResponse {
   id: string;
   partId: string;
@@ -420,7 +420,7 @@ export type PurchaseOrderStatus =
   | "RECEIVED"
   | "CANCELED";
 
-/** Khớp PurchaseOrderItemResponse.java — một dòng hàng của đơn nhập hàng. */
+/** Khớp PurchaseOrderItemResponse.java - một dòng hàng của đơn nhập hàng. */
 export interface PurchaseOrderItemResponse {
   id: string;
   partId: string;
@@ -447,7 +447,7 @@ export interface PurchaseOrderResponse {
   items: PurchaseOrderItemResponse[];
 }
 
-/** Khớp TransactionType.java — loại biến động tồn kho. */
+/** Khớp TransactionType.java - loại biến động tồn kho. */
 export type InventoryTransactionType =
   | "IMPORT"
   | "EXPORT"
@@ -456,13 +456,13 @@ export type InventoryTransactionType =
   | "RETURN"
   | "ADJUSTMENT";
 
-/** Khớp ReferenceType.java — nguồn phát sinh giao dịch kho. */
+/** Khớp ReferenceType.java - nguồn phát sinh giao dịch kho. */
 export type InventoryReferenceType =
   | "PURCHASE_ORDER"
   | "WORK_ORDER"
   | "STOCK_TAKE";
 
-/** Khớp InventoryTransactionResponse.java — một dòng sổ kho. */
+/** Khớp InventoryTransactionResponse.java - một dòng sổ kho. */
 export interface InventoryTransactionResponse {
   id: string;
   partId: string;
@@ -483,7 +483,7 @@ export interface InventoryTransactionResponse {
   createdAt: string;
 }
 
-/** Khớp StockAvailabilityResponse.java — kết quả kiểm tra tồn tức thời. */
+/** Khớp StockAvailabilityResponse.java - kết quả kiểm tra tồn tức thời. */
 export interface StockAvailabilityResponse {
   partId: string;
   sku: string;
@@ -496,7 +496,7 @@ export interface StockAvailabilityResponse {
   isActive: boolean;
 }
 
-/** Khớp PartPricingResponse.java — kết quả định giá phụ tùng. */
+/** Khớp PartPricingResponse.java - kết quả định giá phụ tùng. */
 export interface PartPricingResponse {
   partId: string;
   sku: string;
@@ -521,7 +521,7 @@ export type BookingStatus =
 /** Khớp BookingSource.java. */
 export type BookingSource = "ONLINE" | "PHONE" | "WALK_IN";
 
-/** Khớp BookingServiceResponse.java — dịch vụ đã chốt trong 1 lịch hẹn. */
+/** Khớp BookingServiceResponse.java - dịch vụ đã chốt trong 1 lịch hẹn. */
 export interface BookingServiceResponse {
   serviceId: string;
   serviceNameSnapshot: string;
@@ -646,7 +646,7 @@ export interface StaffRecurringScheduleResponse {
   dayOfWeek: string;
   /** Định dạng `yyyy-MM-dd`. */
   effectiveFrom: string;
-  /** Định dạng `yyyy-MM-dd` — `null` nghĩa là hiệu lực vô thời hạn. */
+  /** Định dạng `yyyy-MM-dd` - `null` nghĩa là hiệu lực vô thời hạn. */
   effectiveTo: string | null;
 }
 
@@ -655,9 +655,9 @@ export interface ScheduleIntervalResponse {
   shiftId: string;
   shiftCode: string;
   shiftName: string;
-  /** ISO instant — mốc bắt đầu thực tế của ca (đã gộp ngày). */
+  /** ISO instant - mốc bắt đầu thực tế của ca (đã gộp ngày). */
   startAt: string;
-  /** ISO instant — mốc kết thúc thực tế của ca. */
+  /** ISO instant - mốc kết thúc thực tế của ca. */
   endAt: string;
 }
 
@@ -699,7 +699,7 @@ export type WorkOrderStatus =
   | "CLOSED"
   | "CANCELED";
 
-/** Khớp WorkOrderListItemResponse.java — dòng trong bảng tra cứu. */
+/** Khớp WorkOrderListItemResponse.java - dòng trong bảng tra cứu. */
 export interface WorkOrderListItemResponse {
   id: string;
   code: string;
@@ -713,7 +713,7 @@ export interface WorkOrderListItemResponse {
   updatedAt: string;
 }
 
-/** Khớp WorkOrderPageResponse.java — không có hasNext/hasPrevious. */
+/** Khớp WorkOrderPageResponse.java - không có hasNext/hasPrevious. */
 export interface WorkOrderPageResponse {
   items: WorkOrderListItemResponse[];
   page: number;
@@ -755,7 +755,7 @@ export interface EstimateSummaryResponse {
   /** DRAFT | PENDING_APPROVAL | APPROVED | REJECTED… */
   status: string;
   totalAmount: number;
-  /** ISO timestamp — dùng để sắp xếp báo giá mới nhất lên đầu. */
+  /** ISO timestamp - dùng để sắp xếp báo giá mới nhất lên đầu. */
   createdAt?: string;
 }
 
@@ -786,13 +786,13 @@ export interface WorkOrderResponse {
   customerNote: string | null;
   createdAt: string;
   updatedAt: string;
-  /** Snapshot booking lúc tạo Work Order — có thể null với dữ liệu cũ. */
+  /** Snapshot booking lúc tạo Work Order - có thể null với dữ liệu cũ. */
   booking: WorkOrderBookingSummary | null;
   estimates: EstimateSummaryResponse[];
   statusHistory: WorkOrderStatusHistoryResponse[];
 }
 
-/** Khớp BookingSummaryResponse.java — booking snapshot gắn vào Work Order. */
+/** Khớp BookingSummaryResponse.java - booking snapshot gắn vào Work Order. */
 export interface WorkOrderBookingSummary {
   id: string;
   licensePlateSnapshot: string | null;
@@ -817,17 +817,17 @@ export interface WorkOrderBookingServiceSummary {
 /**
  * Khớp `FeedbackEligibleWorkOrderResponse.java`.
  *
- * Chỉ có `workOrderId` + `workOrderCode` — thiếu thông tin xe/dịch vụ. Xem
+ * Chỉ có `workOrderId` + `workOrderCode` - thiếu thông tin xe/dịch vụ. Xem
  * `WorkOrderFeedbackServiceImpl#getEligibleWorkOrders`.
  */
 export interface FeedbackEligibleWorkOrderResponse {
   workOrderId: string;
   workOrderCode: string;
-  /** ISO-8601 — ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
+  /** ISO-8601 - ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
   workOrderCreatedAt: string;
 }
 
-/** Khớp `FeedbackEligiblePageResponse.java` — phân trang 0-based. */
+/** Khớp `FeedbackEligiblePageResponse.java` - phân trang 0-based. */
 export interface FeedbackEligiblePageResponse {
   items: FeedbackEligibleWorkOrderResponse[];
   page: number;
@@ -836,7 +836,7 @@ export interface FeedbackEligiblePageResponse {
   totalPages: number;
 }
 
-/** Khớp `WorkOrderFeedbackResponse.java` — phản hồi sau khi gửi đánh giá. */
+/** Khớp `WorkOrderFeedbackResponse.java` - phản hồi sau khi gửi đánh giá. */
 export interface WorkOrderFeedbackResponse {
   id: string;
   workOrderId: string;
@@ -845,7 +845,7 @@ export interface WorkOrderFeedbackResponse {
   createdAt: string;
 }
 
-/** Khớp `HomepageReviewResponse.java` — một đánh giá trong tổng hợp trang chủ. */
+/** Khớp `HomepageReviewResponse.java` - một đánh giá trong tổng hợp trang chủ. */
 export interface HomepageReviewResponse {
   rating: number;
   comment: string | null;
@@ -865,7 +865,7 @@ export interface HomepageReviewSummaryResponse {
 /**
  * Một dòng đánh giá trong màn hình quản trị.
  *
- * Khớp `AdminFeedbackResponse.java` — bổ sung thông tin nhận diện (mã phiếu,
+ * Khớp `AdminFeedbackResponse.java` - bổ sung thông tin nhận diện (mã phiếu,
  * tên khách, biển số) so với `WorkOrderFeedbackResponse` dùng cho chủ phiếu.
  */
 export interface AdminFeedbackResponse {
@@ -873,10 +873,10 @@ export interface AdminFeedbackResponse {
   workOrderId: string;
   workOrderCode: string;
   customerId: string;
-  /** Tên khách hàng — null nếu hồ sơ khách đã bị xoá. */
+  /** Tên khách hàng - null nếu hồ sơ khách đã bị xoá. */
   customerName: string | null;
   customerPhone: string | null;
-  /** Biển số xe — null nếu hồ sơ xe đã bị xoá. */
+  /** Biển số xe - null nếu hồ sơ xe đã bị xoá. */
   licensePlate: string | null;
   rating: number;
   comment: string | null;
@@ -948,9 +948,9 @@ export interface WorkOrderServiceLineResponse {
   assignedTechId: string | null;
   /** Toàn bộ thợ được phân công; phần tử đầu là thợ chính. */
   assignedTechIds: string[];
-  /** ISO-8601 instant — khung giờ dự kiến bắt đầu. */
+  /** ISO-8601 instant - khung giờ dự kiến bắt đầu. */
   plannedStartAt: string | null;
-  /** ISO-8601 instant — khung giờ dự kiến kết thúc. */
+  /** ISO-8601 instant - khung giờ dự kiến kết thúc. */
   plannedEndAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -1008,9 +1008,9 @@ export interface AssignedServiceLineResponse {
   assignedTechId: string | null;
   /** Toàn bộ thợ được phân công; phần tử đầu là thợ chính. */
   assignedTechIds: string[];
-  /** ISO-8601 instant — khung giờ dự kiến bắt đầu. */
+  /** ISO-8601 instant - khung giờ dự kiến bắt đầu. */
   plannedStartAt: string | null;
-  /** ISO-8601 instant — khung giờ dự kiến kết thúc. */
+  /** ISO-8601 instant - khung giờ dự kiến kết thúc. */
   plannedEndAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -1026,7 +1026,7 @@ export interface AvailableMechanicResponse {
   available: boolean;
   /** Lý do không rảnh (null khi `available`). */
   unavailableReason: string | null;
-  /** ISO-8601 instant — thời điểm hết bận. */
+  /** ISO-8601 instant - thời điểm hết bận. */
   busyUntil: string | null;
 }
 
@@ -1034,7 +1034,7 @@ export interface AvailableMechanicResponse {
 /** Khớp CreateWorkOrderRequest.java */
 export interface CreateWorkOrderRequest {
   bookingId: string;
-  /** Số km vào xưởng — bắt buộc, >= 0. */
+  /** Số km vào xưởng - bắt buộc, >= 0. */
   odometerIn: number;
   /** Tình trạng xe khi vào (tối đa 65535 ký tự). */
   vehicleCondition?: string | null;
@@ -1081,7 +1081,7 @@ export interface AssignMechanicRequest {
    */
   mechanicIds: string[];
   /**
-   * Cách gán một thợ (tương thích ngược) — id hồ sơ nhân viên.
+   * Cách gán một thợ (tương thích ngược) - id hồ sơ nhân viên.
    * Bị bỏ qua nếu `mechanicIds` có giá trị.
    */
   mechanicId?: string;
@@ -1137,7 +1137,7 @@ export interface PaymentResponse {
   refundReason: string | null;
 }
 
-/** Khớp InvoiceSummaryResponse.java — dòng trong bảng tra cứu hóa đơn. */
+/** Khớp InvoiceSummaryResponse.java - dòng trong bảng tra cứu hóa đơn. */
 export interface InvoiceSummaryResponse {
   id: string;
   code: string;
@@ -1155,7 +1155,7 @@ export interface InvoiceSummaryResponse {
   paidAt: string | null;
 }
 
-/** Khớp InvoicePageResponse.java — không có hasNext/hasPrevious. */
+/** Khớp InvoicePageResponse.java - không có hasNext/hasPrevious. */
 export interface InvoicePageResponse {
   items: InvoiceSummaryResponse[];
   page: number;
@@ -1188,7 +1188,7 @@ export interface InvoiceResponse {
   payments: PaymentResponse[];
 }
 
-// ── Section 5: Billing — payload ghi (billing-service) ─────────────────────
+// ── Section 5: Billing - payload ghi (billing-service) ─────────────────────
 
 /**
  * Khớp `DiscountUpdateRequest.java`.
@@ -1203,7 +1203,7 @@ export interface DiscountUpdateRequest {
   note?: string | null;
 }
 
-/** Khớp `InvoiceVoidRequest.java` — body optional. */
+/** Khớp `InvoiceVoidRequest.java` - body optional. */
 export interface InvoiceVoidRequest {
   reason?: string | null;
 }
@@ -1211,7 +1211,7 @@ export interface InvoiceVoidRequest {
 /**
  * Khớp `PaymentCreateRequest.java`.
  *
- * Lưu ý: `idempotencyKey` là **UUID bắt buộc** — backend dùng làm khoá chống
+ * Lưu ý: `idempotencyKey` là **UUID bắt buộc** - backend dùng làm khoá chống
  * ghi trùng. Gọi lại cùng key sẽ trả về đúng giao dịch cũ.
  */
 export interface PaymentCreateRequest {
@@ -1226,7 +1226,7 @@ export interface PaymentCreateRequest {
   note?: string | null;
 }
 
-/** Khớp `PaymentRefundRequest.java` — body optional. */
+/** Khớp `PaymentRefundRequest.java` - body optional. */
 export interface PaymentRefundRequest {
   reason?: string | null;
 }
@@ -1234,13 +1234,13 @@ export interface PaymentRefundRequest {
 // ── Section 5b: Báo cáo & thống kê (billing-service) ─────────────────────────
 
 /**
- * Mức tổng hợp của chuỗi thời gian — khớp `ReportGranularity.java`.
+ * Mức tổng hợp của chuỗi thời gian - khớp `ReportGranularity.java`.
  *
  * `DAY` → "2026-11-27", `WEEK` → "2026-W48", `MONTH` → "2026-11", `YEAR` → "2026".
  */
 export type ReportGranularity = "DAY" | "WEEK" | "MONTH" | "YEAR";
 
-/** Loại dòng hàng trong báo cáo doanh thu — khớp `InvoiceItemType.java`. */
+/** Loại dòng hàng trong báo cáo doanh thu - khớp `InvoiceItemType.java`. */
 export type ReportItemType = "SERVICE" | "PART";
 
 /**
@@ -1280,7 +1280,7 @@ export interface RevenuePeriodResponse {
   invoiceCount: number;
 }
 
-/** Khớp `RevenueByItemResponse.java` — doanh thu theo dịch vụ / phụ tùng. */
+/** Khớp `RevenueByItemResponse.java` - doanh thu theo dịch vụ / phụ tùng. */
 export interface RevenueByItemResponse {
   catalogId: string;
   itemType: ReportItemType;
@@ -1293,7 +1293,7 @@ export interface RevenueByItemResponse {
   ratio: number;
 }
 
-/** Khớp `RevenueByCategoryResponse.java` — doanh thu theo nhóm dịch vụ. */
+/** Khớp `RevenueByCategoryResponse.java` - doanh thu theo nhóm dịch vụ. */
 export interface RevenueByCategoryResponse {
   categoryId: string | null;
   categoryName: string;
@@ -1303,7 +1303,7 @@ export interface RevenueByCategoryResponse {
   ratio: number;
 }
 
-/** Khớp `PaymentBreakdownResponse.java` — phân bổ theo phương thức thanh toán. */
+/** Khớp `PaymentBreakdownResponse.java` - phân bổ theo phương thức thanh toán. */
 export interface PaymentBreakdownResponse {
   paymentMethod: PaymentMethod;
   transactionCount: number;
@@ -1332,7 +1332,7 @@ export type NotificationChannel = "IN_APP" | "EMAIL" | "SMS" | "ZNS";
  * Khớp `NotificationResponse.java`.
  *
  * Lưu ý: `referenceType`/`referenceId` trỏ tới entity liên quan (BOOKING,
- * WORK_ORDER, INVOICE, PART…) — dùng để điều hướng tới màn hình chi tiết.
+ * WORK_ORDER, INVOICE, PART…) - dùng để điều hướng tới màn hình chi tiết.
  */
 export interface NotificationResponse {
   id: string;
@@ -1399,14 +1399,14 @@ export interface SendNotificationRequest {
   content: string;
   referenceType?: string | null;
   referenceId?: string | null;
-  /** Gửi kèm email — khi true thì `emailAddress` bắt buộc. */
+  /** Gửi kèm email - khi true thì `emailAddress` bắt buộc. */
   sendEmail?: boolean;
   emailAddress?: string | null;
 }
 
 /** Khớp `UpdateNotificationTemplateRequest.java` */
 export interface UpdateNotificationTemplateRequest {
-  /** Chỉ dùng cho kênh EMAIL — có thể null. */
+  /** Chỉ dùng cho kênh EMAIL - có thể null. */
   subjectTemplate?: string | null;
   bodyTemplate: string;
   isActive: boolean;
@@ -1415,7 +1415,7 @@ export interface UpdateNotificationTemplateRequest {
 /**
  * Payload của 1 event SSE từ `GET /api/notifications/stream`.
  *
- * Khớp `NotificationSsePayload.java` — khác `NotificationResponse` (thiếu
+ * Khớp `NotificationSsePayload.java` - khác `NotificationResponse` (thiếu
  * `referenceType`/`referenceId`/`isRead`/`readAt`).
  */
 export interface NotificationSsePayload {
@@ -1426,20 +1426,20 @@ export interface NotificationSsePayload {
   createdAt: string;
 }
 
-// ── Staff booking (booking-service — màn hình lịch hẹn của xưởng) ─────────────
+// ── Staff booking (booking-service - màn hình lịch hẹn của xưởng) ─────────────
 /**
- * Khớp StaffBookingCreateRequest.java — lịch hẹn do **nhân viên** tạo hộ khách.
+ * Khớp StaffBookingCreateRequest.java - lịch hẹn do **nhân viên** tạo hộ khách.
  *
  * Khác `BookingCreateRequest` (khách tự tạo) ở 2 điểm:
  *  - Bắt buộc có `customerId` + `source` (khách tự đặt thì không cần).
- *  - `licensePlate` là bắt buộc và tối đa 20 ký tự — nhân viên nhập tay biển số.
+ *  - `licensePlate` là bắt buộc và tối đa 20 ký tự - nhân viên nhập tay biển số.
  */
 export interface StaffBookingCreateRequest {
-  /** ONLINE | PHONE | WALK_IN — nguồn lịch hẹn do nhân viên nhập. */
+  /** ONLINE | PHONE | WALK_IN - nguồn lịch hẹn do nhân viên nhập. */
   source: BookingSource;
   /** ISO-8601 instant, ví dụ "2026-11-20T02:00:00Z". */
   startAt: string;
-  /** Danh sách id dịch vụ — không được rỗng. */
+  /** Danh sách id dịch vụ - không được rỗng. */
   serviceIds: string[];
   /** Biển số xe, tối đa 20 ký tự. */
   licensePlate: string;
@@ -1469,7 +1469,7 @@ export interface StaffBookingResponse {
   checkedInAt: string | null;
 }
 
-/** Khớp StaffBookingPageResponse.java — không có hasNext/hasPrevious. */
+/** Khớp StaffBookingPageResponse.java - không có hasNext/hasPrevious. */
 export interface StaffBookingPageResponse {
   items: StaffBookingResponse[];
   page: number;
@@ -1479,11 +1479,11 @@ export interface StaffBookingPageResponse {
 }
 
 /**
- * Khớp `StaffBookingVehicleRequest.java` — payload cho
+ * Khớp `StaffBookingVehicleRequest.java` - payload cho
  * `POST /api/staff/bookings/{id}/check-in`.
  */
 export interface StaffBookingVehicleRequest {
-  /** Xe thực tế đưa vào xưởng (bắt buộc — booking chưa gắn xe thì không tạo được Work Order). */
+  /** Xe thực tế đưa vào xưởng (bắt buộc - booking chưa gắn xe thì không tạo được Work Order). */
   vehicleId: string;
   /** Số km vào xưởng, >= 0. */
   odometerIn: number;
@@ -1592,7 +1592,7 @@ export function hasAuthority(user: UserResponse | null, authority: string): bool
   return false;
 }
 
-/** Lấy tên role đầu tiên — dùng cho phân nhánh UI CUSTOMER / ADMIN. */
+/** Lấy tên role đầu tiên - dùng cho phân nhánh UI CUSTOMER / ADMIN. */
 export function primaryRole(user: UserResponse | null): string | null {
   if (!user?.roles) return null;
   const names = user.roles.map((r) => r.name);

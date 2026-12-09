@@ -8,7 +8,7 @@ type SpinnerSize = "sm" | "md" | "lg";
 interface SpinnerProps {
   size?: SpinnerSize;
   className?: string;
-  /** Màu — "primary" dùng cho primary CTA, "white" cho nền tối. */
+  /** Màu - "primary" dùng cho primary CTA, "white" cho nền tối. */
   tone?: "primary" | "white" | "current";
   /** Hiển thị label kèm theo spinner. */
   label?: string;
@@ -73,7 +73,7 @@ interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Skeleton dùng cho loading. Mặc định là "rect" — kế thừa width/height từ className.
+ * Skeleton dùng cho loading. Mặc định là "rect" - kế thừa width/height từ className.
  *
  * @example
  * <Skeleton className="h-40 w-full" />  // ảnh loading
@@ -107,7 +107,7 @@ export function Skeleton({
 }
 
 // ===========================
-// SkeletonCard — composite card loading
+// SkeletonCard - composite card loading
 // ===========================
 interface SkeletonCardProps {
   /** Số dòng text. Mặc định 2. */
@@ -142,7 +142,7 @@ export function SkeletonCard({
 }
 
 // ===========================
-// SkeletonGrid — wrap nhiều SkeletonCard
+// SkeletonGrid - wrap nhiều SkeletonCard
 // ===========================
 interface SkeletonGridProps {
   count?: number;
@@ -172,7 +172,7 @@ export function SkeletonGrid({
 }
 
 // ===========================
-// FullPageSpinner — toàn trang
+// FullPageSpinner - toàn trang
 // ===========================
 interface FullPageSpinnerProps {
   label?: string;

@@ -21,7 +21,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// AdminUsers — quản lý người dùng
+// AdminUsers - quản lý người dùng
 // =========================
 
 const ROLE_FILTERS: { id: "all" | AdminUserRole; label: string }[] = [
@@ -206,7 +206,7 @@ export default function AdminUsers() {
                     <td className="px-4 py-3 hidden lg:table-cell text-right text-sm">
                       <div className="font-semibold">{u.totalOrders} đơn</div>
                       <div className="text-xs text-ink-muted">
-                        {u.totalSpentVND > 0 ? compactVND(u.totalSpentVND) : "—"}
+                        {u.totalSpentVND > 0 ? compactVND(u.totalSpentVND) : "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-center">

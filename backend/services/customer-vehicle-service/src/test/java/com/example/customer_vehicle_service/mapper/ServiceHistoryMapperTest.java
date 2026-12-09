@@ -18,7 +18,7 @@ class ServiceHistoryMapperTest {
     /**
      * {@code customerId} trong DTO là UUID thuần, đọc thẳng từ cột
      * {@code customer_id} của bản ghi chứ không đi qua quan hệ
-     * {@code Vehicle.customer} — quan hệ đó không còn tồn tại.
+     * {@code Vehicle.customer} - quan hệ đó không còn tồn tại.
      */
     @Test
     void toServiceHistoryResponse_mapsVehicleAndCustomerIds() {
@@ -43,7 +43,7 @@ class ServiceHistoryMapperTest {
         assertThat(result.customerId()).isEqualTo(customerId);
         assertThat(result.recordType()).isEqualTo(ServiceRecordType.EXTERNAL_SERVICE);
         // 4 trường hiển thị (licensePlate/vehicleMake/vehicleModel/customerName)
-        // không map ở đây — chúng được gắn sau bởi ServiceHistoryServiceImpl
+        // không map ở đây - chúng được gắn sau bởi ServiceHistoryServiceImpl
         // bằng bản đồ tra cứu batch (tránh N+1 query). Ở tầng mapper chúng
         // phải là null.
         assertThat(result.licensePlate()).isNull();
@@ -58,7 +58,7 @@ class ServiceHistoryMapperTest {
 
     /**
      * Bản ghi nhập hậu kỳ không biết ai mang xe tới thì {@code customerId} là
-     * {@code null} — và đó là dữ liệu hợp lệ, không phải lỗi mapping.
+     * {@code null} - và đó là dữ liệu hợp lệ, không phải lỗi mapping.
      */
     @Test
     void toServiceHistoryResponse_toleratesMissingCustomer() {

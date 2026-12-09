@@ -13,7 +13,7 @@ interface ErrorBoundaryProps {
   children: ReactNode;
   /** UI tuỳ chỉnh khi xảy ra lỗi. Mặc định dùng <ErrorPage />. */
   fallback?: (error: Error, reset: () => void) => ReactNode;
-  /** Callback log lỗi — gắn với Sentry / console / API sau này. */
+  /** Callback log lỗi - gắn với Sentry / console / API sau này. */
   onError?: (error: Error, info: ErrorInfo) => void;
 }
 
@@ -26,7 +26,7 @@ interface ErrorBoundaryState {
  *
  * Lưu ý quan trọng: ErrorBoundary KHÔNG bắt được:
  * - Lỗi trong event handler (dùng try/catch + toast.error)
- * - Lỗi bất đồng bộ (Promise rejection) — dùng try/catch + toast.error
+ * - Lỗi bất đồng bộ (Promise rejection) - dùng try/catch + toast.error
  * - Lỗi ở chính ErrorBoundary component
  *
  * @example
@@ -78,7 +78,7 @@ interface ErrorPageProps {
 }
 
 /**
- * Trang lỗi toàn cục — dùng cho ErrorBoundary fallback hoặc route error.
+ * Trang lỗi toàn cục - dùng cho ErrorBoundary fallback hoặc route error.
  *
  * @example
  * <ErrorPage code="500" />
@@ -141,7 +141,7 @@ export function ErrorPage({
 }
 
 // ===========================
-// NotFoundPage — cho route "*"
+// NotFoundPage - cho route "*"
 // ===========================
 export function NotFoundPage() {
   return (

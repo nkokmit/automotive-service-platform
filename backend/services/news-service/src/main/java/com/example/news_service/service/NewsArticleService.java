@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface NewsArticleService {
 
     /**
-     * Danh sách bài viết công khai — chỉ hiển thị bài {@code PUBLISHED}.
+     * Danh sách bài viết công khai - chỉ hiển thị bài {@code PUBLISHED}.
      */
     PageResponse<NewsArticleResponse> getPublishedArticles(String keyword,
                                                           UUID categoryId,
@@ -19,7 +19,7 @@ public interface NewsArticleService {
                                                           Pageable pageable);
 
     /**
-     * Danh sách bài viết cho quản lý — hiển thị mọi trạng thái.
+     * Danh sách bài viết cho quản lý - hiển thị mọi trạng thái.
      */
     PageResponse<NewsArticleResponse> getAllArticles(String keyword,
                                                      UUID categoryId,
@@ -29,13 +29,13 @@ public interface NewsArticleService {
     /** Bài viết công khai theo slug (chỉ {@code PUBLISHED}). */
     NewsArticleResponse getPublishedArticleBySlug(String slug);
 
-    /** Chi tiết bài viết — dùng trong admin (mọi trạng thái). */
+    /** Chi tiết bài viết - dùng trong admin (mọi trạng thái). */
     NewsArticleResponse getArticleById(UUID id);
 
-    /** Bài viết nổi bật đang publish — dùng cho hero ở trang danh sách. */
+    /** Bài viết nổi bật đang publish - dùng cho hero ở trang danh sách. */
     PageResponse<NewsArticleResponse> getFeaturedArticles(Pageable pageable);
 
-    /** Bài liên quan — cùng danh mục, đang publish. */
+    /** Bài liên quan - cùng danh mục, đang publish. */
     PageResponse<NewsArticleResponse> getRelatedArticles(UUID categoryId, UUID excludeId, Pageable pageable);
 
     NewsArticleResponse createArticle(NewsArticleRequest request);

@@ -1,4 +1,4 @@
-# Contracts — API Specifications cho toàn hệ thống
+# Contracts - API Specifications cho toàn hệ thống
 
 > Folder này chứa **OpenAPI specs** (chuẩn OpenAPI 3.0.3) cho 5 microservice của đồ án.
 >
@@ -37,17 +37,17 @@ contracts/
 
 ## Hướng dẫn cho từng thành viên
 
-### Thành viên 2 — phụ trách `auth-api.yaml` và `commerce-api.yaml`
+### Thành viên 2 - phụ trách `auth-api.yaml` và `commerce-api.yaml`
 
 **Bước 1**: Đọc skeleton TV1 đã viết (2 file YAML trên).
 
 **Bước 2**: Review và **điền/sửa** cho khớp với ERD của bạn. Một số điểm TV1 đề xuất có thể cần thảo luận:
 
-- `User.role` — TV1 đề xuất `CUSTOMER | GARAGE_STAFF | ADMIN`. Bạn có muốn thêm role khác không?
-- `User.tier` — TV1 đề xuất `MEMBER | SILVER | GOLD | PLATINUM` (dựa trên UI mockup). Có khớp với thiết kế của bạn không?
-- `Vehicle.isDefault` — nên có không? (Frontend muốn có)
-- `Order.paymentMethod` — TV1 đề xuất `COD | BANKING | MOMO | VNPAY`. Bạn đã chốt chưa?
-- Bảng giờ `OrderStatus` — TV1 dùng `PENDING | CONFIRMED | SHIPPING | DELIVERED | CANCELLED | REFUNDED`. Còn không?
+- `User.role` - TV1 đề xuất `CUSTOMER | GARAGE_STAFF | ADMIN`. Bạn có muốn thêm role khác không?
+- `User.tier` - TV1 đề xuất `MEMBER | SILVER | GOLD | PLATINUM` (dựa trên UI mockup). Có khớp với thiết kế của bạn không?
+- `Vehicle.isDefault` - nên có không? (Frontend muốn có)
+- `Order.paymentMethod` - TV1 đề xuất `COD | BANKING | MOMO | VNPAY`. Bạn đã chốt chưa?
+- Bảng giờ `OrderStatus` - TV1 dùng `PENDING | CONFIRMED | SHIPPING | DELIVERED | CANCELLED | REFUNDED`. Còn không?
 
 **Bước 3**: Thêm field mới (nếu cần), nhưng **giữ tên field cũ** nếu có thể.
 
@@ -61,17 +61,17 @@ contracts(auth): update auth-api.yaml with custom role and vehicle schema
 - Confirm tier values: MEMBER | SILVER | GOLD | PLATINUM
 ```
 
-### Thành viên 3 — phụ trách `ai-api.yaml`
+### Thành viên 3 - phụ trách `ai-api.yaml`
 
 **Bước 1**: Đọc skeleton TV1 đã viết (`ai-api.yaml`).
 
-**Bước 2**: Đặc biệt chú ý `DamageDetectionResult.damages[]` và `RecommendResult.items[]` — TV1 dựa trên UI mockup của Frontend. Nếu model AI của bạn trả output khác (vd: trả raw tensor thay vì tên part tiếng Việt), cần thêm wrapper để chuẩn hoá.
+**Bước 2**: Đặc biệt chú ý `DamageDetectionResult.damages[]` và `RecommendResult.items[]` - TV1 dựa trên UI mockup của Frontend. Nếu model AI của bạn trả output khác (vd: trả raw tensor thay vì tên part tiếng Việt), cần thêm wrapper để chuẩn hoá.
 
-**Bước 3**: Thảo luận endpoint `/ai/assistant/booking-suggestion` — TV1 đề xuất AI Agent tra cứu qua gateway tới garage-service. Bạn có muốn AI Agent gọi trực tiếp garage-service không (bypass Gateway)? TV1 khuyến nghị đi qua Gateway để dễ monitor/audit.
+**Bước 3**: Thảo luận endpoint `/ai/assistant/booking-suggestion` - TV1 đề xuất AI Agent tra cứu qua gateway tới garage-service. Bạn có muốn AI Agent gọi trực tiếp garage-service không (bypass Gateway)? TV1 khuyến nghị đi qua Gateway để dễ monitor/audit.
 
 **Bước 4**: Commit lại file `ai-api.yaml` với note rõ ràng về model AI thật của bạn (vd: dùng YOLOv8, GPT-4, hay custom model).
 
-### Thành viên 1 (bạn) — đã xong
+### Thành viên 1 (bạn) - đã xong
 
 2 file `garage-api.yaml` và `content-api.yaml` đã đầy đủ. Khi code Backend tương ứng, nếu phát hiện field cần thêm/sửa, cập nhật YAML ngay trong cùng commit với code Java.
 
@@ -79,7 +79,7 @@ contracts(auth): update auth-api.yaml with custom role and vehicle schema
 
 ### 1. Validate cú pháp (cả nhóm)
 
-Mở file YAML trong [Swagger Editor online](https://editor.swagger.io/) — paste nội dung file vào → editor sẽ báo lỗi cú pháp nếu có.
+Mở file YAML trong [Swagger Editor online](https://editor.swagger.io/) - paste nội dung file vào → editor sẽ báo lỗi cú pháp nếu có.
 
 ### 2. Generate TypeScript types cho Frontend (TV1)
 
@@ -141,11 +141,11 @@ Import file YAML: Postman → Import → chọn file → Postman tự generate r
 
 ## Lưu ý quan trọng
 
-1. **KHÔNG tự ý sửa file của người khác** — nếu cần sửa, tạo PR và tag người đó review.
+1. **KHÔNG tự ý sửa file của người khác** - nếu cần sửa, tạo PR và tag người đó review.
 2. **Mọi thay đổi schema → cập nhật YAML NGAY** trong cùng commit với code.
-3. **Dùng additive changes khi có thể** — thêm field mới thì OK; đổi tên field sẽ break Frontend.
+3. **Dùng additive changes khi có thể** - thêm field mới thì OK; đổi tên field sẽ break Frontend.
 4. **Đặt tên field phải snake_case trong JSON**, camelCase trong Java, snake_case trong DB.
-5. **Mỗi schema phải có mô tả** — TV khác đọc mới hiểu context.
+5. **Mỗi schema phải có mô tả** - TV khác đọc mới hiểu context.
 
 ## Liên hệ
 

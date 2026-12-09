@@ -107,12 +107,12 @@ export default function ServicesList() {
           Dịch vụ sửa chữa &amp; bảo dưỡng
         </h1>
         <p className="text-ink-light">
-          {filtered.length} dịch vụ tại <strong>{GARAGE.name}</strong> — đặt lịch
+          {filtered.length} dịch vụ tại <strong>{GARAGE.name}</strong> - đặt lịch
           trực tuyến, xác nhận trong 30 phút
         </p>
       </div>
 
-      {/* Cảnh báo fallback — API chưa sẵn sàng */}
+      {/* Cảnh báo fallback - API chưa sẵn sàng */}
       {usingFallback && (
         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {error?.includes("chưa có dữ liệu")
@@ -239,7 +239,7 @@ function ServiceCard({ service }: { service: CatalogService }) {
   const inCart = items.some((i) => i.id === service.id);
 
   /**
-   * Nút "Thêm vào giỏ" nằm NGOÀI thẻ `<Link>` — không thể lồng button trong
+   * Nút "Thêm vào giỏ" nằm NGOÀI thẻ `<Link>` - không thể lồng button trong
    * anchor (HTML không hợp lệ, và bấm nút sẽ kích hoạt điều hướng).
    * Vì vậy thẻ bỏ wrapper `<Link>` và dùng `Link` riêng cho ảnh + tiêu đề.
    */

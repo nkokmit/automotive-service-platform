@@ -14,10 +14,10 @@ import java.util.List;
  * Module báo cáo & thống kê doanh thu.
  *
  * <p>Toàn bộ số liệu lấy từ database {@code billing_service} (hóa đơn + dòng hóa
- * đơn + thanh toán) — cùng một database nên tổng hợp bằng một câu SQL, không
+ * đơn + thanh toán) - cùng một database nên tổng hợp bằng một câu SQL, không
  * cần gọi service khác.
  *
- * <p>Riêng báo cáo "theo nhóm dịch vụ" cần biết nhóm của từng dịch vụ — nhóm
+ * <p>Riêng báo cáo "theo nhóm dịch vụ" cần biết nhóm của từng dịch vụ - nhóm
  * thuộc {@code inventory-service} nên phải gọi API nội bộ của service đó.
  */
 public interface ReportService {

@@ -12,7 +12,7 @@ import java.util.UUID;
 /**
  * Gọi {@code inventory-service} để biết nhóm dịch vụ của từng dịch vụ.
  *
- * <p>Chỉ dùng cho báo cáo "doanh thu theo nhóm dịch vụ" — cần nhóm của service
+ * <p>Chỉ dùng cho báo cáo "doanh thu theo nhóm dịch vụ" - cần nhóm của service
  * khác nên phải gọi API nội bộ, không được đọc chéo database.
  */
 @FeignClient(
@@ -25,7 +25,7 @@ public interface InventoryServiceClient {
     /**
      * Lấy danh mục dịch vụ + nhóm dịch vụ trong MỘT lần gọi.
      *
-     * <p>Báo cáo có thể gom hàng chục dịch vụ — gọi từng dịch vụ sẽ tạo N+1
+     * <p>Báo cáo có thể gom hàng chục dịch vụ - gọi từng dịch vụ sẽ tạo N+1
      * request liên service.
      */
     @GetMapping("/internal/services/catalog/batch")

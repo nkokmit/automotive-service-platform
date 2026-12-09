@@ -8,13 +8,13 @@
 -- lịch sử của xe MÌNH SỞ HỮU. Nay customer-vehicle-service bỏ khái niệm sở hữu
 -- (CUSTOMER_VEHICLE_RELATIONSHIP_CONTEXT.md): Customer là hồ sơ người liên hệ,
 -- không phải chủ xe, nên cơ chế "xe của tôi" không còn tồn tại và quyền đó
--- không còn an toàn — lịch sử kỹ thuật là dữ liệu vận hành của gara, thuộc
+-- không còn an toàn - lịch sử kỹ thuật là dữ liệu vận hành của gara, thuộc
 -- nhân viên, không thuộc khách hàng.
 --
 -- Nên thay đổi gồm hai phần:
 --
 --   1. Tạo SERVICE_HISTORY_READ_SELF cho endpoint mới `GET /api/service-history/me`
---      — lọc theo `vehicle_service_histories.customer_id = caller`, tức khách
+--      - lọc theo `vehicle_service_histories.customer_id = caller`, tức khách
 --      chỉ thấy những lần MÌNH mang xe đến. Đây là toàn bộ phạm vi đọc còn
 --      lại của CUSTOMER.
 --

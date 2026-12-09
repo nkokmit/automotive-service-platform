@@ -8,7 +8,7 @@
 --
 -- Site hiện phục vụ MỘT xưởng duy nhất (AutoCare Workshop) nên khách xem
 -- catalog là chuyện đọc, không phải ghi. Vì vậy chỉ cấp quyền READ cho
--- CUSTOMER — các quyền *_WRITE (SERVICE_WRITE, PART_WRITE, STOCK_WRITE…)
+-- CUSTOMER - các quyền *_WRITE (SERVICE_WRITE, PART_WRITE, STOCK_WRITE…)
 -- vẫn thuộc ADMIN / MANAGER / MECHANIC.
 --
 -- Các quyền này đã tồn tại từ V10 nên chỉ cần cấp role, không seed lại.

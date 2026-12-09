@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Test contract HTTP của {@link PartController}.
  *
  * <p>Chạy bằng {@code MockMvcBuilders.standaloneSetup} nên không cần MySQL,
- * Flyway hay JWT secret — giống cách các service khác test controller.
+ * Flyway hay JWT secret - giống cách các service khác test controller.
  */
 @ExtendWith(MockitoExtension.class)
 class PartControllerTest {

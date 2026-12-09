@@ -76,4 +76,4 @@ print('\n--- FOOTER ---')
 fp = sec.footer.paragraphs[0]
 print('  Nội dung footer:', repr(fp.text), '| có field PAGE:', 'PAGE' in fp._p.xml)
 
-print('\nOK — kiểm tra hoàn tất.')
+print('\nOK - kiểm tra hoàn tất.')

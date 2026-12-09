@@ -7,7 +7,7 @@ package com.example.customer_vehicle_service.exception;
  * hành động khác nhau: không tìm thấy là nhập sai id, còn không hoạt động thì
  * hồ sơ vẫn còn nhưng không được gắn xe mới hay nhận chuyển xe (PLAN.md bước 4).
  *
- * <p>Hồ sơ đã xoá mềm không tới được case này — {@code @SQLRestriction} ở entity
+ * <p>Hồ sơ đã xoá mềm không tới được case này - {@code @SQLRestriction} ở entity
  * {@code Customer} khiến {@code findById} trả rỗng, nên nó thuộc về
  * {@code CustomerNotFoundException}.
  */

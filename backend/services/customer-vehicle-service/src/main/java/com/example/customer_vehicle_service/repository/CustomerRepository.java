@@ -33,7 +33,7 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
      * <p>So khớp không phân biệt hoa thường bằng {@code LOWER(...)}; từ khoá
      * được bọc {@code %} để tìm theo chuỗi con.
      *
-     * <p>Điều kiện {@code email IS NOT NULL} cần thiết vì email cho phép NULL —
+     * <p>Điều kiện {@code email IS NOT NULL} cần thiết vì email cho phép NULL -
      * không có nó thì {@code LOWER(email) LIKE ...} trả NULL (không phải TRUE)
      * và khách hàng không có email sẽ bị loại khỏi kết quả tìm kiếm.
      */
@@ -86,7 +86,7 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
      * Lấy nhiều khách hàng theo id trong MỘT truy vấn.
      *
      * <p>Dùng khi cần tra cứu tên khách hàng cho cả trang kết quả lịch sử bảo
-     * dưỡng — tránh N+1 query.
+     * dưỡng - tránh N+1 query.
      *
      * <p>Soft-deleted customer tự động bị loại nhờ {@code @SQLRestriction}.
      */

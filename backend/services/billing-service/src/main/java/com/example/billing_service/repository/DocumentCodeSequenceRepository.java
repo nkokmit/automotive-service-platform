@@ -19,12 +19,12 @@ public interface DocumentCodeSequenceRepository
      *   <li>Các lần sau: tăng {@code last_sequence} lên 1.</li>
      * </ul>
      * MySQL thực thi câu lệnh này dưới khoá ghi dòng tương ứng, nên hai request
-     * song song không thể nhận cùng một số thứ tự — khác với cách "đọc rồi
+     * song song không thể nhận cùng một số thứ tự - khác với cách "đọc rồi
      * ghi" vốn có thể bị race condition.
      *
      * <p>Việc sinh mã diễn ra trong cùng transaction với lưu bản ghi nên nếu
      * transaction sau thất bại, số thứ tự đã cấp sẽ được bỏ trống (không tái
-     * sử dụng) — đảm bảo mã không bao giờ bị trùng.
+     * sử dụng) - đảm bảo mã không bao giờ bị trùng.
      *
      * <p>{@code @Modifying} + {@code clearAutomatically} là bắt buộc: đây là
      * câu lệnh INSERT/UPDATE không trả về result set, nếu thiếu Hibernate sẽ

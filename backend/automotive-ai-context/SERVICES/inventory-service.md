@@ -20,7 +20,7 @@ Owns the service catalog, the parts catalog and stock.
 
 ## Public catalog
 
-The storefront pages `/services` and `/parts` are public — a visitor who has
+The storefront pages `/services` and `/parts` are public - a visitor who has
 not signed in must be able to browse the catalog and see real prices.
 
 Therefore these read endpoints are **anonymous-accessible**:
@@ -54,7 +54,7 @@ The read uses the internal `GET /internal/services/{id}` endpoint with
 booking-service's own service token (authority `INTERNAL_SERVICE_CATALOG_READ`);
 Customer JWTs are not forwarded, so Customers do not need `SERVICE_READ`.
 
-This read must be synchronous — the caller needs the values immediately to
+This read must be synchronous - the caller needs the values immediately to
 create the booking.
 
 Work Order Service uses the same internal service-token authority to read

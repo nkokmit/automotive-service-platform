@@ -96,7 +96,7 @@ export interface DetectionResponse {
 // ── Chat (LangGraph ReAct Agent) ──────────────────────────────────────────────
 
 export interface ChatToolCallInfo {
-  /** Tên tool được gọi — vd: search_used_cars, check_slots. */
+  /** Tên tool được gọi - vd: search_used_cars, check_slots. */
   name: string;
 }
 
@@ -130,7 +130,7 @@ export interface ChatRequest {
   image_base64?: string;
   vehicle_brand?: string;
   vehicle_segment?: string;
-  /** Bật SSE streaming. Mặc định false — nếu true cần dùng `streamChat()`. */
+  /** Bật SSE streaming. Mặc định false - nếu true cần dùng `streamChat()`. */
   stream?: boolean;
 }
 
@@ -188,13 +188,13 @@ export const damageApi = {
 
 export const agentApi = {
   /**
-   * Gửi câu hỏi tới AI Agent. KHÔNG hỗ trợ streaming ở đây — nếu cần SSE,
+   * Gửi câu hỏi tới AI Agent. KHÔNG hỗ trợ streaming ở đây - nếu cần SSE,
    * dùng `streamChat()`.
    */
   send(req: ChatRequest): Promise<ChatResponse> {
     if (req.stream) {
       throw new Error(
-        "stream=true yêu cầu streamChat() — req này là một lời gọi blocking",
+        "stream=true yêu cầu streamChat() - req này là một lời gọi blocking",
       );
     }
     return client.request<ChatResponse>("/ai/chat", {

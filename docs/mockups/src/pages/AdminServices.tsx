@@ -17,7 +17,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// AdminServices — quản lý dịch vụ
+// AdminServices - quản lý dịch vụ
 // =========================
 
 const columns: AdminTableColumn<Service>[] = [

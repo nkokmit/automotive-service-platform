@@ -6,7 +6,7 @@ import java.math.BigDecimal;
  * Doanh thu gom theo kỳ (ngày / tuần / tháng).
  *
  * <p>{@code period} được tính ngay trong SQL để frontend không phải tự gom
- * nhóm — tránh lệch múi giờ giữa server và client.
+ * nhóm - tránh lệch múi giờ giữa server và client.
  */
 public interface RevenueByPeriodProjection {
 

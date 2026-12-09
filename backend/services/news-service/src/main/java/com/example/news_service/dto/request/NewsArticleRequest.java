@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 /**
- * Payload tạo/sửa bài viết — khớp {@code NewsArticleRequest.java}.
+ * Payload tạo/sửa bài viết - khớp {@code NewsArticleRequest.java}.
  */
 public record NewsArticleRequest(
         @NotNull(message = "Danh mục bài viết không được để trống")
@@ -19,7 +19,7 @@ public record NewsArticleRequest(
         String title,
 
         /**
-         * Đường dẫn (slug) — tuỳ chọn. Bỏ trống thì backend tự sinh từ tiêu đề.
+         * Đường dẫn (slug) - tuỳ chọn. Bỏ trống thì backend tự sinh từ tiêu đề.
          */
         @Size(max = 200, message = "Đường dẫn tối đa 200 ký tự")
         String slug,
@@ -36,7 +36,7 @@ public record NewsArticleRequest(
         String authorName,
 
         /**
-         * Trạng thái bài viết — tuỳ chọn, mặc định {@code DRAFT}.
+         * Trạng thái bài viết - tuỳ chọn, mặc định {@code DRAFT}.
          */
         NewsArticleStatus status,
 

@@ -1,5 +1,5 @@
 /**
- * NotificationBell — icon chuông + dropdown danh sách thông báo.
+ * NotificationBell - icon chuông + dropdown danh sách thông báo.
  *
  * Dùng chung cho cả layout khách hàng (`Header.tsx`) và layout quản trị
  * (`AdminLayout.tsx`) để chỉ có 1 nơi xử lý việc đọc SSE + badge.
@@ -30,7 +30,7 @@ const CATEGORY_META: Record<
   SYSTEM: { label: "Hệ thống", className: "bg-slate-100 text-slate-700" },
 };
 
-/** Định dạng thời gian tương đối — gọn hơn `toLocaleString` cho danh sách ngắn. */
+/** Định dạng thời gian tương đối - gọn hơn `toLocaleString` cho danh sách ngắn. */
 function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";

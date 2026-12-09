@@ -151,13 +151,13 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void deleteUser(UUID id) {
-        // Dùng native query để bypass @SQLRestriction — idempotent nếu user đã bị xoá trước đó.
+        // Dùng native query để bypass @SQLRestriction - idempotent nếu user đã bị xoá trước đó.
         // `id.toString()` vì native query bind UUID thành binary 16 byte, không khớp cột varchar(36).
         User user = userRepository.findByIdRaw(id.toString())
                 .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng với id: " + id));
 
         if (user.getDeletedAt() != null) {
-            log.info("User {} đã được xoá trước đó — bỏ qua (idempotent)", id);
+            log.info("User {} đã được xoá trước đó - bỏ qua (idempotent)", id);
             return;
         }
         user.setDeletedAt(Instant.now());
@@ -310,7 +310,7 @@ public class UserServiceImpl implements UserService {
      * Caller hiện tại có {@code ROLE_ADMIN} không.
      *
      * <p>Đọc từ SecurityContext do {@code JwtAuthenticationFilter} dựng. Trả về
-     * {@code false} thay vì ném lỗi khi SecurityContext rỗng — {@code @PreAuthorize}
+     * {@code false} thay vì ném lỗi khi SecurityContext rỗng - {@code @PreAuthorize}
      * đã chặn request chưa đăng nhập trước khi tới đây, nên rỗng là bất thường và
      * coi như không có quyền là an toàn hơn.
      */

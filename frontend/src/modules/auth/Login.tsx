@@ -15,7 +15,7 @@ export default function Login() {
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [loading, setLoading] = useState(false);
   // Backend xác thực bằng `username` HOẶC `email`
-  // (xem CustomUserDetailsService.java) — nên ô "Tài khoản" nhận được cả hai.
+  // (xem CustomUserDetailsService.java) - nên ô "Tài khoản" nhận được cả hai.
   const [form, setForm] = useState({
     fullName: "",
     username: "",
@@ -255,7 +255,7 @@ export default function Login() {
             <IconCar size={26} />
           </div>
           <h2 className="text-3xl font-bold leading-tight mb-4">
-            {GARAGE.name} — người bạn đồng hành tin cậy của chủ xe
+            {GARAGE.name} - người bạn đồng hành tin cậy của chủ xe
           </h2>
           <p className="text-white/85 mb-8">
             Xưởng sửa chữa chuyên nghiệp tại {GARAGE.city}, đặt lịch trong 30

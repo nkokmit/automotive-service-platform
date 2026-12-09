@@ -10,7 +10,7 @@
  * `usingFallback` để UI có thể hiển thị cảnh báo.
  *
  * Web phục vụ MỘT xưởng duy nhất (AutoCare Workshop) nên các trường kiểu
- * `provider.city` / `provider.rating` đã bị gỡ khỏi mô hình dịch vụ —
+ * `provider.city` / `provider.rating` đã bị gỡ khỏi mô hình dịch vụ -
  * thông tin xưởng lấy từ `config/garage.ts`.
  */
 import {
@@ -64,7 +64,7 @@ export function mapService(dto: ServiceResponse): CatalogService {
     slug: makeSlug(dto.name, dto.id),
     code: dto.code,
     name: dto.name,
-    // Mô tả THÔ (có thể rỗng) — UI hiển thị dùng `displayDescription()` để
+    // Mô tả THÔ (có thể rỗng) - UI hiển thị dùng `displayDescription()` để
     // fallback về mô tả theo nhóm. Giữ thô ở đây để form admin edit không
     // lưu đè mô tả thật bằng chuỗi fallback.
     description: dto.description?.trim() ?? "",
@@ -79,7 +79,7 @@ export function mapService(dto: ServiceResponse): CatalogService {
     includes: [],
     requirements: [],
     // Backend `services` KHÔNG có cột cờ nổi bật / phổ biến (xem entity
-    // `Service.java` — chỉ có id, category, code, name, durationMinutes,
+    // `Service.java` - chỉ có id, category, code, name, durationMinutes,
     // requiredTechs, baseLaborPrice, isActive, createdAt, updatedAt).
     //
     // Trước đây hai cờ này được hard-code `true` khiến MỌI dịch vụ đều hiện
@@ -169,7 +169,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   // Vừa đăng nhập / đăng xuất → token đổi nên quyền đọc catalog cũng đổi.
   // Không reload thì khách vừa đăng nhập vẫn thấy dữ liệu mẫu (fallback)
-  // cho tới lần F5 sau — đặt lịch lúc đó sẽ hỏng vì id không phải UUID.
+  // cho tới lần F5 sau - đặt lịch lúc đó sẽ hỏng vì id không phải UUID.
   useEffect(() => {
     window.addEventListener(AUTH_EVENT, reload);
     return () => window.removeEventListener(AUTH_EVENT, reload);
@@ -197,11 +197,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         //  2. API OK nhưng catalog rỗng       → dùng mock, usingFallback = true,
         //     và báo rõ "máy chủ chưa có dữ liệu" thay vì im lặng.
         // Trường hợp 2 trước đây set usingFallback = false nên UI hiển thị mock
-        // mà không có cảnh báo nào — người dùng tưởng đang xem dữ liệu thật.
+        // mà không có cảnh báo nào - người dùng tưởng đang xem dữ liệu thật.
         const isEmpty = mappedServices.length === 0 && mappedParts.length === 0;
 
         // `usingFallback` phải phản ánh đúng việc "dịch vụ đang hiển thị là dữ
-        // liệu mẫu hay dữ liệu thật" — vì `service.id` của dữ liệu mẫu
+        // liệu mẫu hay dữ liệu thật" - vì `service.id` của dữ liệu mẫu
         // ("sv1") không phải UUID nên booking-service không nhận được.
         // Trước đây cờ này chỉ bật khi CẢ service lẫn part đều rỗng, nên
         // trường hợp "service rỗng nhưng part có" vẫn hiển thị dịch vụ mẫu mà
@@ -217,15 +217,15 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           isEmpty
             ? "Máy chủ chưa có dữ liệu catalog (dịch vụ / phụ tùng)."
             : servicesFallback
-              ? "Máy chủ chưa có dữ liệu dịch vụ — đang hiển thị dữ liệu mẫu."
+              ? "Máy chủ chưa có dữ liệu dịch vụ - đang hiển thị dữ liệu mẫu."
               : partsFallback
-                ? "Máy chủ chưa có dữ liệu phụ tùng — đang hiển thị dữ liệu mẫu."
+                ? "Máy chủ chưa có dữ liệu phụ tùng - đang hiển thị dữ liệu mẫu."
                 : null,
         );
         setUsingFallback(isEmpty || servicesFallback || partsFallback);
       } catch (err) {
         if (cancelled) return;
-        // Rơi về dữ liệu mẫu — web vẫn hiển thị được, chỉ mất dữ liệu thật.
+        // Rơi về dữ liệu mẫu - web vẫn hiển thị được, chỉ mất dữ liệu thật.
         setError(
           err instanceof Error ? err.message : "Không tải được catalog từ máy chủ",
         );
@@ -279,7 +279,7 @@ export function useCatalog(): CatalogState {
   return ctx;
 }
 
-/** Danh mục dịch vụ để hiển thị bộ lọc — "Tất cả" + danh sách nhóm thật. */
+/** Danh mục dịch vụ để hiển thị bộ lọc - "Tất cả" + danh sách nhóm thật. */
 export function useServiceCategoryOptions(): string[] {
   const { services, serviceCategories } = useCatalog();
   return useMemo(() => {

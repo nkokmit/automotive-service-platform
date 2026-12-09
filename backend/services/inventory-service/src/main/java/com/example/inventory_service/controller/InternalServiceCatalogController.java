@@ -67,7 +67,7 @@ public class InternalServiceCatalogController {
     /**
      * Lấy danh mục dịch vụ + nhóm dịch vụ cho NHIỀU dịch vụ trong một lần gọi.
      *
-     * <p>Phục vụ báo cáo doanh thu theo nhóm dịch vụ của {@code billing-service} —
+     * <p>Phục vụ báo cáo doanh thu theo nhóm dịch vụ của {@code billing-service} -
      * gọi từng dịch vụ sẽ tạo N+1 request liên service.
      */
     @GetMapping("/services/catalog/batch")

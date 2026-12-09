@@ -104,7 +104,7 @@ try {
   log(`  [FAIL] 72: ${e.message}`);
 }
 
-// ── Admin: vehicles — add customer modal ────────────────────────────────────
+// ── Admin: vehicles - add customer modal ────────────────────────────────────
 try {
   await page.goto(`${BASE}/admin/vehicles`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1800);
@@ -115,7 +115,7 @@ try {
   log(`  [FAIL] 73: ${e.message}`);
 }
 
-// ── Admin: vehicles — add vehicle modal ─────────────────────────────────────
+// ── Admin: vehicles - add vehicle modal ─────────────────────────────────────
 try {
   await page.goto(`${BASE}/admin/vehicles`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1800);
@@ -126,7 +126,7 @@ try {
   log(`  [FAIL] 74: ${e.message}`);
 }
 
-// ── Admin: vehicles — customers sub-tab ─────────────────────────────────────
+// ── Admin: vehicles - customers sub-tab ─────────────────────────────────────
 try {
   await page.goto(`${BASE}/admin/vehicles`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
@@ -141,7 +141,7 @@ try {
 try {
   await page.goto(`${BASE}/admin/users`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2500);
-  // Nút xoá có title="Xoá tài khoản" — bấm đúng nút đó để mở confirm dialog.
+  // Nút xoá có title="Xoá tài khoản" - bấm đúng nút đó để mở confirm dialog.
   const del = page.locator('table tbody tr button[title="Xoá tài khoản"]').first();
   if ((await del.count()) > 0) {
     await del.click().catch(() => {});
@@ -168,7 +168,7 @@ try {
   log(`  [FAIL] 85: ${e.message}`);
 }
 
-// ── Admin: roles screen — role edit modal ───────────────────────────────────
+// ── Admin: roles screen - role edit modal ───────────────────────────────────
 try {
   await page.goto(`${BASE}/admin/roles`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(2200);

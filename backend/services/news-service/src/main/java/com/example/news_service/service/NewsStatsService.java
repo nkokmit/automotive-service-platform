@@ -19,7 +19,7 @@ public class NewsStatsService {
     private final NewsCommentRepository newsCommentRepository;
 
     /**
-     * Số liệu tổng quan về tin tức — dùng cho màn hình dashboard admin.
+     * Số liệu tổng quan về tin tức - dùng cho màn hình dashboard admin.
      */
     public NewsStatsResponse getStats() {
         return new NewsStatsResponse(

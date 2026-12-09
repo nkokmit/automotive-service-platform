@@ -142,7 +142,7 @@ def add_body(doc, text, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=BODY_SIZE,
 
 
 def add_caption(doc, text):
-    """Chú thích bảng: canh giữa, in nghiêng — giống `chuong 3.docx`."""
+    """Chú thích bảng: canh giữa, in nghiêng - giống `chuong 3.docx`."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pf = p.paragraph_format
@@ -196,7 +196,7 @@ def _set_cell_width(tc, twips):
 
 
 def add_table(doc, headers, rows, widths=None, size=CELL_SIZE, align_center_cols=()):
-    """Bảng lưới đen, bố cục cột cố định — đúng như `chuong 3.docx`."""
+    """Bảng lưới đen, bố cục cột cố định - đúng như `chuong 3.docx`."""
     if widths is None:
         widths = COL_W
 
@@ -255,7 +255,7 @@ def add_table(doc, headers, rows, widths=None, size=CELL_SIZE, align_center_cols
     tblHeader.set(qn("w:val"), "true")
     trPr.append(tblHeader)
 
-    # Không cho một dòng bị cắt đôi khi tràn trang — giữ mỗi test case
+    # Không cho một dòng bị cắt đôi khi tràn trang - giữ mỗi test case
     # nằm trọn vẹn trong một trang.
     for row in t.rows:
         rPr = row._tr.get_or_add_trPr()

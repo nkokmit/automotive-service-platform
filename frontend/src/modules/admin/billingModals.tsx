@@ -28,7 +28,7 @@ import {
 } from "./billingShared";
 import { Row } from "./billingWidgets";
 
-/** Sinh UUID v4 cho `idempotencyKey` — backend yêu cầu UUID hợp lệ. */
+/** Sinh UUID v4 cho `idempotencyKey` - backend yêu cầu UUID hợp lệ. */
 export function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();

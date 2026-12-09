@@ -99,7 +99,7 @@ for (const [name, url] of publicScreens) {
   }
 }
 
-// Login screen — capture separately (before logging in).
+// Login screen - capture separately (before logging in).
 try {
   await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
   await shot(page, "12-login");

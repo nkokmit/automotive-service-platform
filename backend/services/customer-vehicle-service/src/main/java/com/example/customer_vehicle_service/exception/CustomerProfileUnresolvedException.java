@@ -10,7 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
  * {@code "Bạn không có quyền"}. Caller đã đăng nhập thành công và được phép
  * gọi endpoint tự phục vụ; họ chỉ thiếu hồ sơ để gọi được. Trả câu chung khiến
  * người dùng tưởng mình thiếu quyền, trong khi hành động đúng là liên hệ gara
- * để liên kết tài khoản — hai việc hoàn toàn khác nhau.
+ * để liên kết tài khoản - hai việc hoàn toàn khác nhau.
  *
  * <p>Cố ý mở rộng {@link AccessDeniedException} để giữ nguyên hợp đồng fail
  * closed đã chốt ở PLAN.md bước 7: mọi đường không xác định được chủ xe vẫn

@@ -28,7 +28,7 @@ import type {
 } from "../../api/types";
 
 // =========================
-// AdminWorkOrders — Phiếu sửa chữa
+// AdminWorkOrders - Phiếu sửa chữa
 // Nguồn dữ liệu: GET /api/work-orders (cần authority WORK_ORDER_READ)
 // =========================
 
@@ -77,7 +77,7 @@ const STATUS_LABEL: Record<WorkOrderStatus, string> = {
 };
 
 function fmtTime(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Date(iso).toLocaleString("vi-VN", {
       day: "2-digit",
@@ -306,17 +306,17 @@ export default function AdminWorkOrders() {
                     <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-light">
                       <div className="flex items-center gap-1">
                         <IconCar size={11} />
-                        {w.vehicleId ? w.vehicleId.slice(0, 8) : "—"}
+                        {w.vehicleId ? w.vehicleId.slice(0, 8) : "-"}
                       </div>
                       <div className="flex items-center gap-1 mt-0.5">
                         <IconUsers size={11} />
-                        {w.customerId ? w.customerId.slice(0, 8) : "—"}
+                        {w.customerId ? w.customerId.slice(0, 8) : "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right text-xs whitespace-nowrap hidden lg:table-cell">
                       {w.odometerIn != null
                         ? `${w.odometerIn.toLocaleString("vi-VN")} km`
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-muted whitespace-nowrap">
                       <span className="flex items-center gap-1">
@@ -479,7 +479,7 @@ function CreateWorkOrderModal({
           <div>
             <h3 className="font-bold text-lg">Tạo phiếu sửa chữa</h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Chọn lịch hẹn đã tiếp nhận xe — backend tạo phiếu ở trạng thái
+              Chọn lịch hẹn đã tiếp nhận xe - backend tạo phiếu ở trạng thái
               CREATED, idempotent theo booking.
             </p>
           </div>

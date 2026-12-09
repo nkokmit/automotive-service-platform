@@ -44,7 +44,7 @@ const RECORD_TYPE_META: Record<
 };
 
 function fmtDate(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return iso.slice(0, 10);
@@ -68,7 +68,7 @@ export default function AdminCustomerVehicles() {
    * Lọc client-side cho tab "Nhật ký bảo dưỡng".
    *
    * Backend `GET /api/service-history` không có tham số lọc theo từ khoá (giống
-   * `/me` và `/customers/{id}` — thứ tự `serviceDate` giảm dần là ý nghĩa của
+   * `/me` và `/customers/{id}` - thứ tự `serviceDate` giảm dần là ý nghĩa của
    * màn hình). Số bản ghi lịch sử trong một gara là nhỏ, nên lọc ở client vừa
    * đủ và giữ được thứ tự đúng.
    */
@@ -88,7 +88,7 @@ export default function AdminCustomerVehicles() {
   const [deletingVehicle, setDeletingVehicle] = useState<VehicleResponse | null>(
     null,
   );
-  /** Đang gọi API — disable nút để tránh bấm 2 lần. */
+  /** Đang gọi API - disable nút để tránh bấm 2 lần. */
   const [busyId, setBusyId] = useState<string | null>(null);
 
   /**
@@ -117,13 +117,13 @@ export default function AdminCustomerVehicles() {
   );
 
   /**
-   * Quyền ghi — đọc từ claim `authorities` của access token.
+   * Quyền ghi - đọc từ claim `authorities` của access token.
    *
    * Khớp đúng `@PreAuthorize` của `customer-vehicle-service`:
    * VEHICLE_CREATE / VEHICLE_UPDATE / VEHICLE_DELETE và
    * CUSTOMER_CREATE / CUSTOMER_UPDATE / CUSTOMER_DELETE.
    *
-   * Backend vẫn là nơi thực thi thật — đây chỉ để ẩn/hiện nút.
+   * Backend vẫn là nơi thực thi thật - đây chỉ để ẩn/hiện nút.
    */
   const canCreateVehicle = hasTokenAuthority("VEHICLE_CREATE");
   const canUpdateVehicle = hasTokenAuthority("VEHICLE_UPDATE");
@@ -141,7 +141,7 @@ export default function AdminCustomerVehicles() {
   });
 
   /**
-   * Lịch sử đã lọc theo từ khoá — khớp biển số, tên khách hàng, hạng mục,
+   * Lịch sử đã lọc theo từ khoá - khớp biển số, tên khách hàng, hạng mục,
    * tên garage hoặc loại bản ghi.
    */
   const filteredHistories = useMemo(() => {
@@ -169,7 +169,7 @@ export default function AdminCustomerVehicles() {
         // Góc nhìn quản trị: TOÀN BỘ lịch sử bảo dưỡng của gara.
         //
         // Trước đây dùng `getMyServiceHistory` (lịch sử của chính người đang
-        // đăng nhập) — nên nhân viên đăng nhập bằng tài khoản không gắn với hồ
+        // đăng nhập) - nên nhân viên đăng nhập bằng tài khoản không gắn với hồ
         // sơ khách hàng nào sẽ thấy trang rỗng, còn những lần khách hàng mang
         // xe tới lại không hiện ở đâu cả. `GET /api/service-history` trả về đúng
         // "nhật ký bảo dưỡng của gara" mà màn hình này cần.
@@ -225,7 +225,7 @@ export default function AdminCustomerVehicles() {
   /**
    * Bật/tắt trạng thái hoạt động của xe.
    *
-   * <p>Gửi lại TOÀN BỘ DTO hiện tại kèm `isActive` mới — backend `PUT` chỉ ghi
+   * <p>Gửi lại TOÀN BỘ DTO hiện tại kèm `isActive` mới - backend `PUT` chỉ ghi
    * đè field khác null nên phải giữ nguyên các field còn lại, nếu không sẽ mất
    * dữ liệu.
    */
@@ -265,7 +265,7 @@ export default function AdminCustomerVehicles() {
     }
   };
 
-  /** Xoá xe — backend soft delete (giữ lại lịch sử bảo dưỡng để audit). */
+  /** Xoá xe - backend soft delete (giữ lại lịch sử bảo dưỡng để audit). */
   const handleDeleteVehicle = async () => {
     if (!deletingVehicle) return;
     const target = deletingVehicle;
@@ -314,7 +314,7 @@ export default function AdminCustomerVehicles() {
     }
   };
 
-  /** Xoá khách hàng — backend soft delete, giữ nguyên lịch sử bảo dưỡng. */
+  /** Xoá khách hàng - backend soft delete, giữ nguyên lịch sử bảo dưỡng. */
   const handleDeleteCustomer = async () => {
     if (!deletingCustomer) return;
     const target = deletingCustomer;
@@ -499,17 +499,17 @@ export default function AdminCustomerVehicles() {
                         {v.make} {v.model} {v.trim || ""}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        Đời {v.modelYear || "—"} · Màu: {v.color || "—"}
+                        Đời {v.modelYear || "-"} · Màu: {v.color || "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-light">
-                      <div>Nhiên liệu: {v.fuelType || "—"}</div>
-                      <div>Hộp số: {v.transmission || "—"}</div>
+                      <div>Nhiên liệu: {v.fuelType || "-"}</div>
+                      <div>Hộp số: {v.transmission || "-"}</div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-ink">
                       {v.odometerKm != null
                         ? `${v.odometerKm.toLocaleString("vi-VN")} km`
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {v.isActive ? (
@@ -619,14 +619,14 @@ export default function AdminCustomerVehicles() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <div className="font-medium text-ink">{c.phone || "—"}</div>
-                      <div className="text-ink-muted">{c.email || "—"}</div>
+                      <div className="font-medium text-ink">{c.phone || "-"}</div>
+                      <div className="text-ink-muted">{c.email || "-"}</div>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-light max-w-xs">
-                      {c.address || "—"}
+                      {c.address || "-"}
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-xs">
-                      {c.notes || "—"}
+                      {c.notes || "-"}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {c.userId ? (
@@ -981,7 +981,7 @@ export default function AdminCustomerVehicles() {
             <div className="flex items-start justify-between gap-3 border-b border-ink/10 pb-4">
               <div>
                 <h3 className="text-lg font-bold">
-                  Lịch sử bảo dưỡng — {selectedCustomer.fullName}
+                  Lịch sử bảo dưỡng - {selectedCustomer.fullName}
                 </h3>
                 <p className="text-xs text-ink-muted mt-1">
                   Mọi lần khách hàng mang xe đến, mới nhất trước
@@ -1060,7 +1060,7 @@ export default function AdminCustomerVehicles() {
         </div>
       )}
 
-      {/* Modal: Add / Edit Vehicle — dùng chung với màn "Lịch hẹn xưởng". */}
+      {/* Modal: Add / Edit Vehicle - dùng chung với màn "Lịch hẹn xưởng". */}
       {showAddVehicle && (
         <AddVehicleModal
           onClose={() => setShowAddVehicle(false)}
@@ -1098,7 +1098,7 @@ export default function AdminCustomerVehicles() {
         />
       )}
 
-      {/* Xác nhận xoá — backend soft delete, lịch sử bảo dưỡng được giữ lại. */}
+      {/* Xác nhận xoá - backend soft delete, lịch sử bảo dưỡng được giữ lại. */}
       {deletingVehicle && (
         <ConfirmModal
           title="Xác nhận xoá hồ sơ xe?"

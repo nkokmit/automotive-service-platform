@@ -1,5 +1,5 @@
 /**
- * Endpoint client cho `work-order-service` — Phiếu sửa chữa (Work Order).
+ * Endpoint client cho `work-order-service` - Phiếu sửa chữa (Work Order).
  *
  * Nguồn: `work-order-service/WorkOrderController` + `EstimateController`
  *        + `WorkOrderServiceLineController` + `WorkOrderPartController`.
@@ -22,7 +22,7 @@
  *  - `PART_ISSUE`                 → POST /api/work-orders/{id}/parts/{partLineId}/issue
  *  - `PART_RELEASE`               → POST /api/work-orders/{id}/parts/{partLineId}/release
  *
- * Đánh giá sau sửa chữa (`WorkOrderFeedbackController`) — KHÔNG dùng authority,
+ * Đánh giá sau sửa chữa (`WorkOrderFeedbackController`) - KHÔNG dùng authority,
  * chỉ cần đã đăng nhập:
  *  - `GET  /api/work-orders/me/feedback-eligible` → phiếu CLOSED chưa đánh giá
  *  - `POST /api/work-orders/{id}/feedback`         → gửi đánh giá (rating 1..5)
@@ -207,6 +207,27 @@ export const estimateApi = {
     return client.request<EstimateResponse>(`/api/estimates/${estimateId}`);
   },
 
+  /** Báo giá đang chờ quyết định của khách hàng hiện tại. */
+  getMyPending: async (): Promise<EstimateSummaryResponse[]> => {
+    return client.request<EstimateSummaryResponse[]>("/api/estimates/me");
+  },
+
+  /** Chi tiết báo giá thuộc khách hàng hiện tại. */
+  getMyEstimate: async (estimateId: string): Promise<EstimateResponse> => {
+    return client.request<EstimateResponse>(`/api/estimates/me/${estimateId}`);
+  },
+
+  /** Gửi quyết định các hạng mục báo giá của khách hàng hiện tại. */
+  decideMy: async (
+    estimateId: string,
+    data: EstimateDecisionRequest,
+  ): Promise<EstimateResponse> => {
+    return client.request<EstimateResponse>(
+      `/api/estimates/me/${estimateId}/decision`,
+      { method: "PATCH", body: data },
+    );
+  },
+
   /** Thêm dịch vụ vào estimate DRAFT (kèm BOM phụ tùng nếu có). */
   addService: async (
     estimateId: string,
@@ -277,7 +298,7 @@ export const estimateApi = {
    * Ghi nhận quyết định của khách cho từng item trong estimate.
    *
    * Chỉ gọi được khi estimate ở PENDING_APPROVAL và phải quyết định **tất cả**
-   * item còn PENDING — nếu còn item PENDING thì backend giữ nguyên trạng thái.
+   * item còn PENDING - nếu còn item PENDING thì backend giữ nguyên trạng thái.
    */
   decide: async (
     estimateId: string,
@@ -298,15 +319,15 @@ export const workOrderServiceLineApi = {
   /**
    * Phân công service line cho kỹ thuật viên.
    *
-   * Backend dùng **PATCH** (tài liệu cũ ghi POST — sai).
+   * Backend dùng **PATCH** (tài liệu cũ ghi POST - sai).
    * `mechanicIds` là các id hồ sơ nhân viên (`staff.id`), không phải user id.
    * Số lượng phải đúng bằng `requiredTechs` của dịch vụ.
    *
    * Backend áp dụng ràng buộc cứng và trả HTTP 409 khi:
-   *  - 6109 — nhân viên không phải kỹ thuật viên
-   *  - 6110 — nhân viên không có ca làm việc phủ khung giờ
-   *  - 6111 — nhân viên đang bận (trùng giờ với phiếu khác)
-   *  - 6112 — số kỹ thuật viên không đúng `requiredTechs`
+   *  - 6109 - nhân viên không phải kỹ thuật viên
+   *  - 6110 - nhân viên không có ca làm việc phủ khung giờ
+   *  - 6111 - nhân viên đang bận (trùng giờ với phiếu khác)
+   *  - 6112 - số kỹ thuật viên không đúng `requiredTechs`
    */
   assign: async (
     serviceLineId: string,
@@ -321,7 +342,7 @@ export const workOrderServiceLineApi = {
   /**
    * Danh sách kỹ thuật viên kèm trạng thái rảnh/bận cho dòng dịch vụ.
    *
-   * Chỉ để hiển thị — backend vẫn enforce lại khi gán.
+   * Chỉ để hiển thị - backend vẫn enforce lại khi gán.
    */
   listAvailableMechanics: async (
     serviceLineId: string,
@@ -415,7 +436,7 @@ export const workOrderPartApi = {
 // Nguồn: `work-order-service/WorkOrderFeedbackController`.
 //
 // Cả 3 endpoint này dùng `@PreAuthorize("isAuthenticated()")` (hoặc
-// `permitAll()` cho summary) — KHÔNG cần authority riêng. Backend tự ánh xạ
+// `permitAll()` cho summary) - KHÔNG cần authority riêng. Backend tự ánh xạ
 // `userId` trong JWT → customer id qua customer-vehicle-service, rồi chỉ cho
 // khách đánh giá đúng phiếu của mình.
 
@@ -430,7 +451,7 @@ export const workOrderFeedbackApi = {
   /**
    * Các Work Order của chính khách đã CLOSED mà CHƯA được đánh giá.
    *
-   * Chỉ trả `workOrderId` + `workOrderCode` — không có thông tin xe/dịch vụ.
+   * Chỉ trả `workOrderId` + `workOrderCode` - không có thông tin xe/dịch vụ.
    * Trang 0-based, size tối đa 100.
    */
   getEligibleWorkOrders: async (
@@ -462,7 +483,7 @@ export const workOrderFeedbackApi = {
   /**
    * Tổng hợp đánh giá công khai cho trang chủ.
    *
-   * Endpoint này `permitAll()` — khách chưa đăng nhập vẫn xem được.
+   * Endpoint này `permitAll()` - khách chưa đăng nhập vẫn xem được.
    * `limit` 1..10 (backend chặn ngoài khoảng này → 400).
    */
   getHomepageSummary: async (

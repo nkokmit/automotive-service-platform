@@ -20,12 +20,12 @@ import { permissionApi } from "../../api/endpoints/rbac";
 import type { PermissionResponse } from "../../api/types";
 
 // =========================
-// AdminPermissions — quản lý quyền (permission) của hệ thống
+// AdminPermissions - quản lý quyền (permission) của hệ thống
 // Nguồn dữ liệu: GET/POST/PUT/DELETE /api/permissions (user-service)
 // Cần authority: PERMISSION_READ (xem) / PERMISSION_WRITE (ghi)
 // =========================
 
-/** Nhóm quyền suy ra từ tiền tố tên — giúp admin dễ quét danh sách. */
+/** Nhóm quyền suy ra từ tiền tố tên - giúp admin dễ quét danh sách. */
 function domainOf(name: string): string {
   const idx = name.indexOf("_");
   return idx > 0 ? name.slice(0, idx) : "KHÁC";
@@ -80,7 +80,7 @@ export default function AdminPermissions() {
   const [deleteTarget, setDeleteTarget] = useState<PermissionResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  /** Chi tiết quyền — nạp qua GET /api/permissions/{id}. */
+  /** Chi tiết quyền - nạp qua GET /api/permissions/{id}. */
   const [detail, setDetail] = useState<PermissionResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -141,7 +141,7 @@ export default function AdminPermissions() {
     setForm({ ...EMPTY_FORM });
   };
 
-  /** Mở modal chi tiết — gọi GET /api/permissions/{id} để lấy dữ liệu mới nhất. */
+  /** Mở modal chi tiết - gọi GET /api/permissions/{id} để lấy dữ liệu mới nhất. */
   const openDetail = async (p: PermissionResponse) => {
     setDetailLoading(true);
     setDetail(p);
@@ -355,7 +355,7 @@ export default function AdminPermissions() {
                     </td>
                     <td className="px-4 py-3 hidden lg:table-cell text-xs text-ink-muted">
                       <div className="line-clamp-2">
-                        {p.description ?? "—"}
+                        {p.description ?? "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -545,7 +545,7 @@ export default function AdminPermissions() {
                   Mô tả
                 </dt>
                 <dd className="text-ink mt-0.5">
-                  {detail.description ?? "—"}
+                  {detail.description ?? "-"}
                 </dd>
               </div>
             </dl>

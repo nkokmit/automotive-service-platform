@@ -1,5 +1,5 @@
 /**
- * Endpoint client cho `booking-service` — lịch hẹn của khách hàng.
+ * Endpoint client cho `booking-service` - lịch hẹn của khách hàng.
  *
  * Yêu cầu authority (xem V11__seed_booking_service_permissions.sql):
  *  - `BOOKING_AVAILABILITY_READ` cho GET /api/bookings/availability
@@ -28,7 +28,7 @@ export interface AvailabilityParams {
   from: string;
   /** ISO date `YYYY-MM-DD`. */
   to: string;
-  /** Danh sách id dịch vụ — backend giới hạn khoảng 14 ngày. */
+  /** Danh sách id dịch vụ - backend giới hạn khoảng 14 ngày. */
   serviceIds: string[];
 }
 
@@ -39,7 +39,7 @@ export const bookingApi = {
    *
    * <p>Backend nhận `@RequestParam("serviceIds") List<UUID>`. Nếu danh sách
    * rỗng, Spring không bind được và trả 400 "Tham số 'serviceIds' phải là List"
-   * — thông báo lỗi kỹ thuật không giúp người dùng. Vì vậy ta chặn ngay từ
+   * - thông báo lỗi kỹ thuật không giúp người dùng. Vì vậy ta chặn ngay từ
    * frontend và ném lỗi có thông điệp rõ ràng.
    */
   getAvailability: async (
@@ -101,7 +101,7 @@ export const bookingApi = {
 };
 
 // =========================
-// API của xưởng (staff) — dùng ở khu vực admin
+// API của xưởng (staff) - dùng ở khu vực admin
 // Cần authority: BOOKING_READ / BOOKING_STATUS_UPDATE / BOOKING_CHECK_IN
 // =========================
 
@@ -144,14 +144,14 @@ export const staffBookingApi = {
   },
 
   /**
-   * Tạo lịch hẹn hộ khách — `POST /api/staff/bookings`.
+   * Tạo lịch hẹn hộ khách - `POST /api/staff/bookings`.
    * Cần authority `BOOKING_CREATE`.
    *
    * <p>Dùng khi khách đến xưởng mà không đặt qua web (source `WALK_IN`), hoặc
    * nhân viên tạo hộ khi khách gọi điện (`PHONE`).
    *
    * <p>Khác `bookingApi.createBooking` (khách tự đặt): endpoint này **bắt
-   * buộc** có `customerId` và `licensePlate` — nhân viên nhập tay biển số và
+   * buộc** có `customerId` và `licensePlate` - nhân viên nhập tay biển số và
    * chọn khách đã có trong hệ thống. Khách phải **đã tồn tại** trong
    * customer-vehicle-service, nếu không sẽ nhận lỗi 404/400.
    */
@@ -165,12 +165,12 @@ export const staffBookingApi = {
   },
 
   /**
-   * Đổi lịch hẹn — `PATCH /api/staff/bookings/{id}/reschedule`.
+   * Đổi lịch hẹn - `PATCH /api/staff/bookings/{id}/reschedule`.
    * Cần authority `BOOKING_RESCHEDULE`.
    *
    * <p>`startAt` phải nằm trong **tương lai** (backend `@Future`) và là ISO
    * instant. Backend sẽ kiểm tra lại sức chứa kỹ thuật viên cho khung giờ
-   * mới — nếu đầy sẽ trả lỗi 409.
+   * mới - nếu đầy sẽ trả lỗi 409.
    *
    * <p>Khác `bookingApi.rescheduleBooking` (khách tự đổi lịch): endpoint này
    * dành cho nhân viên, và quyền là `BOOKING_RESCHEDULE` chứ không phải
@@ -206,11 +206,11 @@ export const staffBookingApi = {
   },
 
   /**
-   * Tiếp nhận xe — **endpoint riêng**, KHÔNG dùng `updateStatus("CHECKED_IN")`.
+   * Tiếp nhận xe - **endpoint riêng**, KHÔNG dùng `updateStatus("CHECKED_IN")`.
    *
    * Backend trả lỗi 5003 nếu đặt CHECKED_IN qua `/status` ("Trạng thái
    * CHECKED_IN không được đặt trực tiếp"). Endpoint này bắt buộc có:
-   *  - `vehicleId`: xe thực tế đưa vào xưởng — booking chưa gắn xe thì không
+   *  - `vehicleId`: xe thực tế đưa vào xưởng - booking chưa gắn xe thì không
    *    tạo được Work Order (lỗi 6203).
    *  - `odometerIn`: số km vào xưởng.
    *

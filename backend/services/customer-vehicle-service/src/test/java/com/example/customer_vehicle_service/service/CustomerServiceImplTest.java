@@ -34,7 +34,7 @@ import static org.mockito.Mockito.verify;
  * Unit test cho {@link CustomerServiceImpl}.
  *
  * <p>Dùng Mockito thay vì {@code @SpringBootTest} vì logic chỉ cần repository +
- * mapper — không cần MySQL/Flyway, nên test chạy được kể cả khi DB chưa dựng.
+ * mapper - không cần MySQL/Flyway, nên test chạy được kể cả khi DB chưa dựng.
  */
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceImplTest {

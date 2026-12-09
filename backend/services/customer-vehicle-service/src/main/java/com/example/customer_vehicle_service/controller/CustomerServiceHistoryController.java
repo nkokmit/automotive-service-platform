@@ -22,7 +22,7 @@ import java.util.UUID;
  *
  * <p>Đây là endpoint DUY NHẤT trong toàn hệ thống mà khách hàng đọc được lịch
  * sử, và nó cố ý không nhận tham số {@code customerId}: danh tính lấy từ token,
- * không lấy từ client — nếu lấy từ client thì đây sẽ là chỗ rò dữ liệu khách
+ * không lấy từ client - nếu lấy từ client thì đây sẽ là chỗ rò dữ liệu khách
  * hàng đầu tiên và dễ bị quên chặn. Nhánh nhân viên cùng đọc lịch sử theo khách
  * hàng nằm ở {@link CustomerServiceHistoryByIdController}, chỉ mở cho người
  * không giữ role CUSTOMER.
@@ -32,7 +32,7 @@ import java.util.UUID;
  * cho chủ tài khoản đang đăng nhập.
  *
  * <p>Root {@code /api/service-history} thay vì lồng dưới {@code /api/vehicles}
- * vì dữ liệu ở đây KHÔNG xuất phát từ xe mà xuất phát từ người — một người
+ * vì dữ liệu ở đây KHÔNG xuất phát từ xe mà xuất phát từ người - một người
  * có thể có nhiều bản ghi của nhiều xe khác nhau, và cây tài nguyên lồng kiểu
  * xe sẽ gợi ý sai rằng bản ghi này thuộc về xe.
  */
@@ -51,7 +51,7 @@ public class CustomerServiceHistoryController {
      * <p>{@code isAuthenticated()} thay vì
      * {@code hasAuthority('SERVICE_HISTORY_READ_SELF')} là cố ý: quyền đọc lịch
      * sử của chính mình không cần được cấp riêng, ai đã đăng nhập cũng có. Cách
-     * này để endpoint không phụ thuộc vào dữ liệu quyền trong user-service — nếu
+     * này để endpoint không phụ thuộc vào dữ liệu quyền trong user-service - nếu
      * job cấp quyền chạy lỗi, khách hàng vẫn xem được dữ liệu của chính mình
      * thay vì bị chặn oan. Và nếu sau này quyết định chỉ cho CUSTOMER dùng thì
      * đổi annotation là đủ, logic không phải sửa.

@@ -1,5 +1,5 @@
 /**
- * AdminNewsCategories — quản lý danh mục bài viết tin tức.
+ * AdminNewsCategories - quản lý danh mục bài viết tin tức.
  *
  * Nguồn dữ liệu (news-service):
  *  - GET    /api/news-categories         → danh sách danh mục
@@ -9,7 +9,7 @@
  *
  * Cần authority: NEWS_CATEGORY_READ (xem) / NEWS_CATEGORY_WRITE (ghi).
  *
- * Lưu ý: backend xoá cứng và không xoá được nếu danh mục còn bài viết — API
+ * Lưu ý: backend xoá cứng và không xoá được nếu danh mục còn bài viết - API
  * trả 400 kèm message tiếng Việt, hiển thị nguyên message cho người dùng.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -224,7 +224,7 @@ export default function AdminNewsCategories() {
                     </td>
                     <td className="px-4 py-3 font-medium">{c.name}</td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-[320px]">
-                      <span className="line-clamp-2">{c.description || "—"}</span>
+                      <span className="line-clamp-2">{c.description || "-"}</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">
                       {new Date(c.createdAt).toLocaleDateString("vi-VN")}

@@ -12,7 +12,7 @@ public interface NewsCategoryService {
 
     PageResponse<NewsCategoryResponse> getCategories(String keyword, Pageable pageable);
 
-    /** Danh sách danh mục dạng list (không phân trang) — dùng cho dropdown. */
+    /** Danh sách danh mục dạng list (không phân trang) - dùng cho dropdown. */
     List<NewsCategoryResponse> getAllCategories();
 
     NewsCategoryResponse getCategoryById(UUID id);

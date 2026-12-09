@@ -18,7 +18,7 @@ import { hasTokenAuthority } from "../../api/session";
 import type { SupplierResponse } from "../../api/types";
 
 // =========================
-// AdminSuppliers — quản lý nhà cung cấp
+// AdminSuppliers - quản lý nhà cung cấp
 // Nguồn dữ liệu: GET/POST/PUT/DELETE /api/suppliers (inventory-service)
 // Cần authority: SUPPLIER_READ (xem) / SUPPLIER_WRITE (ghi)
 // =========================
@@ -67,7 +67,7 @@ const columns: AdminTableColumn<SupplierResponse>[] = [
     hideOnMobile: true,
     render: (s) => (
       <span className="text-xs text-ink-muted line-clamp-2">
-        {s.address || "—"}
+        {s.address || "-"}
       </span>
     ),
   },
@@ -242,7 +242,7 @@ export default function AdminSuppliers() {
   }, []);
 
   /**
-   * Bật/ẩn nhà cung cấp ngay tại bảng — không cần mở form sửa.
+   * Bật/ẩn nhà cung cấp ngay tại bảng - không cần mở form sửa.
    *
    * <p>Backend `PUT /api/suppliers/{id}` cần payload đầy đủ nên ta dựng lại từ
    * dòng hiện tại, chỉ đổi cờ `isActive`.

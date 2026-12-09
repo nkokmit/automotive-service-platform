@@ -3,7 +3,7 @@
 -- REPORT_READ → xem báo cáo doanh thu: tổng quan, xu hướng theo kỳ,
 --               doanh thu theo dịch vụ / nhóm dịch vụ / phương thức thanh toán.
 --
--- Chỉ có một quyền vì báo cáo là thao tác CHỈ ĐỌC — không có API ghi trong
+-- Chỉ có một quyền vì báo cáo là thao tác CHỈ ĐỌC - không có API ghi trong
 -- module này. Việc cấp quyền ghi (INVOICE_WRITE, PAYMENT_WRITE) là quyền
 -- riêng đã có sẵn trên các endpoint hóa đơn/thanh toán.
 
@@ -30,7 +30,7 @@ WHERE r.name IN ('ADMIN', 'MANAGER')
       WHERE existing.role_id = r.id AND existing.permission_id = p.id
   );
 
--- CASHIER xem được báo cáo tiền mặt — cần để đối soát quầy trong ngày.
+-- CASHIER xem được báo cáo tiền mặt - cần để đối soát quầy trong ngày.
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r

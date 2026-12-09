@@ -90,7 +90,7 @@ public class GlobalExceptionHandler {
      *
      * <p>{@code AuthenticationManager} ném {@link BadCredentialsException} khi
      * thông tin đăng nhập sai. Nếu không có handler này, exception rơi vào
-     * {@link #handleUnknown(Exception)} và client nhận 500 — sai ngữ nghĩa:
+     * {@link #handleUnknown(Exception)} và client nhận 500 - sai ngữ nghĩa:
      * thông tin sai là lỗi phía client (401), không phải lỗi máy chủ.
      */
     @ExceptionHandler(BadCredentialsException.class)
@@ -103,7 +103,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Không tìm thấy tài khoản — cùng phản hồi với {@link #handleBadCredentials}
+     * Không tìm thấy tài khoản - cùng phản hồi với {@link #handleBadCredentials}
      * để không lộ ra tài khoản/email nào tồn tại trong hệ thống.
      */
     @ExceptionHandler(UsernameNotFoundException.class)

@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Commerce Service API
   description: |
-    **SKELETON** — Bản nháp contract do Thành viên 1 (Gateway owner) đề xuất.
+    **SKELETON** - Bản nháp contract do Thành viên 1 (Gateway owner) đề xuất.
     Thành viên 2 vui lòng review và phản hồi.
   version: 0.1.0-draft
   contact:

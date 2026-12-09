@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * CRUD API cho Role. Controller mỏng — chỉ validate request và gọi service.
+ * CRUD API cho Role. Controller mỏng - chỉ validate request và gọi service.
  */
 @RestController
 @RequestMapping("/api/roles")

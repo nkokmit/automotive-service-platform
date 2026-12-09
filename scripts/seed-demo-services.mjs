@@ -20,7 +20,7 @@ const ADMIN = { username: "admin", password: "Admin@123" };
  * Danh mục demo: [code, name, description].
  *
  * "Bảo dưỡng chung" đã tồn tại sẵn trong DB với code `BERRYCARE` (không phải
- * `BAODUONGCHUNG`) — dùng code đó để không tạo trùng danh mục.
+ * `BAODUONGCHUNG`) - dùng code đó để không tạo trùng danh mục.
  */
 const CATEGORIES = [
   ["BERRYCARE", "Bảo dưỡng chung", "Bảo dưỡng định kỳ theo khuyến cáo nhà sản xuất."],
@@ -90,7 +90,7 @@ async function main() {
   }
 
   // 4. Dịch vụ hiện có (theo code)
-  // Lưu ý: `size` tối đa 100 — dùng 200 sẽ khiến API trả rỗng.
+  // Lưu ý: `size` tối đa 100 - dùng 200 sẽ khiến API trả rỗng.
   const svcRes = await api("/api/services?size=100", { token });
   const existingSvcs = svcRes.result?.items ?? svcRes.result?.content ?? [];
   const svcIdByCode = new Map(existingSvcs.map((s) => [s.code, s.id]));
@@ -100,7 +100,7 @@ async function main() {
   for (const [code, name, catCode, duration, techs, price] of SERVICES) {
     const categoryId = catIdByCode.get(catCode);
     if (!categoryId) {
-      console.log(`[5] bo qua "${name}" — khong tim thay danh muc ${catCode}`);
+      console.log(`[5] bo qua "${name}" - khong tim thay danh muc ${catCode}`);
       continue;
     }
 

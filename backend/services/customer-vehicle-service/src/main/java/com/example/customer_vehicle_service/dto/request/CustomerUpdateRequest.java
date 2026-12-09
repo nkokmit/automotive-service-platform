@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 /**
- * Request cập nhật hồ sơ khách hàng — cập nhật một phần.
+ * Request cập nhật hồ sơ khách hàng - cập nhật một phần.
  *
  * <p>Field null được bỏ qua, nên không dùng {@code @NotBlank} ở đây: gửi body
  * chỉ đổi số điện thoại vẫn hợp lệ. Ông có giá trị rỗng sẽ chặn ở

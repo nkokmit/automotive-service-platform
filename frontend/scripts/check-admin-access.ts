@@ -34,7 +34,7 @@ const allPermissions = new Set<string>();
 for (const file of readdirSync(MIGRATION_DIR).filter((f) => f.endsWith(".sql"))) {
   const sql = readFileSync(join(MIGRATION_DIR, file), "utf8");
 
-  // Khối `INSERT INTO permissions ... VALUES (...)` — lấy tên permission.
+  // Khối `INSERT INTO permissions ... VALUES (...)` - lấy tên permission.
   // Có 2 format trong các migration:
   //   1. `FROM ( SELECT 'id' AS id, 'NAME' AS name ... ) AS seed`
   //   2. `VALUES ('id', 'NAME', 'display', 'desc'), ...`
@@ -49,7 +49,7 @@ for (const file of readdirSync(MIGRATION_DIR).filter((f) => f.endsWith(".sql")))
       allPermissions.add(m[1]);
     }
     // Dạng 2: `SELECT 'id' AS id,\n 'NAME' AS name` (xuống dòng) hoặc
-    // `'NAME' AS name` đứng riêng — bắt mọi cặp `'NAME' AS name`.
+    // `'NAME' AS name` đứng riêng - bắt mọi cặp `'NAME' AS name`.
     for (const m of permBlock[1].matchAll(
       /'([A-Z_]+)'\s*(?:AS\s+name|,)/g,
     )) {

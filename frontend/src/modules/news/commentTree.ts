@@ -13,7 +13,7 @@ export const COMMENT_INDENT_PX = 20;
  */
 export interface CommentNode {
   comment: NewsCommentResponse;
-  /** Bình luận cha — null nếu là bình luận gốc. */
+  /** Bình luận cha - null nếu là bình luận gốc. */
   parent: NewsCommentResponse | null;
   /** Tên hiển thị của người viết bình luận cha (để hiện "Trả lời <nick>"). */
   parentAuthor: string | null;
@@ -30,7 +30,7 @@ export interface CommentNode {
  * nằm dưới bình luận cha. Bình luận có cha không còn tồn tại (đã bị xoá) được
  * coi như bình luận gốc để không bị mất khỏi danh sách.
  *
- * <p>Thứ tự giữ nguyên như input — backend đã sắp xếp sẵn theo `sort`.
+ * <p>Thứ tự giữ nguyên như input - backend đã sắp xếp sẵn theo `sort`.
  *
  * @param comments danh sách bình luận phẳng
  */
@@ -84,7 +84,7 @@ export function buildCommentTree(
 }
 
 /**
- * Duyệt cây bình luận theo thứ tự hiển thị (pre-order) — cha trước con.
+ * Duyệt cây bình luận theo thứ tự hiển thị (pre-order) - cha trước con.
  */
 export function flattenCommentTree(nodes: CommentNode[]): CommentNode[] {
   const result: CommentNode[] = [];

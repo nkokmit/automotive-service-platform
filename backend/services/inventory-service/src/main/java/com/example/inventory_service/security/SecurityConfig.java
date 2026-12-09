@@ -37,7 +37,7 @@ public class SecurityConfig {
                         // và phụ tùng (kèm định mức BOM) để chọn rồi mới đăng nhập
                         // để đặt lịch.
                         //
-                        // Chỉ GET — mọi thao tác ghi vẫn đi qua xác thực và phân
+                        // Chỉ GET - mọi thao tác ghi vẫn đi qua xác thực và phân
                         // quyền ở tầng method (@PreAuthorize).
                         .requestMatchers(HttpMethod.GET,
                                 "/api/services/**",

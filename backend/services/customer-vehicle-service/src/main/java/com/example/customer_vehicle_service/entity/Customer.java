@@ -23,7 +23,7 @@ import java.util.UUID;
 /**
  * Entity đại diện cho hồ sơ khách hàng.
  *
- * <p>Soft delete được áp dụng thông qua {@code @SQLRestriction} — mọi truy vấn
+ * <p>Soft delete được áp dụng thông qua {@code @SQLRestriction} - mọi truy vấn
  * JPA sẽ tự động bỏ qua khách hàng đã bị xoá ({@code deleted_at IS NOT NULL}).
  *
  * <p>{@code userId} là ID tài khoản ở {@code user-service}: cross-service nên
@@ -49,7 +49,7 @@ public class Customer {
     /**
      * ID tài khoản ở {@code user-service}: cross-service nên chỉ lưu ID, không
      * có foreign key (GLOBAL_RULES §2). Cột là {@code VARCHAR(36)} nên phải khai
-     * báo {@code @JdbcTypeCode} — nếu không Hibernate 7 sẽ mặc định map UUID
+     * báo {@code @JdbcTypeCode} - nếu không Hibernate 7 sẽ mặc định map UUID
      * thành {@code binary(36)} và validate fail.
      */
     @JdbcTypeCode(SqlTypes.VARCHAR)

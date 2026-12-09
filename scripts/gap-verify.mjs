@@ -73,7 +73,7 @@ function mintStaffToken() {
  *
  * ⚠️ KHÔNG tự ký token cho user-service: `JwtAuthenticationFilter` của
  * user-service **nạp user từ database** theo `sub` (username) và lấy
- * authorities từ **role trong DB** — không đọc claim `authorities` của token.
+ * authorities từ **role trong DB** - không đọc claim `authorities` của token.
  * Token tự ký với `sub` giả → `loadUserByUsername` ném exception → **401**.
  *
  * Vì vậy phải login thật bằng tài khoản admin seed sẵn (V4__seed_data.sql:

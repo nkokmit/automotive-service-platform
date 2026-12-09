@@ -42,6 +42,36 @@ public class EstimateServiceImpl implements EstimateService {
     }
 
     @Override
+    public List<EstimateSummaryResponse> listCustomerPending(Jwt jwt) {
+        UUID customerId = resolveCustomerId(jwt);
+        return estimateRepository.findByWorkOrder_CustomerIdAndStatusOrderByUpdatedAtDesc(
+                        customerId, EstimateStatus.PENDING_APPROVAL)
+                .stream()
+                .map(estimate -> new EstimateSummaryResponse(
+                        estimate.getId(), estimate.getCode(), estimate.getType().name(),
+                        estimate.getStatus().name(), estimate.getTotalAmount(), estimate.getCreatedAt()))
+                .toList();
+    }
+
+    @Override
+    public EstimateResponse getCustomerEstimate(UUID estimateId, Jwt jwt) {
+        UUID customerId = resolveCustomerId(jwt);
+        var estimate = estimateRepository.findById(estimateId)
+                .filter(candidate -> candidate.getWorkOrder().getCustomerId().equals(customerId))
+                .orElseThrow(() -> new ApiException(ErrorCode.ESTIMATE_NOT_FOUND));
+        return estimateTransaction.get(estimate.getId());
+    }
+
+    @Override
+    public EstimateResponse decideCustomer(UUID estimateId, EstimateDecisionRequest request, Jwt jwt) {
+        UUID customerId = resolveCustomerId(jwt);
+        var estimate = estimateRepository.findById(estimateId)
+                .filter(candidate -> candidate.getWorkOrder().getCustomerId().equals(customerId))
+                .orElseThrow(() -> new ApiException(ErrorCode.ESTIMATE_NOT_FOUND));
+        return estimateTransaction.decide(estimate.getId(), request, customerId);
+    }
+
+    @Override
     public EstimateResponse addService(UUID estimateId, AddServiceToEstimateRequest request) {
         var estimate = estimateRepository.findById(estimateId)
                 .orElseThrow(() -> new ApiException(ErrorCode.ESTIMATE_NOT_FOUND));
@@ -89,6 +119,10 @@ public class EstimateServiceImpl implements EstimateService {
     @Override
     public EstimateResponse decide(UUID estimateId, EstimateDecisionRequest request, Jwt jwt) {
         return estimateTransaction.decide(estimateId, request, requireUserId(jwt));
+    }
+
+    private UUID resolveCustomerId(Jwt jwt) {
+        return integrationService.getCustomerByUserId(requireUserId(jwt)).customerId();
     }
 
     private UUID requireUserId(Jwt jwt) {

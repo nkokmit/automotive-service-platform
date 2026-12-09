@@ -8,7 +8,7 @@
  * trường `VITE_API_BASE_URL` (vd: `https://api.example.com`) để ghép origin.
  */
 
-/** Origin API — rỗng nếu frontend và API cùng origin (hoặc chạy qua proxy). */
+/** Origin API - rỗng nếu frontend và API cùng origin (hoặc chạy qua proxy). */
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 /**

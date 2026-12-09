@@ -24,7 +24,7 @@ public record AssignedServiceLineResponse(
          * Toàn bộ kỹ thuật viên được phân công cho dòng dịch vụ này.
          *
          * <p>Dài bằng {@code requiredTechs} khi phân công đủ. Phần tử đầu tiên
-         * là thợ chính — cũng là {@code assignedTechId}.
+         * là thợ chính - cũng là {@code assignedTechId}.
          */
         List<UUID> assignedTechIds,
         /**

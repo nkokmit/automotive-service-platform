@@ -167,13 +167,13 @@ public class VehicleServiceImpl implements VehicleService {
     }
     @Override
     public void deleteVehicle(UUID id) {
-        // Dùng native query để bypass @SQLRestriction — idempotent nếu đã xoá trước đó.
+        // Dùng native query để bypass @SQLRestriction - idempotent nếu đã xoá trước đó.
         // `id.toString()` vì native query bind UUID thành binary 16 byte, không khớp cột varchar(36).
         Vehicle vehicle = vehicleRepository.findByIdRaw(id.toString())
                 .orElseThrow(() -> new VehicleNotFoundException("Không tìm thấy xe với id: " + id));
 
         if (vehicle.getDeletedAt() != null) {
-            log.info("Xe {} đã được xoá trước đó — bỏ qua (idempotent)", id);
+            log.info("Xe {} đã được xoá trước đó - bỏ qua (idempotent)", id);
             return;
         }
 
@@ -203,7 +203,7 @@ public class VehicleServiceImpl implements VehicleService {
      * phân biệt hoa thường.
      *
      * <p>Cố ý không chuẩn hoá sâu hơn (bỏ dấu gạch, khoảng trắng bên trong) vì biển
-     * số là mã do người dùng nhập — sửa định dạng có thể khớp sai với dữ liệu đã lưu.
+     * số là mã do người dùng nhập - sửa định dạng có thể khớp sai với dữ liệu đã lưu.
      */
     private String normalizeLicensePlate(String licensePlate) {
         if (licensePlate == null || licensePlate.isBlank()) {

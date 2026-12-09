@@ -4,8 +4,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Client gửi {@code name} KHÔNG bao gồm prefix {@code ROLE_} — service sẽ tự thêm.
- * Tất cả field đều optional trong update — chỉ validate khi được gửi lên.
+ * Client gửi {@code name} KHÔNG bao gồm prefix {@code ROLE_} - service sẽ tự thêm.
+ * Tất cả field đều optional trong update - chỉ validate khi được gửi lên.
  */
 public record RoleUpdateRequest(
         @Size(min = 2, max = 50, message = "Name phải từ 2 đến 50 ký tự")

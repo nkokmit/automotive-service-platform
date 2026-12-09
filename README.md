@@ -44,7 +44,7 @@ Mở `.env` và điền 3 giá trị bí mật bắt buộc:
 
 - `MYSQL_ROOT_PASSWORD`
 - `MYSQL_PASSWORD`
-- `JWT_SECRET` — chuỗi Base64 hợp lệ, giải mã ra **tối thiểu 32 byte**
+- `JWT_SECRET` - chuỗi Base64 hợp lệ, giải mã ra **tối thiểu 32 byte**
 
 `SCHEDULE_ZONE_ID` đã có giá trị mẫu `Asia/Ho_Chi_Minh`; thay đổi nếu cần
 dùng múi giờ IANA khác.

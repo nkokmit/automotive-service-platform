@@ -199,7 +199,7 @@ export default function Login() {
             <IconCar size={26} />
           </div>
           <h2 className="text-3xl font-bold leading-tight mb-4">
-            AutoCare — người bạn đồng hành tin cậy của chủ xe
+            AutoCare - người bạn đồng hành tin cậy của chủ xe
           </h2>
           <p className="text-white/85 mb-8">
             Hơn 500 garage uy tín, đặt lịch trong 30 giây, trợ lý AI phân tích

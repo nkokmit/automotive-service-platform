@@ -61,7 +61,7 @@ public class GlobalExceptionHandler {
         // `@PreAuthorize` bị từ chối → trả 403 kèm code 1403.
         //
         // Bắt buộc phải có handler riêng: nếu không, exception sẽ rơi xuống
-        // `handleUnexpectedException` và trả 500 (9999) — client không phân biệt
+        // `handleUnexpectedException` và trả 500 (9999) - client không phân biệt
         // được "không đủ quyền" với "lỗi hệ thống".
         log.warn("Access denied: {}", exception.getMessage());
         return ResponseEntity.status(ErrorCode.UNAUTHORIZED.getHttpStatus())

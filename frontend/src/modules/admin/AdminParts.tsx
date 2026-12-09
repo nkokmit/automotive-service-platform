@@ -1,5 +1,5 @@
 /**
- * AdminParts — quản lý phụ tùng (catalog + tồn kho).
+ * AdminParts - quản lý phụ tùng (catalog + tồn kho).
  *
  * Nguồn dữ liệu (inventory-service):
  *  - GET    /api/parts              → tìm kiếm / lọc / phân trang
@@ -11,12 +11,12 @@
  *
  * Cần authority: PART_READ (xem) / PART_WRITE (ghi).
  *
- * Lưu ý về tồn kho: backend tách 3 loại tồn —
+ * Lưu ý về tồn kho: backend tách 3 loại tồn -
  *  - `onHandStock`   tồn thực trong kho
  *  - `reservedStock` tồn đang giữ chỗ cho phiếu sửa chữa
  *  - `availableStock` = onHand − reserved (số lượng bán được)
  *
- * Tồn kho KHÔNG sửa trực tiếp qua API này — backend ghi rõ "Không đổi tồn kho
+ * Tồn kho KHÔNG sửa trực tiếp qua API này - backend ghi rõ "Không đổi tồn kho
  * qua API này". Tồn chỉ thay đổi qua đơn nhập hàng (nhập kho) và các thao tác
  * kho của Work Order. Vì vậy form sửa chỉ cho phép chỉnh mức tồn tối thiểu.
  */
@@ -41,7 +41,7 @@ import { notifyCatalogChanged } from "../../data/catalog";
 import { formatFullVND } from "../../utils/format";
 
 // =========================
-// AdminParts — quản lý phụ tùng (kho)
+// AdminParts - quản lý phụ tùng (kho)
 // =========================
 
 /**
@@ -59,7 +59,7 @@ function isLowStock(p: PartResponse): boolean {
 /**
  * Hết hàng: không còn tồn khả dụng để bán.
  *
- * <p>Khác với `isLowStock` — ở đây tính theo tồn **khả dụng**
+ * <p>Khác với `isLowStock` - ở đây tính theo tồn **khả dụng**
  * (`onHand − reserved`), vì phần đang giữ chỗ cho phiếu sửa chữa không bán
  * được nữa.
  */
@@ -159,7 +159,7 @@ const columns: AdminTableColumn<PartResponse>[] = [
 ];
 
 const filters: AdminTableFilter<PartResponse>[] = [
-  // "Sắp hết hàng" KHÔNG khai ở đây — nó được render bằng `serverFilters` vì
+  // "Sắp hết hàng" KHÔNG khai ở đây - nó được render bằng `serverFilters` vì
   // backend lọc ở server (`?lowStockOnly=true`). Thêm vào đây sẽ ra 2 chip
   // trùng nhau.
   { id: "out", label: "Hết hàng", predicate: isOutOfStock },
@@ -193,7 +193,7 @@ export default function AdminParts() {
   const [error, setError] = useState<string | null>(null);
 
   /**
-   * Chỉ xem phụ tùng sắp hết hàng — lọc ở **server** qua `?lowStockOnly=true`
+   * Chỉ xem phụ tùng sắp hết hàng - lọc ở **server** qua `?lowStockOnly=true`
    * (backend: `onHandStock <= minStockLevel`).
    */
   const [lowStockOnly, setLowStockOnly] = useState(false);
@@ -375,7 +375,7 @@ export default function AdminParts() {
   }, []);
 
   /**
-   * Bật/ẩn phụ tùng ngay tại bảng — không cần mở form sửa.
+   * Bật/ẩn phụ tùng ngay tại bảng - không cần mở form sửa.
    *
    * <p>Backend `PUT /api/parts/{id}` cần payload đầy đủ nên ta dựng lại từ
    * dòng hiện tại, chỉ đổi cờ `isActive`.

@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Trọng tâm của file này là bất biến quan trọng nhất của endpoint: danh tính
  * lấy từ token qua {@link CurrentCustomerService}, tuyệt đối không lấy từ
- * tham số request — nếu client tự truyền {@code customerId} thì đây là chỗ rò
+ * tham số request - nếu client tự truyền {@code customerId} thì đây là chỗ rò
  * dữ liệu khách hàng.
  */
 @ExtendWith(MockitoExtension.class)
@@ -117,7 +117,7 @@ class CustomerServiceHistoryControllerTest {
 
     /**
      * Không đăng nhập / không xác định được hồ sơ thì fail closed 403 và không
-     * chạm vào service — không bao giờ trả danh sách rỗng để "che" lỗi phân
+     * chạm vào service - không bao giờ trả danh sách rỗng để "che" lỗi phân
      * quyền.
      */
     @Test

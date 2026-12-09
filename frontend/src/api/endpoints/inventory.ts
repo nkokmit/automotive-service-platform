@@ -1,5 +1,5 @@
 /**
- * Endpoint client cho `inventory-service` — catalog dịch vụ + phụ tùng + kho.
+ * Endpoint client cho `inventory-service` - catalog dịch vụ + phụ tùng + kho.
  *
  * Yêu cầu authority:
  *  - `SERVICE_READ` / `SERVICE_WRITE`  cho /api/services, /api/service-categories
@@ -33,12 +33,12 @@ import type {
   SupplierResponse,
 } from "../types";
 
-/** Payload tạo/sửa dịch vụ — khớp `ServiceRequest.java`. */
+/** Payload tạo/sửa dịch vụ - khớp `ServiceRequest.java`. */
 export interface ServiceWriteRequest {
   categoryId: string;
   code: string;
   name: string;
-  /** Mô tả dịch vụ — tuỳ chọn. */
+  /** Mô tả dịch vụ - tuỳ chọn. */
   description?: string | null;
   duration_minutes: number;
   required_techs: number;
@@ -46,10 +46,10 @@ export interface ServiceWriteRequest {
   isActive?: boolean;
 }
 
-/** Payload tạo/sửa phụ tùng — khớp `PartRequest.java`. */
+/** Payload tạo/sửa phụ tùng - khớp `PartRequest.java`. */
 export interface PartWriteRequest {
   categoryId: string;
-  /** Mã kho — bắt buộc, tối đa 50 ký tự. */
+  /** Mã kho - bắt buộc, tối đa 50 ký tự. */
   sku: string;
   oemCode?: string | null;
   name: string;
@@ -60,7 +60,7 @@ export interface PartWriteRequest {
   isActive?: boolean;
 }
 
-/** Payload tạo/sửa nhóm dịch vụ hoặc nhóm phụ tùng — khớp `CategoryRequest.java`. */
+/** Payload tạo/sửa nhóm dịch vụ hoặc nhóm phụ tùng - khớp `CategoryRequest.java`. */
 export type CategoryWriteRequest = {
   code: string;
   name: string;
@@ -93,20 +93,20 @@ export interface ListPartsParams {
   sortDirection?: "ASC" | "DESC";
 }
 
-/** Payload tạo/sửa nhà cung cấp — khớp `SupplierRequest.java`. */
+/** Payload tạo/sửa nhà cung cấp - khớp `SupplierRequest.java`. */
 export interface SupplierWriteRequest {
-  /** Mã nhà cung cấp — bắt buộc, tối đa 30 ký tự. */
+  /** Mã nhà cung cấp - bắt buộc, tối đa 30 ký tự. */
   code: string;
   name: string;
   taxCode?: string | null;
   phone: string;
   email?: string | null;
   address?: string | null;
-  /** Trạng thái hiển thị — bỏ trống = giữ nguyên giá trị hiện tại. */
+  /** Trạng thái hiển thị - bỏ trống = giữ nguyên giá trị hiện tại. */
   isActive?: boolean;
 }
 
-/** Payload thêm/sửa dòng định mức — khớp `ServiceBomRequest.java`. */
+/** Payload thêm/sửa dòng định mức - khớp `ServiceBomRequest.java`. */
 export interface ServiceVehiclePricingWriteRequest {
   brand: string;
   model: string;
@@ -122,7 +122,7 @@ export interface ServiceBomWriteRequest {
   note?: string | null;
 }
 
-/** Payload cập nhật dòng định mức — khớp `ServiceBomUpdateRequest.java`. */
+/** Payload cập nhật dòng định mức - khớp `ServiceBomUpdateRequest.java`. */
 export interface ServiceBomUpdateRequest {
   brand?: string;
   model?: string;
@@ -130,29 +130,29 @@ export interface ServiceBomUpdateRequest {
   note?: string | null;
 }
 
-/** Payload thêm phụ tùng vào đơn nhập hàng — khớp `PurchaseOrderItemRequest.java`. */
+/** Payload thêm phụ tùng vào đơn nhập hàng - khớp `PurchaseOrderItemRequest.java`. */
 export interface PurchaseOrderItemWriteRequest {
   partId: string;
   quantity: number;
   importPrice: number;
 }
 
-/** Payload tạo/sửa đơn nhập hàng — khớp `PurchaseOrderRequest.java`. */
+/** Payload tạo/sửa đơn nhập hàng - khớp `PurchaseOrderRequest.java`. */
 export interface PurchaseOrderWriteRequest {
-  /** Mã đơn — tuỳ chọn, tối đa 50 ký tự (backend tự sinh nếu bỏ trống). */
+  /** Mã đơn - tuỳ chọn, tối đa 50 ký tự (backend tự sinh nếu bỏ trống). */
   code?: string | null;
   supplierId: string;
   note?: string | null;
   items: PurchaseOrderItemWriteRequest[];
 }
 
-/** Payload kiểm tra tồn / lấy giá — khớp `StockItemRequest.java`. */
+/** Payload kiểm tra tồn / lấy giá - khớp `StockItemRequest.java`. */
 export interface StockItemWriteRequest {
   partId: string;
   quantity: number;
 }
 
-/** Payload xuất kho — khớp `StockOperationRequest.java`. */
+/** Payload xuất kho - khớp `StockOperationRequest.java`. */
 export interface StockOperationWriteRequest {
   /** Work Order id làm tham chiếu. */
   referenceId: string;
@@ -413,7 +413,7 @@ export const inventoryApi = {
   },
 
   /**
-   * Chi tiết một nhóm phụ tùng — `GET /api/part-categories/{id}`.
+   * Chi tiết một nhóm phụ tùng - `GET /api/part-categories/{id}`.
    * Cần authority `PART_READ`.
    */
   getPartCategory: async (id: string): Promise<CategoryResponse> => {
@@ -682,7 +682,7 @@ export const inventoryApi = {
 
   // ── Nhóm dịch vụ (ghi) ────────────────────────────────────────────────────
   /**
-   * Chi tiết một nhóm dịch vụ — `GET /api/service-categories/{id}`.
+   * Chi tiết một nhóm dịch vụ - `GET /api/service-categories/{id}`.
    * Cần authority `SERVICE_READ`.
    */
   getServiceCategory: async (id: string): Promise<CategoryResponse> => {
@@ -690,7 +690,7 @@ export const inventoryApi = {
   },
 
   /**
-   * Danh sách dịch vụ thuộc một nhóm — `GET /api/service-categories/{id}/services`.
+   * Danh sách dịch vụ thuộc một nhóm - `GET /api/service-categories/{id}/services`.
    * Cần authority `SERVICE_READ`.
    *
    * <p>Dịch vụ đang hoạt động xếp trước, sau đó dịch vụ đã ẩn. Dùng để admin

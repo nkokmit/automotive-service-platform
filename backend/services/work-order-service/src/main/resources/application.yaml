@@ -3,7 +3,7 @@ server:
 
 app:
   api-gateway-url: ${API_GATEWAY_URL:http://localhost:8000}
-  # Múi giờ tra cứu lịch làm việc — phải khớp với staff-service.
+  # Múi giờ tra cứu lịch làm việc - phải khớp với staff-service.
   schedule-zone-id: ${SCHEDULE_ZONE_ID:Asia/Ho_Chi_Minh}
   integration:
     booking-service-url: ${BOOKING_SERVICE_URL:http://localhost:8085}

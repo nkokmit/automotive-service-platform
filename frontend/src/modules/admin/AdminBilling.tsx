@@ -29,7 +29,7 @@ import {
 } from "./billingModals";
 
 /**
- * AdminBilling — Quản lý hóa đơn & thanh toán tại quầy.
+ * AdminBilling - Quản lý hóa đơn & thanh toán tại quầy.
  *
  * Nguồn dữ liệu:
  *  - GET   /api/invoices                (INVOICE_READ)

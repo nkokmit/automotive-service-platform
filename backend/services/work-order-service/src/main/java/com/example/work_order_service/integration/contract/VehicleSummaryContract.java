@@ -5,7 +5,7 @@ import java.util.UUID;
 /**
  * Tóm tắt hồ sơ xe cho danh sách quản trị.
  *
- * <p>Chỉ gồm biển số và hãng/dòng — đủ để admin nhận diện xe mà không cần
+ * <p>Chỉ gồm biển số và hãng/dòng - đủ để admin nhận diện xe mà không cần
  * payload đầy đủ của {@link VehicleContract}.
  */
 public record VehicleSummaryContract(

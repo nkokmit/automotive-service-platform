@@ -31,7 +31,7 @@ async function call(method, path, body) {
 }
 
 // ── Nhà cung cấp test ───────────────────────────────────────────────────────
-// `size` tối đa 100 (backend `@Max(100)`) — phải phân trang.
+// `size` tối đa 100 (backend `@Max(100)`) - phải phân trang.
 const sups = await call("GET", "/api/suppliers?size=100&page=0");
 for (const s of sups.json.result?.items ?? []) {
   if (!/^NCC-(SMOKE|TEST)/i.test(s.code)) continue;
@@ -55,7 +55,7 @@ for (const p of parts.json.result?.items ?? []) {
   console.log(`Part ${p.sku} -> ẩn (${r.status})`);
 }
 
-// ── Đơn nhập hàng test (chỉ DRAFT/RECEIVED — huỷ được) ─────────────────────
+// ── Đơn nhập hàng test (chỉ DRAFT/RECEIVED - huỷ được) ─────────────────────
 const pos = await call("GET", "/api/purchase-orders?size=100&page=0");
 for (const po of pos.json.result?.items ?? []) {
   if (po.status === "APPROVED") continue;

@@ -36,10 +36,10 @@ export default function Home() {
   const { services } = useCatalog();
   const { summary } = useHomepageReviewSummary(5);
 
-  /** Danh mục dịch vụ đang chọn — "Tất cả" hoặc tên nhóm. */
+  /** Danh mục dịch vụ đang chọn - "Tất cả" hoặc tên nhóm. */
   const [activeCategory, setActiveCategory] = useState("Tất cả");
 
-  // Chip danh mục dịch vụ — suy ra từ catalog đang hiển thị (API thật hoặc mẫu).
+  // Chip danh mục dịch vụ - suy ra từ catalog đang hiển thị (API thật hoặc mẫu).
   const categoryChips = useMemo(() => {
     const names = Array.from(new Set(services.map((s) => s.category))).filter(
       Boolean,
@@ -80,12 +80,12 @@ export default function Home() {
               {GARAGE.name}
               <br />
               <span className="text-primary">
-                Bảo dưỡng — Sửa chữa — Chẩn đoán AI
+                Bảo dưỡng - Sửa chữa - Chẩn đoán AI
               </span>
             </h1>
             <p className="mt-4 text-ink-light text-base md:text-lg max-w-lg">
               Xưởng sửa chữa ô tô chuyên nghiệp tại {GARAGE.city}. Đặt lịch
-              trực tuyến, phân tích hư hỏng bằng AI, tư vấn kỹ thuật 24/7 — tất
+              trực tuyến, phân tích hư hỏng bằng AI, tư vấn kỹ thuật 24/7 - tất
               cả tại một nơi.
             </p>
 
@@ -238,7 +238,7 @@ export default function Home() {
               Dịch vụ phổ biến
             </h2>
             <p className="text-ink-light mt-1">
-              Khám phá nhanh các dịch vụ cần thiết tại {GARAGE.name} — đặt lịch
+              Khám phá nhanh các dịch vụ cần thiết tại {GARAGE.name} - đặt lịch
               trực tuyến, xác nhận trong 30 phút
             </p>
           </div>
@@ -250,7 +250,7 @@ export default function Home() {
           </Link>
         </div>
 
-        {/* Chip danh mục — dòng trên, cuộn ngang khi nhiều danh mục.
+        {/* Chip danh mục - dòng trên, cuộn ngang khi nhiều danh mục.
             Không dùng icon emoji: nhóm dịch vụ đến từ DB (admin tự tạo nên
             không có icon), icon cứng sẽ lệch với dữ liệu thật. */}
         <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
@@ -348,7 +348,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Nút "Xem tất cả" cho mobile — trên desktop đã có ở góc trên */}
+        {/* Nút "Xem tất cả" cho mobile - trên desktop đã có ở góc trên */}
         <div className="mt-6 sm:hidden">
           <Link to="/services">
             <Button variant="outline" fullWidth>
@@ -472,7 +472,7 @@ export default function Home() {
           </h2>
           <p className="text-ink-light max-w-xl mx-auto mb-6">
             Đặt lịch sửa chữa tại {GARAGE.name}, hoặc chụp ảnh xe để AI đánh
-            giá hư hỏng và gợi ý phương án — tất cả chỉ vài thao tác.
+            giá hư hỏng và gợi ý phương án - tất cả chỉ vài thao tác.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link to="/services">

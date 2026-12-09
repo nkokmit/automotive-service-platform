@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Automotive Service Platform — Unified API
+  title: Automotive Service Platform - Unified API
   description: |
     Tổng hợp OpenAPI của 5 microservice trong hệ thống.
     Tất cả endpoint đều truy cập qua API Gateway: `http://localhost:4000/api/v1/...`

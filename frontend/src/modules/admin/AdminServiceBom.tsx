@@ -1,5 +1,5 @@
 /**
- * AdminServiceBom — quản lý định mức phụ tùng (BOM) của một dịch vụ.
+ * AdminServiceBom - quản lý định mức phụ tùng (BOM) của một dịch vụ.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -217,7 +217,7 @@ export default function AdminServiceBom() {
                   <option value="">-- Chọn phụ tùng --</option>
                   {parts.map((p) => (
                     <option key={p.id} value={p.id} disabled={usedPartIds.has(p.id)}>
-                      {p.name} ({p.sku}){usedPartIds.has(p.id) ? " — đã có trong định mức" : ""}
+                      {p.name} ({p.sku}){usedPartIds.has(p.id) ? " - đã có trong định mức" : ""}
                     </option>
                   ))}
                 </select>
@@ -287,7 +287,7 @@ export default function AdminServiceBom() {
                     <td className="px-4 py-3 text-xs text-ink-muted">
                       {editingId === row.id ? (
                         <Input value={editNote} onChange={(e) => setEditNote(e.target.value)} />
-                      ) : (row.note || "—")}
+                      ) : (row.note || "-")}
                     </td>
                     {canWrite && (
                       <td className="px-4 py-3 text-right space-x-2">

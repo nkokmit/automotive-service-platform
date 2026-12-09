@@ -34,7 +34,7 @@ public class PartVehicleCompatibility {
 
     /**
      * Năm bắt đầu tương thích. Dùng {@code Short} để khớp {@code SMALLINT}
-     * trong migration — nếu dùng {@code Integer}, Hibernate validate sẽ kỳ
+     * trong migration - nếu dùng {@code Integer}, Hibernate validate sẽ kỳ
      * vọng {@code INT} và fail.
      */
     @Column(name = "year_from")

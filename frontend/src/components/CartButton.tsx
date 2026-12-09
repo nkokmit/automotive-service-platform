@@ -1,11 +1,11 @@
 /**
- * CartButton — icon giỏ hàng ở header, cạnh chuông thông báo.
+ * CartButton - icon giỏ hàng ở header, cạnh chuông thông báo.
  *
  * <p>Khách bấm vào → mở dropdown liệt kê các dịch vụ đã chọn (tên, thời
  * lượng, giá) kèm nút bỏ từng dịch vụ và nút "Đặt lịch" dẫn tới bước chọn
  * ngày/giờ/biển số.
  *
- * <p>Nguồn dữ liệu: `data/bookingCart.ts` — trạng thái giỏ tạm của giao diện,
+ * <p>Nguồn dữ liệu: `data/bookingCart.ts` - trạng thái giỏ tạm của giao diện,
  * không phải dữ liệu nghiệp vụ (backend không có endpoint "cart").
  */
 import { useEffect, useRef, useState } from "react";

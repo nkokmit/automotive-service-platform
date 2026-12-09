@@ -16,7 +16,7 @@ import java.util.UUID;
  * <p>Cố ý <b>không có</b> field {@code workOrderId}: bản ghi sinh ra từ Work Order
  * của hệ thống (loại {@code GARAGE_SERVICE}) chỉ được tạo bởi Kafka consumer ở bước
  * 6, không mở đường cho client tự gán ID để giả bản ghi. Ràng buộc này được
- * enforce ở tầng DTO (thiếu hẳn field) chứ không dựa vào kiểm tra ở service —
+ * enforce ở tầng DTO (thiếu hẳn field) chứ không dựa vào kiểm tra ở service -
  * JSON gửi kèm {@code workOrderId} sẽ bị Jackson bỏ qua theo mặc định.
  *
  * <p>Vì vậy {@code recordType} chỉ nhận giá trị ngoài hệ thống
@@ -25,7 +25,7 @@ import java.util.UUID;
  *
  * <p>Có {@code customerId} tuỳ chọn: khách hàng đã mang xe đến lần tiếp nhận này.
  * Đây là nơi duy nhất liên kết Customer với Vehicle
- * ({@code V3__decouple_customer_from_vehicle.sql}) — không phải chỉ số "xe này
+ * ({@code V3__decouple_customer_from_vehicle.sql}) - không phải chỉ số "xe này
  * của khách này", mà là "lần mang xe tới này của khách này", nên cùng một xe có
  * thể được nhập nhiều lần với các {@code customerId} khác nhau.
  *
@@ -39,7 +39,7 @@ public record ServiceHistoryCreateRequest(
          * không rõ ai mang xe tới (xe gửi hộ, bản ghi nhập hậu kỳ từ hồ sơ giấy).
          *
          * <p>Không có {@code @NotNull} vì cột cho phép NULL và dữ liệu thực tế có
-         * trường hợp này. Nếu gửi id thì khách hàng phải tồn tại — kiểm tra ở
+         * trường hợp này. Nếu gửi id thì khách hàng phải tồn tại - kiểm tra ở
          * {@code ServiceHistoryServiceImpl}. Cố ý KHÔNG yêu cầu còn hoạt động:
          * {@code isActive = FALSE} nghĩa là "đang gửi xe đi bảo dưỡng", đúng cái
          * tình huống ta đang ghi bản ghi này.
@@ -48,7 +48,7 @@ public record ServiceHistoryCreateRequest(
 
         /**
          * Nguồn bản ghi. Chỉ chấp nhận {@code EXTERNAL_SERVICE} hoặc
-         * {@code CUSTOMER_REPORTED} — {@code GARAGE_SERVICE} dành cho hệ thống.
+         * {@code CUSTOMER_REPORTED} - {@code GARAGE_SERVICE} dành cho hệ thống.
          */
         @NotNull(message = "Loại bản ghi không được để trống")
         ServiceRecordType recordType,
@@ -69,7 +69,7 @@ public record ServiceHistoryCreateRequest(
         Integer odometerKm,
 
         /**
-         * Tóm tắt ngắn gọn — hạng mục chính đã thực hiện. Chi tiết hạng mục,
+         * Tóm tắt ngắn gọn - hạng mục chính đã thực hiện. Chi tiết hạng mục,
          * phụ tùng, báo giá, hoá đơn cố ý không lưu ở service này (PLAN.md bước 5).
          */
         @Size(max = 255, message = "Tóm tắt tối đa 255 ký tự")

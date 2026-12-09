@@ -32,7 +32,7 @@ public class StaffIntegrationService {
     /**
      * Yêu cầu nhân viên phải tồn tại, đang hoạt động **và** là kỹ thuật viên.
      *
-     * <p>Ràng buộc cứng: chỉ kỹ thuật viên mới được phân công việc sửa chữa —
+     * <p>Ràng buộc cứng: chỉ kỹ thuật viên mới được phân công việc sửa chữa -
      * tư vấn viên / thu ngân bị từ chối với HTTP 409.
      */
     public UUID requireActiveMechanic(UUID staffId) {

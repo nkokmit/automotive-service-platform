@@ -1,4 +1,4 @@
-# Agent Service — Automotive Service Platform
+# Agent Service - Automotive Service Platform
 
 AI trợ lý (LangGraph ReAct) cho nền tảng dịch vụ ô tô.
 
@@ -15,7 +15,7 @@ AI trợ lý (LangGraph ReAct) cho nền tảng dịch vụ ô tô.
 ## Chạy
 
 ```bash
-# Docker (khuyến nghị — xem docker-compose.yml ở thư mục gốc)
+# Docker (khuyến nghị - xem docker-compose.yml ở thư mục gốc)
 docker compose up agent-service
 
 # Local
@@ -26,9 +26,9 @@ uvicorn app.main:app --app-dir ai-services/agent-service --port 8002 --reload
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `GEMINI_API_KEY` | — | API key Gemini (tuỳ chọn) |
+| `GEMINI_API_KEY` | - | API key Gemini (tuỳ chọn) |
 | `GEMINI_MODEL` | `gemini-3-flash-preview` | Model Gemini |
-| `OPENAI_API_KEY` | — | API key OpenAI (tuỳ chọn) |
+| `OPENAI_API_KEY` | - | API key OpenAI (tuỳ chọn) |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Model OpenAI |
 | `QDRANT_URL` | `http://qdrant:6333` | Qdrant vector DB |
 | `API_GATEWAY_URL` | `http://api-gateway:8000` | Cổng API Gateway |

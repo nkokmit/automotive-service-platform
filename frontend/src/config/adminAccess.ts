@@ -3,7 +3,7 @@
  *
  * NGUYEN TAC: moi man hinh deu ganh mot danh sach authority tuong ung voi
  * `@PreAuthorize` cua backend. Frontend chi doc danh sach nay de an/hien menu
- * va chan route — backend van la noi thuc thi that, frontend khong phai lop
+ * va chan route - backend van la noi thuc thi that, frontend khong phai lop
  * bao ve (defence in depth, khong thay the).
  *
  * Nguon su that: cac controller cua tung backend service + cac migration
@@ -97,7 +97,7 @@ export const NEWS_COMMENT_CREATE = "NEWS_COMMENT_CREATE";
 export const NEWS_COMMENT_MODERATE = "NEWS_COMMENT_MODERATE";
 
 /**
- * Authority ma MOT man hinh can co — chi can MOT trong danh sach.
+ * Authority ma MOT man hinh can co - chi can MOT trong danh sach.
  *
  * <p>Dung khi mot man hinh doc duoc theo nhieu quyen khac nhau (VD trang
  * phieu sua chua doc duoc cho ca admin, manager, service advisor).
@@ -181,7 +181,7 @@ export const ADMIN_ACCESS_RULES: AccessRule[] = [
   // ── Dashboard ──────────────────────────────────────────────────────────────
   // Trang tong quan doc nhieu API nen yeu cau mot quyen doc bat ky nao.
   //
-  // LUU Y: phai gom ca `ASSIGNED_LINE_READ` — role MECHANIC chi co quyen
+  // LUU Y: phai gom ca `ASSIGNED_LINE_READ` - role MECHANIC chi co quyen
   // xem hang muc duoc giao (khong co `WORK_ORDER_READ`), neu khong gom vao
   // thi tho khong vao duoc `/admin` ma chi co `/admin/work-orders/mine`.
   {
@@ -245,7 +245,7 @@ export function canAccessAdminPath(
     return true;
   }
 
-  // Chi xet rule "cua nhat" (duong dai nhat) — KHONG fallback sang rule cha.
+  // Chi xet rule "cua nhat" (duong dai nhat) - KHONG fallback sang rule cha.
   //
   // LY DO: `/admin/users` khop ca rule `/admin/users` VA rule catch-all
   // `/admin`. Neu fallback, role khong co `USER_READ` nhung co `WORK_ORDER_READ`

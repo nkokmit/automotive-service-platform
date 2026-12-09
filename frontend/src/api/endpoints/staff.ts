@@ -1,12 +1,12 @@
 /**
- * Endpoint client cho `staff-service` — hồ sơ nhân viên, ca làm việc và lịch trình.
+ * Endpoint client cho `staff-service` - hồ sơ nhân viên, ca làm việc và lịch trình.
  *
  * Yêu cầu authority:
- *  - `STAFF_READ` / `STAFF_CREATE` / `STAFF_UPDATE` / `STAFF_DELETE` — hồ sơ NV
- *  - `WORK_SHIFT_READ` / `WORK_SHIFT_CREATE` / `WORK_SHIFT_UPDATE` / `WORK_SHIFT_DELETE` — ca
- *  - `STAFF_ABSENCE_*` — ngày nghỉ
- *  - `STAFF_SCHEDULE_EXCEPTION_*` — ngoại lệ lịch trình
- *  - `STAFF_SCHEDULE_READ` / `STAFF_SCHEDULE_UPDATE` — lịch trình lặp lại & tổng hợp
+ *  - `STAFF_READ` / `STAFF_CREATE` / `STAFF_UPDATE` / `STAFF_DELETE` - hồ sơ NV
+ *  - `WORK_SHIFT_READ` / `WORK_SHIFT_CREATE` / `WORK_SHIFT_UPDATE` / `WORK_SHIFT_DELETE` - ca
+ *  - `STAFF_ABSENCE_*` - ngày nghỉ
+ *  - `STAFF_SCHEDULE_EXCEPTION_*` - ngoại lệ lịch trình
+ *  - `STAFF_SCHEDULE_READ` / `STAFF_SCHEDULE_UPDATE` - lịch trình lặp lại & tổng hợp
  *
  * Role CUSTOMER không được cấp các quyền này (xem V9 của user-service) → các API
  * này chỉ dùng được ở khu vực admin.
@@ -35,7 +35,7 @@ export interface ListStaffParams {
 
 /** Payload tạo hồ sơ nhân viên (`StaffCreateRequest`). */
 export interface StaffCreateRequest {
-  /** Liên kết tới tài khoản người dùng — phải duy nhất trong hệ thống. */
+  /** Liên kết tới tài khoản người dùng - phải duy nhất trong hệ thống. */
   userId?: string | null;
   employeeCode: string;
   fullName: string;
@@ -43,7 +43,7 @@ export interface StaffCreateRequest {
   email?: string | null;
   position?: string | null;
   /**
-   * Nhân viên này là kỹ thuật viên — được phân công việc sửa chữa.
+   * Nhân viên này là kỹ thuật viên - được phân công việc sửa chữa.
    * Backend từ chối phân công cho nhân viên không có cờ này bật.
    */
   isMechanic?: boolean | null;
@@ -66,7 +66,7 @@ export interface StaffUpdateRequest {
 export interface WorkShiftWriteRequest {
   code: string;
   name: string;
-  /** `HH:mm` hoặc `HH:mm:ss` — backend parse bằng `LocalTime`. */
+  /** `HH:mm` hoặc `HH:mm:ss` - backend parse bằng `LocalTime`. */
   startTime: string;
   /** `HH:mm` hoặc `HH:mm:ss`. Ca qua đêm được backend xử lý. */
   endTime: string;
@@ -105,7 +105,7 @@ export interface RecurringScheduleDayWriteRequest {
 export interface RecurringScheduleReplaceRequest {
   /** Định dạng `yyyy-MM-dd`. */
   effectiveFrom: string;
-  /** Định dạng `yyyy-MM-dd` — bỏ trống = vô thời hạn. */
+  /** Định dạng `yyyy-MM-dd` - bỏ trống = vô thời hạn. */
   effectiveTo?: string | null;
   weeklySchedules: RecurringScheduleDayWriteRequest[];
 }
@@ -234,7 +234,7 @@ export const workShiftApi = {
     });
   },
 
-  /** Bật/tắt ca làm việc — backend dùng **PATCH** `/is-active`. */
+  /** Bật/tắt ca làm việc - backend dùng **PATCH** `/is-active`. */
   updateWorkShiftIsActive: async (
     id: string,
     isActive: boolean,
@@ -260,7 +260,7 @@ export const staffAbsenceApi = {
    * Danh sách ngày nghỉ trong khoảng thời gian.
    *
    * <p>`from` / `to` là **bắt buộc** (backend không có `required = false`),
-   * và phải là ISO instant — VD `2026-11-01T00:00:00Z`.
+   * và phải là ISO instant - VD `2026-11-01T00:00:00Z`.
    */
   listAbsences: async (
     staffId: string,
@@ -374,7 +374,7 @@ export const staffScheduleApi = {
   /**
    * Thay thế toàn bộ lịch trình lặp lại của nhân viên.
    *
-   * <p>Đây là **PUT thay thế toàn bộ**, không phải cập nhật từng dòng — những
+   * <p>Đây là **PUT thay thế toàn bộ**, không phải cập nhật từng dòng - những
    * lịch cũ ngoài payload sẽ bị xoá.
    */
   replaceRecurringSchedules: async (

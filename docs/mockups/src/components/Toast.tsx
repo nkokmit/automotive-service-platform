@@ -18,7 +18,7 @@ export type ToastTone = "success" | "error" | "info" | "warning";
 export interface ToastOptions {
   /** Thời gian tự ẩn (ms). 0 = không tự ẩn. Mặc định 4000. */
   duration?: number;
-  /** Tone — quyết định icon + màu. Mặc định "info". */
+  /** Tone - quyết định icon + màu. Mặc định "info". */
   tone?: ToastTone;
   /** Không cho user đóng toast (chỉ auto-dismiss). */
   persistent?: boolean;

@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS `news_categories` (
 -- Bài viết tin tức.
 -- status: DRAFT | PUBLISHED | ARCHIVED (VARCHAR + @Enumerated(EnumType.STRING)).
 -- content: nội dung HTML do quản lý soạn, hiển thị ở trang đọc bài.
--- author_id: UUID user của người viết (thuộc user-service) — chỉ lưu UUID.
+-- author_id: UUID user của người viết (thuộc user-service) - chỉ lưu UUID.
 CREATE TABLE IF NOT EXISTS `news_articles` (
     `id`            VARCHAR(36)   NOT NULL,
     `category_id`   VARCHAR(36)   NOT NULL,
@@ -69,9 +69,9 @@ CREATE TABLE IF NOT EXISTS `news_articles` (
 -- -----------------------------------------------------------------------------
 
 -- Bình luận của người dùng đã đăng nhập.
--- user_id: UUID user-service — chỉ lưu UUID, không có FK.
+-- user_id: UUID user-service - chỉ lưu UUID, không có FK.
 -- parent_id: trả lời bình luận khác trong cùng bài viết.
--- is_active: soft delete — bình luận bị ẩn vẫn giữ để audit.
+-- is_active: soft delete - bình luận bị ẩn vẫn giữ để audit.
 CREATE TABLE IF NOT EXISTS `news_comments` (
     `id`         VARCHAR(36) NOT NULL,
     `article_id` VARCHAR(36) NOT NULL,

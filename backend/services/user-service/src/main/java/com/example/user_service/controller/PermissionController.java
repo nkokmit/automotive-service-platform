@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * CRUD API cho Permission. Controller mỏng — chỉ validate request và gọi service.
+ * CRUD API cho Permission. Controller mỏng - chỉ validate request và gọi service.
  */
 @RestController
 @RequestMapping("/api/permissions")

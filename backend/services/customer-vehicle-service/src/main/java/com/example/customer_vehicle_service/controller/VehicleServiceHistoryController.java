@@ -25,7 +25,7 @@ import java.util.UUID;
 
 /**
  * API lịch sử bảo dưỡng của một xe (PLAN.md bước 5).
- * Controller mỏng — chỉ validate request và gọi service.
+ * Controller mỏng - chỉ validate request và gọi service.
  *
  * <p>Lịch sử là sub-resource của xe nên lồng dưới {@code /api/vehicles/{vehicleId}}
  * thay vì có root riêng. Chỉ có hai endpoint đọc và thêm: bảng lịch sử cố ý

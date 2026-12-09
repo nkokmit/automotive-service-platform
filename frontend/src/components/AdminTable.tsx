@@ -20,7 +20,7 @@ import Input from "./Input";
 import { useToast } from "./Toast";
 
 // =========================
-// AdminTable — table CRUD dùng chung cho admin pages
+// AdminTable - table CRUD dùng chung cho admin pages
 // - Tìm kiếm + Filter chips
 // - Table với custom cell renderers
 // - Row actions: View / Edit / Delete
@@ -50,7 +50,7 @@ export interface AdminTableProps<T extends { id: string }> {
    * Nhiều trường cùng lúc được tìm (VD: ca làm việc tìm theo "mã" và "tên").
    *
    * <p>Khi có, `searchKey` bị bỏ qua. Tìm kiếm vẫn chạy ở client trên tập dữ
-   * liệu đã tải — hợp với các danh sách nhỏ (ca làm việc, nhóm danh mục).
+   * liệu đã tải - hợp với các danh sách nhỏ (ca làm việc, nhóm danh mục).
    */
   searchKeys?: (keyof T)[];
   /**
@@ -65,7 +65,7 @@ export interface AdminTableProps<T extends { id: string }> {
   filters?: AdminTableFilter<T>[];
   /**
    * Filter chip do page cha điều khiển (VD: lọc "Sắp hết hàng" ở **server**
-   * qua `?lowStockOnly=true` — không thể diễn bằng predicate client-side).
+   * qua `?lowStockOnly=true` - không thể diễn bằng predicate client-side).
    *
    * <p>Chip sẽ hiện bên cạnh các filter mặc định.
    */
@@ -82,15 +82,15 @@ export interface AdminTableProps<T extends { id: string }> {
    * Nút "Làm mới" ở góc phải header.
    *
    * <p>Các trang dùng `AdminTable` làm bảng duy nhất sẽ có nút làm mới đặt
-   * cạnh nút thêm — đồng nhất với các trang tự dựng bảng.
+   * cạnh nút thêm - đồng nhất với các trang tự dựng bảng.
    */
   onRefresh?: () => void;
-  /** Đang tải lại — quay spinner trên nút làm mới. */
+  /** Đang tải lại - quay spinner trên nút làm mới. */
   refreshing?: boolean;
   /**
    * Giá trị khởi tạo cho form khi bấm "Thêm mới".
    *
-   * <p>Dùng khi admin bấm "Thêm dịch vụ" từ trong một nhóm dịch vụ — nhóm đó
+   * <p>Dùng khi admin bấm "Thêm dịch vụ" từ trong một nhóm dịch vụ - nhóm đó
    * sẽ được chọn sẵn trong dropdown "Danh mục".
    */
   initialValues?: Record<string, string | number>;
@@ -121,14 +121,14 @@ export interface AdminTableProps<T extends { id: string }> {
    * <p>Dùng cho các bản ghi có cờ `isActive` (dịch vụ, phụ tùng, nhà cung cấp):
    * nút bật/tắt được vẽ ở cột "Hành động" để admin không phải mở form sửa.
    *
-   * <p>Chỉ cần truyền khi admin **được phép ghi** — nếu không thì nút hiện ra
+   * <p>Chỉ cần truyền khi admin **được phép ghi** - nếu không thì nút hiện ra
    * mà bấm xong không có tác dụng.
    */
   toggleActive?: {
     /** Trạng thái hiện tại của dòng (`true` = đang hiển thị). */
     isActive: (row: T) => boolean;
     /**
-     * Đổi trạng thái — nhận giá trị `next` cần đặt.
+     * Đổi trạng thái - nhận giá trị `next` cần đặt.
      *
      * <p>Nếu trả về bản ghi đã cập nhật thì dòng trong bảng được thay thế;
      * nếu trả về `void` thì AdminTable tự cập nhật cờ `isActive` nếu dòng có
@@ -158,11 +158,11 @@ export interface AdminTableProps<T extends { id: string }> {
   /** Empty state message */
   emptyMessage?: string;
   /**
-   * Chỉ đọc — ẩn toàn bộ nút thao tác ghi (Thêm / Sửa / Xoá / Nhân bản).
+   * Chỉ đọc - ẩn toàn bộ nút thao tác ghi (Thêm / Sửa / Xoá / Nhân bản).
    *
    * <p>Dùng khi người dùng chỉ có authority đọc (VD: `PART_READ` mà không
    * có `PART_WRITE`). Không dựa vào việc `form = null` vì nút "Thêm mới" và
-   * nút "Sửa" trong cột hành động vẫn hiện — người dùng bấm vào sẽ không có
+   * nút "Sửa" trong cột hành động vẫn hiện - người dùng bấm vào sẽ không có
    * gì xảy ra.
    */
   readOnly?: boolean;
@@ -224,7 +224,7 @@ export function AdminTable<T extends { id: string }>({
     if (urlQuery) setSearch(urlQuery);
   }, [urlQuery]);
 
-  // Rows nội bộ — cho phép thêm/sửa/xoá thật sự thay vì chỉ toast "mock".
+  // Rows nội bộ - cho phép thêm/sửa/xoá thật sự thay vì chỉ toast "mock".
   // Đồng bộ lại khi prop `data` đổi (ví dụ catalog reload từ API).
   const [rows, setRows] = useState<T[]>(data);
   useEffect(() => {
@@ -242,7 +242,7 @@ export function AdminTable<T extends { id: string }>({
 
   // Filter + search
   const filtered = rows.filter((row) => {
-    // Search — theo một hoặc nhiều trường.
+    // Search - theo một hoặc nhiều trường.
     if (search) {
       const keys = searchKeys?.length
         ? searchKeys
@@ -304,7 +304,7 @@ export function AdminTable<T extends { id: string }>({
 
   const handleDeleteClick = (row: T) => {
     if (onDelete) {
-      // Page cha xử lý việc gọi API — hiện modal xác nhận, chờ promise xong.
+      // Page cha xử lý việc gọi API - hiện modal xác nhận, chờ promise xong.
       // Phải bọc trong arrow function: nếu truyền thẳng `onDelete` vào
       // `setState`, React coi nó là updater function và gọi ngay với state
       // cũ (`null`), khiến handler bị chạy sai và lỗi "handler is not a function".
@@ -897,7 +897,7 @@ export interface AdminFormField {
    */
   modes?: ("add" | "edit")[];
   /**
-   * Trường chỉ đọc — dùng cho giá trị hệ thống tự sinh (VD: SKU, mã đơn).
+   * Trường chỉ đọc - dùng cho giá trị hệ thống tự sinh (VD: SKU, mã đơn).
    * Giá trị hiển thị lấy từ {@link derive} nếu có, không tính vào dữ liệu gửi.
    */
   readonly?: boolean;

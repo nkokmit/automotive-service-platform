@@ -1,5 +1,5 @@
 /**
- * AdminReviews — quản lý đánh giá sửa chữa của khách hàng.
+ * AdminReviews - quản lý đánh giá sửa chữa của khách hàng.
  *
  * Nguồn dữ liệu (work-order-service):
  *  - GET    /api/admin/work-order-feedbacks          → danh sách đánh giá có phân trang
@@ -10,7 +10,7 @@
  *  - `WORK_ORDER_FEEDBACK_DELETE` → xoá đánh giá
  *
  * Lưu ý: điểm trung bình và phân bố sao luôn tính trên TOÀN BỘ đánh giá,
- * không phụ thuộc bộ lọc/trang đang xem — admin cần bức tranh toàn cửa hàng.
+ * không phụ thuộc bộ lọc/trang đang xem - admin cần bức tranh toàn cửa hàng.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -36,7 +36,7 @@ import type { AdminFeedbackResponse } from "../../api/types";
 /** Số bản ghi mỗi trang. */
 const PAGE_SIZE = 20;
 
-/** Mức sao cao nhất — dùng để ánh xạ mức sao sang index của `ratingCounts`. */
+/** Mức sao cao nhất - dùng để ánh xạ mức sao sang index của `ratingCounts`. */
 const MAX_RATING = 5;
 
 /** Nhãn mức sao cho bộ lọc. */
@@ -119,7 +119,7 @@ export default function AdminReviews() {
       setItems((prev) => prev.filter((x) => x.id !== pendingDelete.id));
       setTotalElements((prev) => Math.max(0, prev - 1));
 
-      // Cập nhật luôn phân bố sao và điểm trung bình — nếu chỉ giảm
+      // Cập nhật luôn phân bố sao và điểm trung bình - nếu chỉ giảm
       // totalElements thì thẻ thống kê sẽ hiện số cũ, mâu thuẫn với header.
       setRatingCounts((prev) => {
         const next = [...prev];
@@ -322,7 +322,7 @@ export default function AdminReviews() {
                         {item.customerName ?? "Không rõ"}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        {item.licensePlate ?? "—"}
+                        {item.licensePlate ?? "-"}
                         {item.customerPhone ? ` · ${item.customerPhone}` : ""}
                       </div>
                     </td>
@@ -462,7 +462,7 @@ export default function AdminReviews() {
       {!canDelete && (
         <p className="text-xs text-ink-muted flex items-center gap-1">
           <IconCheckCircle size={12} />
-          Bạn chỉ có quyền xem — cần authority WORK_ORDER_FEEDBACK_DELETE để
+          Bạn chỉ có quyền xem - cần authority WORK_ORDER_FEEDBACK_DELETE để
           xoá đánh giá.
         </p>
       )}

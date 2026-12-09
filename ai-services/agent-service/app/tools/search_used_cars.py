@@ -77,7 +77,7 @@ def make_search_used_cars_tool(db_session_factory):
                 price_fmt = f"{price_val:,.0f} VNĐ" if price_val else "N/A"
                 mileage_fmt = f"{int(r['mileage']):,} km" if r["mileage"] is not None else "N/A"
                 desc = (r.get("description") or "").strip()
-                desc_suffix = f" — {desc}" if desc else ""
+                desc_suffix = f" - {desc}" if desc else ""
                 lines.append(
                     f"• **{r['brand']} {r['model']} ({r['year']})** | "
                     f"Giá: **{price_fmt}** | ODO: {mileage_fmt} | "

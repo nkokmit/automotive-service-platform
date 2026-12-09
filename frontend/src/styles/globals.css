@@ -18,7 +18,7 @@
   }
 
   /*
-   * Nội dung bài viết tin tức — HTML do quản lý soạn.
+   * Nội dung bài viết tin tức - HTML do quản lý soạn.
    * Giữ đúng bảng màu chung (primary / ink) để đồng nhất với UI chung.
    */
   .news-content p {
@@ -72,7 +72,7 @@
   }
 
   /*
-   * Trình soạn thảo rich-text (TipTap) — dùng chung bảng màu với phần hiển
+   * Trình soạn thảo rich-text (TipTap) - dùng chung bảng màu với phần hiển
    * thị bài viết để người viết thấy đúng nội dung sẽ hiện ra sau khi đăng.
    */
   .news-editor-content {
@@ -140,7 +140,7 @@
     @apply border-ink/10 my-4;
   }
 
-  /* Placeholder của TipTap — hiển thị khi vùng soạn còn trống. */
+  /* Placeholder của TipTap - hiển thị khi vùng soạn còn trống. */
   .news-editor-content p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
     @apply text-ink-muted float-left h-0 pointer-events-none;
@@ -148,7 +148,7 @@
 }
 
 @layer utilities {
-  /* Ẩn thanh cuộn ngang nhưng vẫn cuộn được — dùng cho dải chip danh mục. */
+  /* Ẩn thanh cuộn ngang nhưng vẫn cuộn được - dùng cho dải chip danh mục. */
   .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;

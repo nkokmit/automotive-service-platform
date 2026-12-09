@@ -42,7 +42,7 @@ WHERE r.name IN ('ADMIN', 'MANAGER')
   );
 
 -- Khách hàng được đọc tin tức và bình luận bài viết.
--- Không có NEWS_*_WRITE / NEWS_COMMENT_MODERATE — chỉ ADMIN/MANAGER đăng bài.
+-- Không có NEWS_*_WRITE / NEWS_COMMENT_MODERATE - chỉ ADMIN/MANAGER đăng bài.
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r

@@ -13,7 +13,7 @@ import java.util.List;
  * khách, nên khách không cần authority {@code INTERNAL_STAFF_CAPACITY_READ}).
  *
  * <p>Endpoint trả về các khoảng làm việc đã trừ nghỉ phép và ngoại lệ lịch
- * trình — dùng để kiểm tra kỹ thuật viên có thực sự làm việc trong khung giờ
+ * trình - dùng để kiểm tra kỹ thuật viên có thực sự làm việc trong khung giờ
  * của phiếu hay không.
  */
 @FeignClient(

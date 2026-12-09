@@ -1,8 +1,8 @@
 -- Thích (like) bình luận bài viết.
 --
 -- Mỗi dòng là một lượt thích của một người dùng cho một bình luận.
--- user_id: UUID user-service — chỉ lưu UUID, không có FK (GLOBAL_RULES §2).
--- Ràng buộc UNIQUE (comment_id, user_id) để mỗi người chỉ thích 1 lần —
+-- user_id: UUID user-service - chỉ lưu UUID, không có FK (GLOBAL_RULES §2).
+-- Ràng buộc UNIQUE (comment_id, user_id) để mỗi người chỉ thích 1 lần -
 -- backend dùng INSERT ... ON DUPLICATE KEY / DELETE theo cặp khoá này.
 CREATE TABLE IF NOT EXISTS `news_comment_likes` (
     `id`         VARCHAR(36) NOT NULL,

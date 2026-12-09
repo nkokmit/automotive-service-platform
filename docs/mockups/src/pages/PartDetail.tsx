@@ -34,7 +34,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// Mock reviews (dùng chung cho mọi part — sẽ wrap useReviews(partId))
+// Mock reviews (dùng chung cho mọi part - sẽ wrap useReviews(partId))
 // =========================
 const mockReviews = [
   {
@@ -203,7 +203,7 @@ export default function PartDetail() {
     return () => clearTimeout(id);
   }, [slug]);
 
-  // Tìm part theo slug — kết hợp với loading để TypeScript narrow đúng
+  // Tìm part theo slug - kết hợp với loading để TypeScript narrow đúng
   const part = useMemo(
     () => (loading ? null : parts.find((p) => p.slug === slug) ?? null),
     [slug, loading],
@@ -254,7 +254,7 @@ export default function PartDetail() {
             <IconShoppingBag size={32} className="text-ink-muted" />
           </div>
           <p className="text-xs uppercase tracking-wider text-primary font-semibold mb-2">
-            404 — Không tìm thấy sản phẩm
+            404 - Không tìm thấy sản phẩm
           </p>
           <h1 className="text-xl font-bold mb-2">
             Phụ kiện không tồn tại hoặc đã ngừng bán
@@ -568,13 +568,13 @@ export default function PartDetail() {
             </div>
           </div>
 
-          {/* Related parts — smart engine */}
+          {/* Related parts - smart engine */}
           {similarRecommendations.length > 0 && (
             <div className="mt-8">
               <RecommendationWidget
                 items={similarRecommendations}
                 title="Sản phẩm liên quan"
-                subtitle={`Phụ kiện tương thích với "${part.name}" — cùng danh mục, cùng dòng xe`}
+                subtitle={`Phụ kiện tương thích với "${part.name}" - cùng danh mục, cùng dòng xe`}
                 viewAllHref={`/parts?category=${encodeURIComponent(part.category)}`}
                 viewAllLabel={`Xem tất cả ${part.category}`}
               />

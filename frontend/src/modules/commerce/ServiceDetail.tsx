@@ -79,7 +79,7 @@ const AVAILABILITY_WINDOW_DAYS = 7;
 /**
  * Kiểm tra chuỗi có phải UUID hợp lệ hay không.
  *
- * Backend `booking-service` nhận `@RequestParam("serviceIds") List<UUID>` —
+ * Backend `booking-service` nhận `@RequestParam("serviceIds") List<UUID>` -
  * nếu gửi chuỗi không phải UUID (như `id` của dữ liệu mẫu: `"sv1"`), Spring
  * không bind được và trả 400 "Tham số 'serviceIds' phải là List".
  *
@@ -112,7 +112,7 @@ export default function ServiceDetail() {
    * Tìm dịch vụ theo slug trong URL.
    *
    * <p>Dùng `findServiceBySlug` để chịu được việc slug mẫu (khi chưa đăng
-   * nhập) khác slug thật (sau khi đăng nhập) — xem giải thích trong
+   * nhập) khác slug thật (sau khi đăng nhập) - xem giải thích trong
    * `data/catalogTypes.ts`.
    */
   const service = useMemo(
@@ -129,7 +129,7 @@ export default function ServiceDetail() {
   const [submitting, setSubmitting] = useState(false);
 
   /**
-   * Dịch vụ khách đang xem. Trang này giữ form đặt lịch gốc (1 dịch vụ) —
+   * Dịch vụ khách đang xem. Trang này giữ form đặt lịch gốc (1 dịch vụ) -
    * khách muốn nhiều dịch vụ thì bấm "Thêm vào giỏ" rồi đặt từ `/booking`.
    */
   const selectedServiceIds = useMemo(
@@ -138,10 +138,10 @@ export default function ServiceDetail() {
   );
 
   /**
-   * Giỏ dịch vụ — dùng chung với icon giỏ ở header.
+   * Giỏ dịch vụ - dùng chung với icon giỏ ở header.
    *
    * <p>Backend `POST /api/bookings` nhận `serviceIds: List<UUID>` và lưu mỗi
-   * dịch vụ thành một dòng `booking_services` (kèm `sequence_number`) — tức là
+   * dịch vụ thành một dòng `booking_services` (kèm `sequence_number`) - tức là
    * đặt nhiều dịch vụ trong một lịch hẹn là hoàn toàn được hỗ trợ. Phía khách
    * trước đây chỉ gửi `[service.id]` nên giao diện bị giới hạn còn 1 dịch
    * vụ; đây là phần bù lại cho phía UI.
@@ -153,7 +153,7 @@ export default function ServiceDetail() {
   const inCart = cartItems.some((i) => i.id === service?.id);
 
   /**
-   * Dịch vụ khác (không tính dịch vụ của trang này) — chỉ dùng để biết có
+   * Dịch vụ khác (không tính dịch vụ của trang này) - chỉ dùng để biết có
    * nên hiện nút "Thêm vào giỏ" hay không.
    */
   const hasOtherServices = useMemo(
@@ -169,7 +169,7 @@ export default function ServiceDetail() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
-  // Quote — giá/duration/BOM theo xe (GET /api/services/{id}/quote). Mặc định
+  // Quote - giá/duration/BOM theo xe (GET /api/services/{id}/quote). Mặc định
   // không chọn xe → brand/model rỗng → quote base.
   const [brandInput, setBrandInput] = useState("");
   const [modelInput, setModelInput] = useState("");
@@ -238,10 +238,10 @@ export default function ServiceDetail() {
       }
       // Mọi id dịch vụ được chọn phải là UUID mới gọi được API: backend nhận
       // `@RequestParam("serviceIds") List<UUID>`, và khi catalog rơi về dữ liệu
-      // mẫu thì `service.id` là chuỗi kiểu "sv1" — Spring không bind được và
+      // mẫu thì `service.id` là chuỗi kiểu "sv1" - Spring không bind được và
       // trả 400 "Tham số 'serviceIds' phải là List" (lỗi kỹ thuật lộ ra
       // nguyên văn cho người dùng). Kiểm tra `isUuid` chính xác hơn cờ
-      // `usingFallback` — cờ đó còn bật khi chỉ phụ tùng rơi về dữ liệu mẫu,
+      // `usingFallback` - cờ đó còn bật khi chỉ phụ tùng rơi về dữ liệu mẫu,
       // trong khi dịch vụ vẫn thật và đặt lịch vẫn hợp lệ.
       if (!selectedServiceIds.every((id) => isUuid(id))) {
         setSlots([]);
@@ -255,7 +255,7 @@ export default function ServiceDetail() {
         const data = await bookingApi.getAvailability({
           from: date,
           to: date,
-          // Truyền TOÀN BỘ dịch vụ đang chọn — backend tính sức chứa cho cả
+          // Truyền TOÀN BỘ dịch vụ đang chọn - backend tính sức chứa cho cả
           // chuỗi dịch vụ (thời lượng cộng dồn), nên khung giờ trống phản ánh
           // đúng việc làm nhiều dịch vụ trong một lịch hẹn.
           serviceIds: selectedServiceIds,
@@ -293,7 +293,7 @@ export default function ServiceDetail() {
         if (first?.licensePlate) setLicensePlate(first.licensePlate);
       })
       .catch(() => {
-        /* không có xe — để user nhập tay */
+        /* không có xe - để user nhập tay */
       });
     return () => {
       cancelled = true;
@@ -318,7 +318,7 @@ export default function ServiceDetail() {
             <IconWrench size={32} className="text-ink-muted" />
           </div>
           <p className="text-xs uppercase tracking-wider text-primary font-semibold mb-2">
-            404 — Không tìm thấy dịch vụ
+            404 - Không tìm thấy dịch vụ
           </p>
           <h1 className="text-xl font-bold mb-2">
             Dịch vụ không tồn tại hoặc đã ngừng cung cấp
@@ -358,7 +358,7 @@ export default function ServiceDetail() {
       return;
     }
     // Mọi id dịch vụ phải là UUID mới đặt lịch được (backend nhận
-    // `List<UUID>`). Khi catalog rơi về dữ liệu mẫu thì id là "sv1" — chặn
+    // `List<UUID>`). Khi catalog rơi về dữ liệu mẫu thì id là "sv1" - chặn
     // ở đây để không gửi request chắc chắn thất bại.
     if (!selectedServiceIds.every((id) => isUuid(id))) {
       t.error(
@@ -379,7 +379,7 @@ export default function ServiceDetail() {
     try {
       await bookingApi.createBooking({
         startAt: selectedSlot,
-        // Trang này đặt 1 dịch vụ — giỏ nhiều dịch vụ dùng trang `/booking`.
+        // Trang này đặt 1 dịch vụ - giỏ nhiều dịch vụ dùng trang `/booking`.
         serviceIds: selectedServiceIds,
         licensePlate: licensePlate.trim(),
         customerNote: customerNote.trim() || undefined,
@@ -416,7 +416,7 @@ export default function ServiceDetail() {
       {usingFallback && (
         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {isUuid(service.id)
-            ? "Máy chủ chưa có dữ liệu phụ tùng — đang hiển thị dữ liệu mẫu."
+            ? "Máy chủ chưa có dữ liệu phụ tùng - đang hiển thị dữ liệu mẫu."
             : "Đang hiển thị dịch vụ mẫu. Đặt lịch sẽ được ghi nhận khi hệ thống kết nối được máy chủ."}
         </div>
       )}
@@ -468,7 +468,7 @@ export default function ServiceDetail() {
                   )}
                 </div>
 
-                {/* Thông tin xưởng — dùng chung hồ sơ GARAGE */}
+                {/* Thông tin xưởng - dùng chung hồ sơ GARAGE */}
                 <div className="bg-bgsoft rounded-xl p-3 space-y-1.5 text-sm">
                   <div className="font-medium text-ink">
                     Thực hiện tại{" "}
@@ -554,7 +554,7 @@ export default function ServiceDetail() {
                 </p>
               )}
 
-              {/* Định mức phụ tùng thật — GET /api/services/{id}/bom */}
+              {/* Định mức phụ tùng thật - GET /api/services/{id}/bom */}
               <div className="mt-6">
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-semibold text-sm flex items-center gap-1.5">
@@ -588,7 +588,7 @@ export default function ServiceDetail() {
                   </p>
                 ) : !quote || quote.bomParts.length === 0 ? (
                   <p className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg">
-                    Dịch vụ này không có định mức phụ tùng cố định — xưởng sẽ
+                    Dịch vụ này không có định mức phụ tùng cố định - xưởng sẽ
                     tư vấn linh kiện phù hợp khi tiếp nhận xe.
                   </p>
                 ) : (
@@ -716,7 +716,7 @@ export default function ServiceDetail() {
                   : "Giá công mặc định (chưa chọn xe)"}
               </p>
 
-              {/* Thêm vào giỏ — khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
+              {/* Thêm vào giỏ - khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
                   đặt lịch 1 lần từ trang `/booking`. */}
               <div className="mb-4">
                 {inCart ? (
@@ -790,7 +790,7 @@ export default function ServiceDetail() {
                 </div>
               </div>
 
-              {/* Slot picker — dữ liệu thật từ booking-service */}
+              {/* Slot picker - dữ liệu thật từ booking-service */}
               <div className="mb-4">
                 <label className="text-sm font-medium mb-2 block flex items-center gap-1">
                   <IconClock size={14} />

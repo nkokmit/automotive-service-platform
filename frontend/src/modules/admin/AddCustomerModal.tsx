@@ -1,5 +1,5 @@
 /**
- * `AddCustomerModal` — modal thêm / sửa hồ sơ khách hàng.
+ * `AddCustomerModal` - modal thêm / sửa hồ sơ khách hàng.
  *
  * <p>Tách riêng khỏi `AdminCustomerVehicles.tsx` để tái sử dụng được cho màn
  * khác (VD: khi tiếp nhận xe gặp khách chưa có hồ sơ).
@@ -40,7 +40,7 @@ export function customerToForm(c: CustomerResponse): CustomerFormState {
 }
 
 export default function AddCustomerModal({
-  /** Khách hàng đang sửa — bỏ trống nghĩa là thêm mới. */
+  /** Khách hàng đang sửa - bỏ trống nghĩa là thêm mới. */
   customer,
   onClose,
   onSaved,
@@ -59,7 +59,7 @@ export default function AddCustomerModal({
   /**
    * Danh sách tài khoản để liên kết với hồ sơ.
    *
-   * <p>Cần authority `USER_READ` — nếu không có thì danh sách rỗng và select
+   * <p>Cần authority `USER_READ` - nếu không có thì danh sách rỗng và select
    * chỉ còn lựa chọn "không liên kết", vẫn dùng được.
    */
   const [users, setUsers] = useState<UserResponse[]>([]);
@@ -174,7 +174,7 @@ export default function AddCustomerModal({
           onChange={(e) => setForm({ ...form, notes: e.target.value })}
         />
 
-        {/* Liên kết tài khoản đăng nhập — đây là thao tác biến tài khoản
+        {/* Liên kết tài khoản đăng nhập - đây là thao tác biến tài khoản
             "chưa liên kết" thành "đã liên kết" trên UI quản trị. */}
         <div>
           <label className="text-sm font-medium text-ink mb-2 block">
@@ -194,7 +194,7 @@ export default function AddCustomerModal({
           </select>
           <p className="text-[11px] text-ink-muted mt-1.5">
             Mỗi tài khoản chỉ được liên kết với một hồ sơ khách hàng. Khách
-            đăng ký mới thường đã có hồ sơ riêng — hãy liên kết đúng tài khoản
+            đăng ký mới thường đã có hồ sơ riêng - hãy liên kết đúng tài khoản
             của khách.
           </p>
         </div>

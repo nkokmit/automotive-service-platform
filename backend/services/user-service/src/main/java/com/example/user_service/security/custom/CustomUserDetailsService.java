@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 /**
  * Nạp user theo "tài khoản đăng nhập".
  *
- * <p>Người dùng có thể đăng nhập bằng <b>username</b> hoặc <b>email</b> — hai giá
+ * <p>Người dùng có thể đăng nhập bằng <b>username</b> hoặc <b>email</b> - hai giá
  * trị này đều là duy nhất trong bảng {@code users}. Vì vậy ta thử theo username
  * trước; nếu không có thì thử theo email.
  *

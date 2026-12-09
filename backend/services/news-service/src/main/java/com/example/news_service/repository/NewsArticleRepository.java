@@ -24,7 +24,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
     boolean existsBySlugIgnoreCaseAndIdNot(String slug, UUID id);
 
     /**
-     * Tìm bài viết công khai theo slug — chỉ trả về bài đang PUBLISHED.
+     * Tìm bài viết công khai theo slug - chỉ trả về bài đang PUBLISHED.
      *
      * <p>Dùng cho endpoint đọc bài của khách (chưa đăng nhập).
      */
@@ -36,7 +36,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
     Optional<NewsArticle> findPublishedBySlug(@Param("slug") String slug);
 
     /**
-     * Tìm bài viết công khai theo id — chỉ trả về bài đang PUBLISHED.
+     * Tìm bài viết công khai theo id - chỉ trả về bài đang PUBLISHED.
      */
     @Query("""
             SELECT a FROM NewsArticle a
@@ -81,7 +81,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
                              Pageable pageable);
 
     /**
-     * Bài viết nổi bật đang publish — dùng cho hero/banner ở trang danh sách.
+     * Bài viết nổi bật đang publish - dùng cho hero/banner ở trang danh sách.
      */
     @Query("""
             SELECT a FROM NewsArticle a
@@ -93,7 +93,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
     Page<NewsArticle> findFeaturedPublished(Pageable pageable);
 
     /**
-     * Bài viết cùng danh mục (trừ bài hiện tại) — dùng cho "bài liên quan".
+     * Bài viết cùng danh mục (trừ bài hiện tại) - dùng cho "bài liên quan".
      */
     @Query("""
             SELECT a FROM NewsArticle a
@@ -108,7 +108,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
                                            Pageable pageable);
 
     /**
-     * Bài viết mới nhất đã publish — dùng cho mục "Tin mới nhất".
+     * Bài viết mới nhất đã publish - dùng cho mục "Tin mới nhất".
      */
     @Query("""
             SELECT a FROM NewsArticle a
@@ -119,7 +119,7 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, UUID> 
     Page<NewsArticle> findLatestPublished(Pageable pageable);
 
     /**
-     * Đếm số bài viết theo trạng thái — dùng cho thống kê ở dashboard admin.
+     * Đếm số bài viết theo trạng thái - dùng cho thống kê ở dashboard admin.
      */
     @Query("SELECT COUNT(a) FROM NewsArticle a WHERE a.status = :status")
     long countByStatus(@Param("status") NewsArticleStatus status);

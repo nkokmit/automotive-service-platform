@@ -1,5 +1,5 @@
 /**
- * ServiceCategoryManager — panel quản lý NHÓM DỊCH VỤ (service categories).
+ * ServiceCategoryManager - panel quản lý NHÓM DỊCH VỤ (service categories).
  *
  * Nguồn dữ liệu: inventory-service
  *  - GET    /api/service-categories         → danh sách nhóm
@@ -44,12 +44,12 @@ export interface ServiceCategoryManagerProps {
   /** Tải lại danh sách nhóm từ server (dùng sau khi xoá/sửa). */
   onReload: () => void | Promise<void>;
   /**
-   * Số dịch vụ theo `categoryId` — dùng để cảnh báo "nhóm còn N dịch vụ,
+   * Số dịch vụ theo `categoryId` - dùng để cảnh báo "nhóm còn N dịch vụ,
    * không xoá được" và để admin biết nhóm nào đang dùng.
    */
   serviceCountByCategoryId?: Record<string, number>;
   /**
-   * Số dịch vụ ĐÃ ẨN theo `categoryId` — chỉ dùng để hiển thị chi tiết
+   * Số dịch vụ ĐÃ ẨN theo `categoryId` - chỉ dùng để hiển thị chi tiết
    * "N dịch vụ (+M ẩn)". Không ảnh hưởng quyền xoá (xoá bị chặn khi tổng
    * số dịch vụ > 0).
    */
@@ -118,11 +118,11 @@ export default function ServiceCategoryManager({
       const count = serviceCountByCategoryId[c.id] ?? 0;
       if (count > 0) {
         // Nhóm chỉ xoá được khi không còn dịch vụ nào (kể cả đã ẩn) vì FK
-        // `fk_services_category` là ON DELETE RESTRICT — dịch vụ đã ẩn vẫn
+        // `fk_services_category` là ON DELETE RESTRICT - dịch vụ đã ẩn vẫn
         // giữ liên kết với nhóm.
         t.error(
           `Nhóm "${c.name}" còn ${count} dịch vụ nên không thể xoá. ` +
-            `Dịch vụ đã ẩn vẫn giữ liên kết với nhóm — hãy xoá dịch vụ ` +
+            `Dịch vụ đã ẩn vẫn giữ liên kết với nhóm - hãy xoá dịch vụ ` +
             `trong nhóm này trước.`,
         );
         return;
@@ -333,7 +333,7 @@ export default function ServiceCategoryManager({
  * Hook tiện ích: đếm số dịch vụ theo `categoryId` (TẤT CẢ, kể cả đã ẩn).
  *
  * <p>Khớp với backend: nhóm chỉ xoá được khi KHÔNG còn dịch vụ nào thuộc nhóm
- * — kể cả dịch vụ đã ẩn. Lý do: dịch vụ bị "xoá" đi thực tế là soft-delete,
+ * - kể cả dịch vụ đã ẩn. Lý do: dịch vụ bị "xoá" đi thực tế là soft-delete,
  * dòng vẫn còn trong bảng `services` và FK `fk_services_category` là
  * `ON DELETE RESTRICT` nên MySQL chặn xoá nhóm.
  */
@@ -352,7 +352,7 @@ export function useServiceCountByCategoryId(
 /**
  * Hook tiện ích: đếm số dịch vụ ĐÃ ẨN theo `categoryId`.
  *
- * <p>Dùng để hiển thị chi tiết "N dịch vụ (+M ẩn)" cho admin — giúp phân biệt
+ * <p>Dùng để hiển thị chi tiết "N dịch vụ (+M ẩn)" cho admin - giúp phân biệt
  * nhóm còn dịch vụ đang hiển thị với nhóm chỉ còn dịch vụ đã ẩn.
  */
 export function useHiddenServiceCountByCategoryId(
