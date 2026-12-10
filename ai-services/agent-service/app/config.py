@@ -104,6 +104,12 @@ class Settings(BaseSettings):
                 return candidate.strip().rstrip("/")
         return "http://localhost:8000"
 
+    # ── Security / JWT Verification (Shared with API Gateway & user-service) ──
+    jwt_secret: Optional[SecretStr] = Field(
+        default=None,
+        description="Base64-encoded HS256 JWT secret (>= 32 decoded bytes) for verifying Admin tokens",
+    )
+
     # ── Server Runtime ────────────────────────────────────────────────────────
     host: str = Field(default="0.0.0.0", description="Server host bind IP")
     port: int = Field(default=8002, ge=1, le=65535, description="Server port")

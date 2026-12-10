@@ -39,6 +39,7 @@ import { useToast } from "./Toast";
 import Avatar from "./Avatar";
 import SearchBox from "./SearchBox";
 import NotificationBell from "./NotificationBell";
+import AdminCopilotWidget from "../modules/admin/AdminCopilotWidget";
 import { hasTokenAuthority } from "../api/session";
 import {
   ASSIGNED_LINE_READ,
@@ -752,6 +753,9 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Trợ lý Điều hành AI — chỉ tự hiển thị cho ROLE_ADMIN và ROLE_MANAGER */}
+      <AdminCopilotWidget />
     </div>
   );
 }
