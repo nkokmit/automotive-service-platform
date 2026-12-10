@@ -1011,7 +1011,7 @@ function FormModal({
       >
         <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
           <h3 className="font-bold text-base">
-            {mode === "add" ? "➕ " : "✏️ "}
+            {mode === "add" ? "" : ""}
             {title}
           </h3>
           <button
@@ -1054,7 +1054,7 @@ function FormModal({
                       }
                       className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none disabled:bg-bgsoft disabled:text-ink-muted"
                     >
-                      <option value="">-- Chọn --</option>
+                      <option value="">Chọn</option>
                       {(dynamicOptions[f.key] ?? f.options)?.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}

@@ -25,6 +25,7 @@ app:
       estimate-pending-approval: ${ESTIMATE_PENDING_APPROVAL_TOPIC:work-order.estimate-pending-approval}
       estimate-approved: ${ESTIMATE_APPROVED_TOPIC:work-order.estimate-approved}
       payment-completed: ${PAYMENT_COMPLETED_TOPIC:billing.payment-completed}
+      work-order-closed: ${WORK_ORDER_CLOSED_TOPIC:work-order-closed}
 
 spring:
   application:

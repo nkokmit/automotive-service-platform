@@ -7,6 +7,7 @@ import { useToast } from "../../components/Toast";
 import { workOrderFeedbackApi } from "../../api/endpoints/workOrder";
 import type { FeedbackEligibleWorkOrderResponse } from "../../api/types";
 import ReviewFormModal, {
+  type ReviewFormData,
   type ReviewFormTarget,
 } from "./ReviewFormModal";
 import StarRating from "./StarRating";
@@ -50,13 +51,11 @@ export default function ReviewsTab() {
       workOrderId: item.workOrderId,
       workOrderCode: item.workOrderCode,
       workOrderCreatedAt: item.workOrderCreatedAt,
+      services: item.services ?? [],
     });
   };
 
-  const handleSubmit = async (data: {
-    rating: number;
-    comment: string | null;
-  }) => {
+  const handleSubmit = async (data: ReviewFormData) => {
     if (!target) return;
     setSubmitting(true);
     setSubmitError(null);

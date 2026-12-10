@@ -469,7 +469,7 @@ export default function AdminRoles() {
           >
             <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
               <h3 className="font-bold text-base">
-                {form.id ? "✏️ Sửa vai trò" : "➕ Thêm vai trò"}
+                {form.id ? "Sửa vai trò" : "Thêm vai trò"}
               </h3>
               <button
                 type="button"

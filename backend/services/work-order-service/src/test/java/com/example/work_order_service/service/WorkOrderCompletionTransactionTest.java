@@ -115,15 +115,15 @@ class WorkOrderCompletionTransactionTest {
         transaction.complete(workOrderId, actorId);
 
         assertEquals(WorkOrderStatus.PENDING_PAYMENT, workOrder.getStatus());
-        verify(workOrderRepository, times(2)).saveAndFlush(workOrder);
+        verify(workOrderRepository, times(1)).saveAndFlush(workOrder);
         verify(partTransaction).releaseOutstandingParts(workOrderId, actorId);
 
         ArgumentCaptor<WorkOrderStatusHistory> historyCaptor =
                 ArgumentCaptor.forClass(WorkOrderStatusHistory.class);
-        verify(historyRepository, times(2)).save(historyCaptor.capture());
-        assertEquals(List.of("COMPLETED", "PENDING_PAYMENT"),
+        verify(historyRepository, times(1)).save(historyCaptor.capture());
+        assertEquals(List.of("PENDING_PAYMENT"),
                 historyCaptor.getAllValues().stream().map(WorkOrderStatusHistory::getStatusTo).toList());
-        assertEquals(List.of("IN_PROGRESS", "COMPLETED"),
+        assertEquals(List.of("IN_PROGRESS"),
                 historyCaptor.getAllValues().stream().map(WorkOrderStatusHistory::getStatusFrom).toList());
 
         ArgumentCaptor<WorkOrderCompletedEvent> eventCaptor =
@@ -182,7 +182,7 @@ class WorkOrderCompletionTransactionTest {
 
     @Test
     void rejectsCompletionOutsideInProgress() {
-        workOrder.setStatus(WorkOrderStatus.COMPLETED);
+        workOrder.setStatus(WorkOrderStatus.PENDING_PAYMENT);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> transaction.complete(workOrderId, actorId));

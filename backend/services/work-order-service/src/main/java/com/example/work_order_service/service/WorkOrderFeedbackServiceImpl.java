@@ -8,6 +8,9 @@ import com.example.work_order_service.dto.response.HomepageReviewSummaryResponse
 import com.example.work_order_service.dto.response.WorkOrderFeedbackResponse;
 import com.example.work_order_service.entity.WorkOrder;
 import com.example.work_order_service.entity.WorkOrderFeedback;
+import com.example.work_order_service.entity.WorkOrderServiceFeedback;
+import com.example.work_order_service.entity.WorkOrderServiceLine;
+import com.example.work_order_service.enums.WorkOrderServiceStatus;
 import com.example.work_order_service.enums.WorkOrderStatus;
 import com.example.work_order_service.exception.ApiException;
 import com.example.work_order_service.exception.ErrorCode;
@@ -16,10 +19,13 @@ import com.example.work_order_service.repository.CompletedServiceLineProjection;
 import com.example.work_order_service.repository.FeedbackAggregateProjection;
 import com.example.work_order_service.repository.WorkOrderFeedbackRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
+import com.example.work_order_service.repository.WorkOrderServiceFeedbackRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -46,6 +52,7 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
 
     private final WorkOrderRepository workOrderRepository;
     private final WorkOrderFeedbackRepository feedbackRepository;
+    private final WorkOrderServiceFeedbackRepository serviceFeedbackRepository;
     private final WorkOrderServiceLineRepository serviceLineRepository;
     private final WorkOrderIntegrationService integrationService;
 
@@ -64,7 +71,16 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
         return new FeedbackEligiblePageResponse(
                 workOrders.getContent().stream()
                         .map(workOrder -> new FeedbackEligibleWorkOrderResponse(
-                                workOrder.getId(), workOrder.getCode(), workOrder.getCreatedAt()))
+                                workOrder.getId(),
+                                workOrder.getCode(),
+                                workOrder.getCreatedAt(),
+                                serviceLineRepository
+                                        .findCompletedLinesByWorkOrderId(workOrder.getId()).stream()
+                                        .map(line -> new FeedbackEligibleWorkOrderResponse.CompletedService(
+                                                line.getServiceLineId(),
+                                                line.getServiceId(),
+                                                line.getSnapshotName()))
+                                        .toList()))
                         .toList(),
                 workOrders.getNumber(),
                 workOrders.getSize(),
@@ -97,6 +113,10 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
         if (comment != null && comment.isEmpty()) {
             comment = null;
         }
+        List<CreateWorkOrderFeedbackRequest.ServiceRating> requestedRatings =
+                request.serviceRatings() == null ? List.of() : request.serviceRatings();
+        Map<UUID, WorkOrderServiceLine> completedLines = loadCompletedLines(workOrderId, requestedRatings);
+
         WorkOrderFeedback feedback = WorkOrderFeedback.builder()
                 .workOrder(workOrder)
                 .customerId(customerId)
@@ -104,10 +124,57 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
                 .comment(comment)
                 .build();
         try {
-            return toResponse(feedbackRepository.saveAndFlush(feedback));
+            WorkOrderFeedback saved = feedbackRepository.saveAndFlush(feedback);
+            List<WorkOrderServiceFeedback> serviceFeedback = requestedRatings.stream()
+                    .map(item -> WorkOrderServiceFeedback.builder()
+                            .feedback(saved)
+                            .serviceLineId(item.serviceLineId())
+                            .serviceId(completedLines.get(item.serviceLineId()).getServiceId())
+                            .rating(item.rating())
+                            .build())
+                    .toList();
+            serviceFeedbackRepository.saveAllAndFlush(serviceFeedback);
+            return toResponse(saved, serviceFeedback, completedLines);
         } catch (DataIntegrityViolationException exception) {
             throw new ApiException(ErrorCode.WORK_ORDER_FEEDBACK_ALREADY_EXISTS);
         }
+    }
+
+    /**
+     * Kiểm tra các dòng dịch vụ khách muốn chấm điểm: phải thuộc đúng phiếu này,
+     * đã hoàn thành, và không bị gửi trùng trong cùng request.
+     */
+    private Map<UUID, WorkOrderServiceLine> loadCompletedLines(
+            UUID workOrderId,
+            List<CreateWorkOrderFeedbackRequest.ServiceRating> requestedRatings
+    ) {
+        if (requestedRatings.isEmpty()) {
+            return Map.of();
+        }
+        Set<UUID> requestedIds = new HashSet<>();
+        for (CreateWorkOrderFeedbackRequest.ServiceRating item : requestedRatings) {
+            if (!requestedIds.add(item.serviceLineId())) {
+                throw new ApiException(ErrorCode.INVALID_REQUEST,
+                        "Mỗi dòng dịch vụ chỉ được chấm điểm một lần");
+            }
+        }
+        Map<UUID, WorkOrderServiceLine> lines = serviceLineRepository
+                .findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId).stream()
+                .collect(Collectors.toMap(WorkOrderServiceLine::getId, line -> line));
+        Map<UUID, WorkOrderServiceLine> completed = new HashMap<>();
+        for (UUID requestedId : requestedIds) {
+            WorkOrderServiceLine line = lines.get(requestedId);
+            if (line == null) {
+                throw new ApiException(ErrorCode.INVALID_REQUEST,
+                        "Dòng dịch vụ không thuộc phiếu sửa chữa này");
+            }
+            if (line.getStatus() != WorkOrderServiceStatus.COMPLETED) {
+                throw new ApiException(ErrorCode.INVALID_REQUEST,
+                        "Chỉ chấm điểm được dịch vụ đã hoàn thành");
+            }
+            completed.put(requestedId, line);
+        }
+        return completed;
     }
 
     @Override
@@ -148,16 +215,34 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
                 loadCompletedServices(recentFeedback);
 
         Map<UUID, String> customerNames = loadCustomerNames(recentFeedback);
+        // Xem theo dịch vụ thì hiển thị điểm của chính dịch vụ đó; điểm tổng
+        // của phiếu có thể khác và không phản ánh dịch vụ đang được xem.
+        Map<UUID, Integer> serviceRatings = serviceId == null
+                ? Map.of()
+                : loadServiceRatings(recentFeedback, serviceId);
         List<HomepageReviewResponse> recentReviews = recentFeedback.stream()
                 .map(feedback -> new HomepageReviewResponse(
                         customerNames.get(feedback.getCustomerId()),
-                        feedback.getRating(),
+                        serviceRatings.getOrDefault(feedback.getId(), feedback.getRating()),
                         feedback.getComment(),
                         feedback.getCreatedAt(),
                         completedServicesByWorkOrder.getOrDefault(
                                 feedback.getWorkOrder().getId(), List.of())))
                 .toList();
         return new HomepageReviewSummaryResponse(averageRating, reviewCount, recentReviews);
+    }
+
+    /** Điểm riêng khách đã chấm cho {@code serviceId}, theo id đánh giá của phiếu. */
+    private Map<UUID, Integer> loadServiceRatings(List<WorkOrderFeedback> feedback, UUID serviceId) {
+        if (feedback.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> feedbackIds = feedback.stream().map(WorkOrderFeedback::getId).toList();
+        return serviceFeedbackRepository
+                .findByFeedback_IdInAndServiceId(feedbackIds, serviceId).stream()
+                .collect(Collectors.toMap(
+                        item -> item.getFeedback().getId(),
+                        WorkOrderServiceFeedback::getRating));
     }
 
     private Map<UUID, String> loadCustomerNames(List<WorkOrderFeedback> feedback) {
@@ -215,12 +300,23 @@ public class WorkOrderFeedbackServiceImpl implements WorkOrderFeedbackService {
         return integrationService.getCustomerByUserId(userId).customerId();
     }
 
-    private WorkOrderFeedbackResponse toResponse(WorkOrderFeedback feedback) {
+    private WorkOrderFeedbackResponse toResponse(
+            WorkOrderFeedback feedback,
+            List<WorkOrderServiceFeedback> serviceFeedback,
+            Map<UUID, WorkOrderServiceLine> completedLines
+    ) {
         return new WorkOrderFeedbackResponse(
                 feedback.getId(),
                 feedback.getWorkOrder().getId(),
                 feedback.getRating(),
                 feedback.getComment(),
-                feedback.getCreatedAt());
+                feedback.getCreatedAt(),
+                serviceFeedback.stream()
+                        .map(item -> new WorkOrderFeedbackResponse.ServiceRatingResponse(
+                                item.getServiceLineId(),
+                                item.getServiceId(),
+                                completedLines.get(item.getServiceLineId()).getSnapshotName(),
+                                item.getRating()))
+                        .toList());
     }
 }

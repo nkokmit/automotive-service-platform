@@ -421,7 +421,7 @@ export function PurchaseOrderEditor({
                           }}
                           className="w-full h-10 px-2.5 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
                         >
-                          <option value="">-- Chọn --</option>
+                          <option value="">Chọn</option>
                           {parts.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name} ({p.sku})

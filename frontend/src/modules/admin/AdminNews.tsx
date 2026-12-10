@@ -651,9 +651,9 @@ export default function AdminNews() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl w-full max-w-3xl my-8"
+            className="bg-white rounded-2xl w-full max-w-3xl flex flex-col max-h-[calc(100dvh-2rem)]"
           >
-            <div className="flex items-center justify-between p-5 border-b border-ink/8">
+            <div className="flex items-center justify-between p-5 border-b border-ink/8 shrink-0">
               <h3 className="font-bold text-base">
                 {editing ? "Sửa bài viết" : "Soạn bài viết mới"}
               </h3>
@@ -666,7 +666,7 @@ export default function AdminNews() {
               </button>
             </div>
 
-            <div className="p-5 space-y-3">
+            <div className="p-5 space-y-3 overflow-y-auto flex-1 min-h-0">
               {formError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                   {formError}
@@ -685,7 +685,7 @@ export default function AdminNews() {
                     }
                     className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
                   >
-                    <option value="">-- Chọn --</option>
+                    <option value="">Chọn</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -820,7 +820,7 @@ export default function AdminNews() {
               </label>
             </div>
 
-            <div className="p-5 border-t border-ink/8 flex gap-2 justify-end">
+            <div className="p-5 border-t border-ink/8 flex gap-2 justify-end shrink-0">
               <Button variant="outline" onClick={closeEditor} disabled={saving}>
                 Huỷ
               </Button>

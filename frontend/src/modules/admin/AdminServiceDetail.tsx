@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { IconArrowLeft, IconRefresh, IconPackage, IconWrench, IconEdit, IconTrash } from "../../components/icons";
+import { IconArrowLeft, IconRefresh, IconWrench, IconEdit, IconTrash } from "../../components/icons";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
+import AdminServiceBom from "./AdminServiceBom";
 import { useToast } from "../../components/Toast";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
@@ -198,7 +199,7 @@ export default function AdminServiceDetail() {
         {(["general","pricing","bom"] as const).map((k) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-2 text-sm font-medium ${tab===k ? "text-primary border-b-2 border-primary" : "text-ink-muted"}`}>
-            {k === "general" ? "Thông tin chung" : k === "pricing" ? "Giá theo xe" : "BOM"}
+            {k === "general" ? "Thông tin chung" : k === "pricing" ? "Giá theo xe" : "Định mức phụ tùng"}
           </button>
         ))}
       </div>
@@ -327,7 +328,7 @@ export default function AdminServiceDetail() {
               {errorQ && <div className="text-sm text-red-600">{errorQ}</div>}
               {quote && (
                 <div className="space-y-2 text-sm">
-                  <div>Giá công: <b>{fmt(quote.unitPrice)}</b> · Thời lượng: <b>{quote.durationMinutes}</b> · Nguồn giá: <b>{quote.pricingSource}</b> · Nguồn BOM: <b>{quote.bomSource}</b></div>
+                  <div>Giá công: <b>{fmt(quote.unitPrice)}</b> · Thời lượng: <b>{quote.durationMinutes}</b> · Nguồn giá: <b>{quote.pricingSource}</b> · Nguồn định mức: <b>{quote.bomSource}</b></div>
                   {quote.bomParts.length > 0 && (
                     <table className="w-full text-sm">
                       <thead><tr className="text-xs text-ink-muted uppercase border-b border-ink/8">
@@ -350,7 +351,7 @@ export default function AdminServiceDetail() {
                     <span>Tổng phụ tùng</span><span>{fmt(partsTotal)}</span>
                   </div>
                   <div className="text-xs text-ink-muted">
-                    Giá và BOM được chọn độc lập theo thứ tự: đúng hãng/dòng xe → toàn bộ hãng → mặc định. Hệ thống chọn cả nhóm BOM phù hợp, không gộp phụ tùng giữa các mức. Giá công chưa gồm tiền phụ tùng.
+                    Giá và định mức phụ tùng được chọn độc lập theo thứ tự: đúng hãng/dòng xe → toàn bộ hãng → mặc định. Hệ thống chọn cả nhóm định mức phù hợp, không gộp phụ tùng giữa các mức. Giá công chưa gồm tiền phụ tùng.
                   </div>
                 </div>
               )}
@@ -360,12 +361,7 @@ export default function AdminServiceDetail() {
       )}
 
       {tab === "bom" && (
-        <div className="space-y-3">
-          <div className="text-sm text-ink-muted">Quản lý BOM tại trang riêng.</div>
-          <Link to={`/admin/services/bom/${serviceId}`} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
-            <IconPackage size={14} /> Mở quản lý định mức phụ tùng
-          </Link>
-        </div>
+        <AdminServiceBom embedded serviceIdOverride={serviceId} />
       )}
     </div>
   );

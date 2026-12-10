@@ -41,8 +41,16 @@ function BomQtyCell({ row, onSave }: { row: ServiceBomResponse; onSave: (quantit
   );
 }
 
-export default function AdminServiceBom() {
-  const { serviceId } = useParams<{ serviceId: string }>();
+interface Props {
+  /** Render inside the service detail page: hide the standalone page chrome. */
+  embedded?: boolean;
+  /** Override the route param when embedded. */
+  serviceIdOverride?: string;
+}
+
+export default function AdminServiceBom({ embedded = false, serviceIdOverride }: Props = {}) {
+  const params = useParams<{ serviceId: string }>();
+  const serviceId = serviceIdOverride ?? params.serviceId;
   const t = useToast();
 
   const [service, setService] = useState<ServiceResponse | null>(null);
@@ -182,19 +190,32 @@ export default function AdminServiceBom() {
 
   return (
     <div className="space-y-4">
-      <Link to="/admin/services" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-primary">
-        <IconArrowLeft size={14} /> Quay lại danh sách dịch vụ
-      </Link>
+      {!embedded && (
+        <Link to="/admin/services" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-primary">
+          <IconArrowLeft size={14} /> Quay lại danh sách dịch vụ
+        </Link>
+      )}
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
-          <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><IconPackage size={20} /></span>
-          Định mức phụ tùng
-        </h1>
+        {embedded ? (
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <span className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><IconPackage size={16} /></span>
+            Định mức phụ tùng
+            <span className="text-xs font-normal text-ink-muted">
+              {loading ? "· Đang tải..." : `· ${bom.length} phụ tùng`}
+            </span>
+          </div>
+        ) : (
+          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+            <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><IconPackage size={20} /></span>
+            Định mức phụ tùng
+          </h1>
+        )}
         <p className="text-sm text-ink-muted mt-1">
           {loading ? "Đang tải..." : `${service?.name ?? "Dịch vụ"} · ${bom.length} phụ tùng trong định mức`}
         </p>
         <p className="text-xs text-ink-muted mt-1">
-          BOM áp dụng theo cả nhóm: đúng hãng/dòng xe → toàn bộ hãng → mặc định (ALL/ALL). Xem chi tiết tại <Link to={`/admin/services/${serviceId}`} className="text-primary underline">trang chi tiết dịch vụ</Link>.
+          Áp dụng theo cả nhóm: đúng hãng/dòng xe → toàn bộ hãng → mặc định (ALL/ALL).
+          {!embedded && <> Xem chi tiết tại <Link to={`/admin/services/${serviceId}`} className="text-primary underline">trang chi tiết dịch vụ</Link>.</>}
         </p>
       </div>
 
@@ -209,11 +230,11 @@ export default function AdminServiceBom() {
         <Card hover={false}>
           <div className="p-4">
             <div className="text-sm font-semibold mb-3">Thêm phụ tùng</div>
-            <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_2fr_auto] gap-3 items-end">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+              <div className="sm:col-span-2 lg:col-span-4 min-w-0">
                 <label className="text-xs text-ink-muted mb-1 block">Phụ tùng</label>
                 <select value={partId} onChange={(e) => setPartId(e.target.value)}
-                  className="w-full h-10 px-2.5 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none">
+                  className="w-full h-11 px-2.5 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none truncate">
                   <option value="">-- Chọn phụ tùng --</option>
                   {parts.map((p) => (
                     <option key={p.id} value={p.id} disabled={usedPartIds.has(p.id)}>
@@ -222,23 +243,25 @@ export default function AdminServiceBom() {
                   ))}
                 </select>
               </div>
-              <div>
+              <div className="lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">Hãng (ALL nếu trống)</label>
                 <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="TOYOTA" />
               </div>
-              <div>
+              <div className="lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">Dòng (ALL nếu trống)</label>
                 <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="VIOS" />
               </div>
-              <div>
+              <div className="lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">SL mặc định</label>
-                <Input type="number" value={String(quantity)} onChange={(e) => setQuantity(Number(e.target.value))} />
+                <Input type="number" min={1} value={String(quantity)} onChange={(e) => setQuantity(Number(e.target.value))} />
               </div>
-              <div>
+              <div className="sm:col-span-2 lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">Ghi chú</label>
-                <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: bắt buộc dùng loại chính hãng" />
+                <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: chính hãng" />
               </div>
-              <Button onClick={() => void handleAdd()} disabled={busy}><IconPlus size={14} /> Thêm</Button>
+              <div className="sm:col-span-2 lg:col-span-12 flex justify-end">
+                <Button onClick={() => void handleAdd()} disabled={busy}><IconPlus size={14} /> Thêm</Button>
+              </div>
             </div>
           </div>
         </Card>
@@ -277,10 +300,10 @@ export default function AdminServiceBom() {
               <tbody>
                 {filtered.map((row) => (
                   <tr key={row.id} className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors">
-                    <td className="px-4 py-3 font-medium">{row.partName}</td>
-                    <td className="px-4 py-3 text-xs text-ink-muted">{row.partSku}</td>
-                    <td className="px-4 py-3">{norm(row.brand)}</td>
-                    <td className="px-4 py-3">{norm(row.model)}</td>
+                    <td className="px-4 py-3 font-medium min-w-[180px] max-w-[280px]">{row.partName}</td>
+                    <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">{row.partSku}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{norm(row.brand)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{norm(row.model)}</td>
                     <td className="px-4 py-3 text-center">
                       {canWrite ? <BomQtyCell row={row} onSave={(qty) => void handleUpdateQty(row, qty)} /> : <Badge tone="default">{row.default_quantity}</Badge>}
                     </td>
@@ -290,19 +313,21 @@ export default function AdminServiceBom() {
                       ) : (row.note || "-")}
                     </td>
                     {canWrite && (
-                      <td className="px-4 py-3 text-right space-x-2">
+                      <td className="px-4 py-3 text-right">
                         {editingId === row.id ? (
-                          <>
-                            <Input className="inline-block w-20" value={editBrand} onChange={(e) => setEditBrand(e.target.value)} placeholder="brand" />
-                            <Input className="inline-block w-20" value={editModel} onChange={(e) => setEditModel(e.target.value)} placeholder="model" />
+                          <div className="flex items-center justify-end gap-2 flex-wrap">
+                            <input value={editBrand} onChange={(e) => setEditBrand(e.target.value)} placeholder="Hãng"
+                              className="w-24 h-9 px-2 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none" />
+                            <input value={editModel} onChange={(e) => setEditModel(e.target.value)} placeholder="Dòng"
+                              className="w-24 h-9 px-2 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none" />
                             <Button size="sm" onClick={() => void handleSaveEdit(row)}><IconCheck size={12} /></Button>
                             <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Hủy</Button>
-                          </>
+                          </div>
                         ) : (
-                          <>
+                          <div className="flex items-center justify-end gap-1">
                             <Button size="sm" variant="outline" onClick={() => { setEditingId(row.id); setEditNote(row.note || ""); setEditBrand(norm(row.brand)); setEditModel(norm(row.model)); }}>Sửa</Button>
                             <button onClick={() => void handleDelete(row)} className="p-1.5 rounded-md hover:bg-red-50 text-ink-muted hover:text-red-500" title="Gỡ khỏi định mức"><IconTrash size={15} /></button>
-                          </>
+                          </div>
                         )}
                       </td>
                     )}

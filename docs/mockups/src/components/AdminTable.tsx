@@ -441,7 +441,7 @@ function FormModal({
       >
         <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
           <h3 className="font-bold text-base">
-            {mode === "add" ? "➕ " : "✏️ "}
+            
             {title}
           </h3>
           <button
@@ -473,7 +473,7 @@ function FormModal({
                   onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                   className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
                 >
-                  <option value="">-- Chọn --</option>
+                  <option value="">Chọn</option>
                   {f.options?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}

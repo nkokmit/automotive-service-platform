@@ -115,20 +115,18 @@ public class WorkOrderCompletionTransaction {
         }
 
         Instant completedAt = Instant.now();
-        workOrder.setStatus(WorkOrderStatus.COMPLETED);
-        workOrderRepository.saveAndFlush(workOrder);
-        historyRepository.save(statusHistory(
-                workOrder, WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.COMPLETED, changedBy,
-                force ? "Work Order repair completed on behalf of technician"
-                        : "Work Order repair completed"));
-
-        partTransaction.releaseOutstandingParts(workOrderId, changedBy);
-
+        // Đi thẳng sang PENDING_PAYMENT: COMPLETED từng được ghi ở đây rồi bị ghi
+        // đè ngay sau đó trong cùng transaction, nên người dùng không bao giờ thấy
+        // nó và lịch sử có 2 dòng cùng thời điểm. "Sửa xong" và "chờ thu tiền" là
+        // cùng một mốc nghiệp vụ.
         workOrder.setStatus(WorkOrderStatus.PENDING_PAYMENT);
         workOrderRepository.saveAndFlush(workOrder);
         historyRepository.save(statusHistory(
-                workOrder, WorkOrderStatus.COMPLETED, WorkOrderStatus.PENDING_PAYMENT, changedBy,
-                "Work Order ready for billing"));
+                workOrder, WorkOrderStatus.IN_PROGRESS, WorkOrderStatus.PENDING_PAYMENT, changedBy,
+                force ? "Work Order repair completed on behalf of technician; ready for billing"
+                        : "Work Order repair completed; ready for billing"));
+
+        partTransaction.releaseOutstandingParts(workOrderId, changedBy);
 
         List<WorkOrderCompletedServiceItem> completedServices = serviceLines.stream()
                 .filter(line -> line.getStatus() == WorkOrderServiceStatus.COMPLETED)

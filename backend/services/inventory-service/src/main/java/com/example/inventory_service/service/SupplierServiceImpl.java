@@ -87,7 +87,7 @@ public class SupplierServiceImpl implements SupplierService {
         Supplier supplier = findSupplier(id);
         if (supplierRepository.countPurchaseOrdersBySupplierId(id) > 0) {
             throw new ApiException(ErrorCode.SUPPLIER_IN_USE,
-                    "Nhà cung cấp đã có đơn nhập hàng; hãy đặt isActive=false thay vì xóa");
+                    "Nhà cung cấp đã có đơn nhập hàng, không thể xóa");
         }
         supplier.setIsActive(Boolean.FALSE);
         supplierRepository.save(supplier);

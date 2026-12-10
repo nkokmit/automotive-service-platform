@@ -72,7 +72,9 @@ const STATUS_LABEL: Record<WorkOrderStatus, string> = {
   IN_PROGRESS: "Đang sửa",
   COMPLETED: "Hoàn thành",
   PENDING_PAYMENT: "Chờ thanh toán",
-  CLOSED: "Đã đóng",
+  // CLOSED = đã thanh toán xong. Đây là trạng thái "hoàn thành" thực sự của
+  // phiếu, nên nhãn nói rõ điều đó thay vì chỉ "Đã đóng".
+  CLOSED: "Hoàn thành - Đã thanh toán",
   CANCELED: "Đã huỷ",
 };
 

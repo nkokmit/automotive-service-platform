@@ -170,7 +170,12 @@ export default function CategoryServiceList({
         </div>
       ) : (
         <div className="divide-y divide-ink/5 max-h-[420px] overflow-y-auto">
-          {services.map((s) => {
+          {[...services]
+            .sort(
+              (a, b) =>
+                Number(a.isActive === false) - Number(b.isActive === false),
+            )
+            .map((s) => {
             const isHidden = s.isActive === false;
             return (
               <div

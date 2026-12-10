@@ -817,14 +817,22 @@ export interface WorkOrderBookingServiceSummary {
 /**
  * Khớp `FeedbackEligibleWorkOrderResponse.java`.
  *
- * Chỉ có `workOrderId` + `workOrderCode` - thiếu thông tin xe/dịch vụ. Xem
- * `WorkOrderFeedbackServiceImpl#getEligibleWorkOrders`.
+ * `services` là các dòng dịch vụ đã hoàn thành trong phiếu, để khách chấm điểm
+ * riêng từng dịch vụ; rỗng với phiếu chỉ có phụ tùng.
  */
 export interface FeedbackEligibleWorkOrderResponse {
   workOrderId: string;
   workOrderCode: string;
   /** ISO-8601 - ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
   workOrderCreatedAt: string;
+  services: FeedbackEligibleService[];
+}
+
+/** Một dòng dịch vụ đã hoàn thành, dùng làm lựa chọn khi chấm điểm riêng. */
+export interface FeedbackEligibleService {
+  serviceLineId: string;
+  serviceId: string;
+  serviceName: string;
 }
 
 /** Khớp `FeedbackEligiblePageResponse.java` - phân trang 0-based. */
@@ -840,9 +848,20 @@ export interface FeedbackEligiblePageResponse {
 export interface WorkOrderFeedbackResponse {
   id: string;
   workOrderId: string;
+  /** Điểm TỔNG của cả phiếu. */
   rating: number;
   comment: string | null;
   createdAt: string;
+  /** Điểm riêng theo từng dịch vụ (rỗng nếu khách chỉ chấm tổng). */
+  serviceRatings: ServiceRatingResponse[];
+}
+
+/** Điểm khách đã chấm cho một dòng dịch vụ. */
+export interface ServiceRatingResponse {
+  serviceLineId: string;
+  serviceId: string;
+  serviceName: string;
+  rating: number;
 }
 
 /** Khớp `HomepageReviewResponse.java` - một đánh giá trong tổng hợp trang chủ. */

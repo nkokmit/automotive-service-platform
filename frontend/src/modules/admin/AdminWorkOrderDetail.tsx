@@ -71,7 +71,8 @@ export const WO_STATUS_LABEL: Record<WorkOrderStatus, string> = {
   IN_PROGRESS: "Đang sửa",
   COMPLETED: "Hoàn thành",
   PENDING_PAYMENT: "Chờ thanh toán",
-  CLOSED: "Đã đóng",
+  // CLOSED = đã thanh toán xong - trạng thái "hoàn thành" thực sự của phiếu.
+  CLOSED: "Hoàn thành - Đã thanh toán",
   CANCELED: "Đã huỷ",
 };
 
@@ -1638,7 +1639,7 @@ function ServiceLineOps({
                         onBlur={() => setAssignFor(null)}
                         className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
                       >
-                        <option value="">-- chọn --</option>
+                        <option value="">Chọn</option>
                         {free.length > 0 && (
                           <optgroup label="Đang rảnh">
                             {free.map((o) => (

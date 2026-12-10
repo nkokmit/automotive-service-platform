@@ -224,6 +224,18 @@ export default function AdminServices() {
     void load();
   }, [load]);
 
+  /**
+   * Dịch vụ đang hoạt động xếp trước, dịch vụ đã ẩn dồn xuống cuối bảng.
+   *
+   * <p>Giữ nguyên thứ tự tên trong từng nhóm (partition ổn định) để danh sách
+   * không nhảy lung tung mỗi lần bật/ẩn một dòng.
+   */
+  const sortedServices = useMemo(() => {
+    const active = services.filter((s) => s.isActive !== false);
+    const hidden = services.filter((s) => s.isActive === false);
+    return [...active, ...hidden];
+  }, [services]);
+
   /** Số dịch vụ của từng nhóm - để cảnh báo khi xoá nhóm còn dịch vụ. */
   const serviceCountByCategoryId = useServiceCountByCategoryId(services);
 
@@ -442,7 +454,7 @@ export default function AdminServices() {
             : `${services.length} dịch vụ đang được cung cấp`
         }
         icon={<IconWrench size={20} />}
-        data={services}
+        data={sortedServices}
         onRowsChange={setServices}
         columns={columns}
         searchKey="name"

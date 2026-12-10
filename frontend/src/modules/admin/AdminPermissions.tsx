@@ -419,7 +419,7 @@ export default function AdminPermissions() {
           >
             <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
               <h3 className="font-bold text-base">
-                {form.id ? "✏️ Sửa quyền" : "➕ Thêm quyền"}
+                {form.id ? "Sửa quyền" : "Thêm quyền"}
               </h3>
               <button
                 type="button"

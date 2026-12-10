@@ -47,7 +47,10 @@ public class WorkOrderPartTransaction {
     public void releaseOutstandingParts(UUID workOrderId, UUID actorId) {
         WorkOrder workOrder = workOrderRepository.findByIdForUpdate(workOrderId)
                 .orElseThrow(() -> new ApiException(ErrorCode.WORK_ORDER_NOT_FOUND));
-        if (workOrder.getStatus() != WorkOrderStatus.COMPLETED
+        // PENDING_PAYMENT là trạng thái ngay sau khi sửa xong (COMPLETED không còn
+        // được lưu), CLOSED để lần gọi lặp lại không hỏng sau khi đã thanh toán.
+        if (workOrder.getStatus() != WorkOrderStatus.PENDING_PAYMENT
+                && workOrder.getStatus() != WorkOrderStatus.CLOSED
                 && workOrder.getStatus() != WorkOrderStatus.CANCELED) {
             throw new ApiException(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION,
                     "Chỉ có thể tự động giải phóng phụ tùng khi Work Order đã kết thúc");

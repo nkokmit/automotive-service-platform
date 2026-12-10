@@ -578,16 +578,6 @@ export default function AdminBookings() {
                               Nhận xe
                             </Button>
                           )}
-                          {b.status === "CHECKED_IN" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busyId === b.id}
-                              onClick={() => void handleStatus(b, "FULFILLED")}
-                            >
-                              Hoàn thành
-                            </Button>
-                          )}
                           {b.status === "CONFIRMED" && (
                             <Button
                               size="sm"

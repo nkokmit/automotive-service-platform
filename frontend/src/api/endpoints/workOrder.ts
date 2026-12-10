@@ -441,10 +441,22 @@ export const workOrderPartApi = {
 // khách đánh giá đúng phiếu của mình.
 
 export interface CreateWorkOrderFeedbackRequest {
-  /** 1..5. */
+  /** 1..5 - điểm tổng của cả phiếu. */
   rating: number;
   /** Tối đa 1000 ký tự. */
   comment?: string | null;
+  /**
+   * Điểm riêng từng dịch vụ (tuỳ chọn). Chỉ chấm được dòng dịch vụ đã hoàn
+   * thành thuộc đúng phiếu này; mỗi dòng tối đa một lần.
+   */
+  serviceRatings?: ServiceRatingInput[] | null;
+}
+
+/** Một dòng dịch vụ khách muốn chấm điểm riêng. */
+export interface ServiceRatingInput {
+  serviceLineId: string;
+  /** 1..5. */
+  rating: number;
 }
 
 export const workOrderFeedbackApi = {

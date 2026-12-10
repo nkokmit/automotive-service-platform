@@ -179,7 +179,13 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
                 Instant.now(clock)));
     }
 
-    /** Chỉ cho phép NO_SHOW (CONFIRMED, đã quá giờ hẹn) và FULFILLED (CHECKED_IN). */
+    /**
+     * Chỉ cho phép NO_SHOW (CONFIRMED, đã quá giờ hẹn).
+     *
+     * <p>FULFILLED không còn đặt được từ đây: lịch hẹn chỉ đóng khi phiếu sửa
+     * chữa đã thanh toán xong (WorkOrderClosedEvent -> BookingFulfillmentService),
+     * nếu không thì nút "Hoàn thành" sẽ nhả sức chứa trong khi xe còn đang sửa.
+     */
     @Override
     @Transactional
     public StaffBookingResponse updateStatus(UUID bookingId, BookingStatus target, String reason, UUID staffUserId) {
@@ -199,11 +205,8 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
                             "Chỉ ghi nhận no-show sau thời điểm hẹn");
                 }
             }
-            case FULFILLED -> {
-                if (current != BookingStatus.CHECKED_IN) {
-                    throw invalid(current, target);
-                }
-            }
+            case FULFILLED -> throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
+                    "Lịch hẹn tự đóng khi phiếu sửa chữa hoàn tất thanh toán, không đặt trực tiếp");
             case CANCELLED -> throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
                     "Dùng endpoint hủy lịch hẹn để chuyển sang CANCELLED");
             default -> throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,

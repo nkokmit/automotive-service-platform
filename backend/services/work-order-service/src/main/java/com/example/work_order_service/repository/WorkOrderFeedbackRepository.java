@@ -25,27 +25,26 @@ public interface WorkOrderFeedbackRepository extends JpaRepository<WorkOrderFeed
             """)
     FeedbackAggregateProjection summarize();
 
+    /**
+     * Điểm trung bình của MỘT dịch vụ - chỉ tính các dòng chấm điểm riêng.
+     *
+     * <p>Trước đây query này cộng điểm TỔNG của phiếu cho mọi dịch vụ có mặt
+     * trong phiếu, nên một khách chê dịch vụ A làm giảm điểm dịch vụ B. Giờ chỉ
+     * tính {@code WorkOrderServiceFeedback} của đúng {@code serviceId} đó; khách
+     * không chấm riêng thì dịch vụ không có điểm, thay vì bị gán điểm chung.
+     */
     @Query("""
-            select sum(feedback.rating) as ratingSum, count(feedback) as reviewCount
-            from WorkOrderFeedback feedback
-            where exists (
-                select line.id from WorkOrderServiceLine line
-                where line.estimate.workOrder = feedback.workOrder
-                  and line.serviceId = :serviceId
-                  and line.status = com.example.work_order_service.enums.WorkOrderServiceStatus.COMPLETED
-            )
+            select sum(serviceFeedback.rating) as ratingSum,
+                   count(serviceFeedback) as reviewCount
+            from WorkOrderServiceFeedback serviceFeedback
+            where serviceFeedback.serviceId = :serviceId
             """)
     FeedbackAggregateProjection summarizeByServiceId(@Param("serviceId") UUID serviceId);
 
     @Query("""
-            select feedback from WorkOrderFeedback feedback
-            where exists (
-                select line.id from WorkOrderServiceLine line
-                where line.estimate.workOrder = feedback.workOrder
-                  and line.serviceId = :serviceId
-                  and line.status = com.example.work_order_service.enums.WorkOrderServiceStatus.COMPLETED
-            )
-            order by feedback.createdAt desc, feedback.id desc
+            select serviceFeedback.feedback from WorkOrderServiceFeedback serviceFeedback
+            where serviceFeedback.serviceId = :serviceId
+            order by serviceFeedback.feedback.createdAt desc, serviceFeedback.feedback.id desc
             """)
     Page<WorkOrderFeedback> findByCompletedServiceId(@Param("serviceId") UUID serviceId, Pageable pageable);
 
