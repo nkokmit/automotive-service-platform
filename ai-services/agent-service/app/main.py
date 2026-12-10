@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.dependencies import get_engine, get_qdrant
+from app.routers.admin_chat import router as admin_chat_router
 from app.routers.chat import router as chat_router
 from app.routers.customer_vehicles import router as customer_vehicles_router
 from app.seed import ensure_mysql_seeded, ensure_qdrant_seeded
@@ -58,6 +59,7 @@ app.add_middleware(
 )
 
 app.include_router(chat_router)
+app.include_router(admin_chat_router)
 app.include_router(customer_vehicles_router)
 
 
