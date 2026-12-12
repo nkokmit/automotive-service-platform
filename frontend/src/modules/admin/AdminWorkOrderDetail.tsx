@@ -1775,12 +1775,7 @@ function AddServiceToEstimate({
                       />
                     </label>
                   </div>
-                  <p className="text-[10px] text-ink-muted">
-                    Lưu vào catalog dịch vụ nên các phiếu sau của cùng xe dùng
-                    lại được - khác với "giá thoả thuận" bên dưới (chỉ áp cho
-                    phiếu này). Định mức phụ tùng cũng được nạp lại theo tầng
-                    giá mới, hãy kiểm tra lại danh sách phụ tùng trước khi thêm.
-                  </p>
+                  
                   <Button
                     size="sm"
                     variant="outline"

@@ -4,6 +4,7 @@ import com.example.booking_service.capacity.BookingRescheduleContext;
 import com.example.booking_service.capacity.CapacityCheckResult;
 import com.example.booking_service.capacity.ServiceSlot;
 import com.example.booking_service.capacity.SupplyInterval;
+import com.example.booking_service.common.LicensePlateNormalizer;
 import com.example.booking_service.dto.request.BookingCreateRequest;
 import com.example.booking_service.dto.response.BookingResponse;
 import com.example.booking_service.entity.Booking;
@@ -83,7 +84,7 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
 
         Booking booking = Booking.builder()
                 .customerId(customerId)
-                .licensePlateSnapshot(request.licensePlate().strip())
+                .licensePlateSnapshot(LicensePlateNormalizer.normalize(request.licensePlate()))
                 .startAt(capacity.requestStart())
                 .endAt(capacity.requestEnd())
                 .status(BookingStatus.CONFIRMED)

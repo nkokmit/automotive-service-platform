@@ -1,5 +1,6 @@
 package com.example.customer_vehicle_service.service;
 
+import com.example.customer_vehicle_service.common.VehicleDataNormalizer;
 import com.example.customer_vehicle_service.dto.request.VehicleCreateRequest;
 import com.example.customer_vehicle_service.dto.request.VehicleUpdateRequest;
 import com.example.customer_vehicle_service.dto.response.PageResponse;
@@ -20,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -95,8 +95,8 @@ public class VehicleServiceImpl implements VehicleService {
         Vehicle vehicle = Vehicle.builder()
                 .licensePlate(normalizeLicensePlate(request.licensePlate()))
                 .vin(vin)
-                .make(request.make().trim())
-                .model(request.model().trim())
+                .make(normalizeVehicleName(request.make()))
+                .model(normalizeVehicleName(request.model()))
                 .modelYear(request.modelYear())
                 .trim(request.trim())
                 .color(request.color())
@@ -131,10 +131,10 @@ public class VehicleServiceImpl implements VehicleService {
             vehicle.setLicensePlate(normalizeLicensePlate(request.licensePlate()));
         }
         if (request.make() != null) {
-            vehicle.setMake(request.make().trim());
+            vehicle.setMake(normalizeVehicleName(request.make()));
         }
         if (request.model() != null) {
-            vehicle.setModel(request.model().trim());
+            vehicle.setModel(normalizeVehicleName(request.model()));
         }
         if (request.modelYear() != null) {
             vehicle.setModelYear(request.modelYear());
@@ -199,21 +199,38 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     /**
-     * Chuẩn hoá biển số: bỏ khoảng trắng thừa và đưa về chữ hoa để so khớp không
-     * phân biệt hoa thường.
+     * Chuẩn hoá biển số theo quy ước chung ({@code 30A-12345}).
      *
-     * <p>Cố ý không chuẩn hoá sâu hơn (bỏ dấu gạch, khoảng trắng bên trong) vì biển
-     * số là mã do người dùng nhập - sửa định dạng có thể khớp sai với dữ liệu đã lưu.
+     * <p>Uỷ quyền cho {@link VehicleDataNormalizer} để backend và frontend ra
+     * cùng kết quả: gõ {@code 30a123.45}, {@code 30a 12345} hay
+     * {@code 30A-123.45} đều lưu thành {@code 30A-12345}. Nhờ vậy hai hồ sơ
+     * của cùng một xe không còn bị tách thành 2 bản ghi do khác định dạng.
+     *
+     * <p>Biển không khớp cấu trúc dân sự (ngoại giao, tạm) vẫn được giữ lại -
+     * normalizer chỉ uppercase, không ném lỗi.
      */
     private String normalizeLicensePlate(String licensePlate) {
         if (licensePlate == null || licensePlate.isBlank()) {
             return null;
         }
-        return licensePlate.trim().toUpperCase(Locale.ROOT);
+        return VehicleDataNormalizer.normalizeLicensePlate(licensePlate);
     }
 
     /**
-     * Chuẩn hoá VIN: bỏ khoảng trắng thừa và đưa về chữ hoa. Chuẩn hoá trước khi so
+     * Chuẩn hoá hãng xe / dòng xe về Title Case ({@code toyota} → {@code Toyota}).
+     *
+     * <p>Trước đây chỉ {@code trim()} nên "Toyota", "toyota", "TOYOTA" là ba giá
+     * trị khác nhau - bộ lọc và tìm kiếm theo hãng bị sót.
+     */
+    private String normalizeVehicleName(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return VehicleDataNormalizer.normalizeVehicleName(value);
+    }
+
+    /**
+     * Chuẩn hoá VIN: bỏ mọi khoảng trắng và đưa về chữ hoa. Chuẩn hoá trước khi so
      * khớp là cần thiết vì nếu để nguyên {@code "ABC..."} với {@code "abc..."} thì
      * check ở service có thể bỏ sót và va lỗi constraint ở DB.
      */
@@ -221,7 +238,7 @@ public class VehicleServiceImpl implements VehicleService {
         if (vin == null || vin.isBlank()) {
             return null;
         }
-        return vin.trim().toUpperCase(Locale.ROOT);
+        return VehicleDataNormalizer.normalizeVin(vin);
     }
 
     /**

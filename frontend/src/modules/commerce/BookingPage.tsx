@@ -35,6 +35,7 @@ import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { bookingApi } from "../../api/endpoints/booking";
 import type { AvailabilitySlotResponse } from "../../api/types";
 import { isUuid } from "../../utils/uuid";
+import { normalizeLicensePlate } from "../../utils/vehicleData";
 
 const formatVND = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
@@ -148,7 +149,7 @@ export default function BookingPage() {
         // Khách được lấy từ access token - không gửi customerId.
         serviceIds,
         startAt: selectedSlot,
-        licensePlate: licensePlate.trim(),
+        licensePlate: normalizeLicensePlate(licensePlate),
         customerNote: customerNote.trim() || undefined,
       });
       setShowConfirm(false);
@@ -401,9 +402,13 @@ export default function BookingPage() {
                     type="text"
                     value={licensePlate}
                     onChange={(e) => setLicensePlate(e.target.value)}
-                    placeholder="VD: 30A-123.45"
+                    onBlur={() => setLicensePlate((v) => normalizeLicensePlate(v))}
+                    placeholder="VD: 30A-12345 hoặc 30a12345"
                     className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
                   />
+                  <p className="text-xs text-ink-muted mt-1">
+                    Hệ thống tự chuẩn hoá về dạng 30A-12345
+                  </p>
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1.5 block">

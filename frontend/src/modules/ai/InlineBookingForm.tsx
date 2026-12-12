@@ -10,6 +10,7 @@ import Button from "../../components/Button";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { bookingApi } from "../../api/endpoints/booking";
 import { useAuth } from "../../data/authStore";
+import { normalizeLicensePlate } from "../../utils/vehicleData";
 import type {
   AvailabilitySlotResponse,
   BookingResponse,
@@ -198,7 +199,7 @@ export default function InlineBookingForm({
       setSubmitError("Vui lòng chọn một khung giờ còn trống.");
       return;
     }
-    const cleanPlate = licensePlate.trim().toUpperCase();
+    const cleanPlate = normalizeLicensePlate(licensePlate);
     if (!cleanPlate) {
       setSubmitError("Vui lòng nhập biển số xe (VD: 51H-123.45).");
       return;

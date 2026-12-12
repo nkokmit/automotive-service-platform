@@ -33,6 +33,7 @@ import type {
 import { useAuth } from "../../data/authStore";
 import { useBookingCart } from "../../data/bookingCart";
 import { isUuid } from "../../utils/uuid";
+import { normalizeLicensePlate } from "../../utils/vehicleData";
 import { workOrderFeedbackApi } from "../../api/endpoints/workOrder";
 import type { HomepageReviewSummaryResponse } from "../../api/types";
 
@@ -370,7 +371,7 @@ export default function ServiceDetail() {
         startAt: selectedSlot,
         // Trang này đặt 1 dịch vụ - giỏ nhiều dịch vụ dùng trang `/booking`.
         serviceIds: selectedServiceIds,
-        licensePlate: licensePlate.trim(),
+        licensePlate: normalizeLicensePlate(licensePlate),
         customerNote: customerNote.trim() || undefined,
       });
       setShowConfirm(false);
@@ -882,7 +883,10 @@ export default function ServiceDetail() {
                   type="text"
                   value={licensePlate}
                   onChange={(e) => setLicensePlate(e.target.value)}
-                  placeholder="Biển số xe (VD: 30A-123.45)"
+                  onBlur={() =>
+                    setLicensePlate((v) => normalizeLicensePlate(v))
+                  }
+                  placeholder="Biển số xe (VD: 30A-12345 hoặc 30a12345)"
                   className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
                 />
                 <input

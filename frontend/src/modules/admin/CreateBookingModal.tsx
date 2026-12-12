@@ -29,6 +29,7 @@ import { bookingApi, staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import AddCustomerModal from "./AddCustomerModal";
+import { normalizeLicensePlate } from "../../utils/vehicleData";
 import type {
   BookingSource,
   CustomerResponse,
@@ -257,7 +258,7 @@ export default function CreateBookingModal({
         source,
         startAt: toInstant(startAt),
         serviceIds,
-        licensePlate: licensePlate.trim().toUpperCase(),
+        licensePlate: normalizeLicensePlate(licensePlate),
         customerId,
         customerNote: note.trim() || undefined,
       });
@@ -387,9 +388,11 @@ export default function CreateBookingModal({
           <div>
             <Input
               label="Biển số xe *"
-              placeholder="VD: 51K-888.99"
+              placeholder="VD: 51K-888.99 hoặc 51k88899"
               value={licensePlate}
               onChange={(e) => setLicensePlate(e.target.value)}
+              onBlur={() => setLicensePlate((p) => normalizeLicensePlate(p))}
+              hint="Tự chuẩn hoá về dạng 51K-88899"
             />
             {vehicles.length > 0 && (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
