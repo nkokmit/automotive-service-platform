@@ -6,6 +6,7 @@ import Card from "../../components/Card";
 import Input from "../../components/Input";
 import AdminServiceBom from "./AdminServiceBom";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
 import type { ServiceResponse, ServiceVehiclePricingResponse, ServiceQuoteResponse } from "../../api/types";
@@ -180,6 +181,9 @@ export default function AdminServiceDetail() {
 
   const fmt = (n: number) => new Intl.NumberFormat("vi-VN").format(n);
 
+  // Phân trang phía client: 10 dòng giá theo xe/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(pricings);
+
   return (
     <div className="space-y-4">
       <Link to="/admin/services" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-primary">
@@ -285,7 +289,7 @@ export default function AdminServiceDetail() {
                     {canWrite && <th className="px-4 py-3 text-right">Hành động</th>}
                   </tr></thead>
                   <tbody>
-                    {pricings.map((p) => (
+                    {paged.map((p) => (
                       <tr key={p.id} className="border-b border-ink/5">
                         <td className="px-4 py-3">{p.brand}</td>
                         <td className="px-4 py-3">{p.model}</td>
@@ -307,6 +311,13 @@ export default function AdminServiceDetail() {
                 </table>
               </div>
             }
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              totalItems={total}
+              onPageChange={setPage}
+              itemLabel="bảng giá xe"
+            />
           </Card>
 
           {/* Quote preview */}

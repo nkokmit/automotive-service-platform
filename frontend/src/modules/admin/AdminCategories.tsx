@@ -33,6 +33,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
 import type { CategoryResponse } from "../../api/types";
@@ -198,6 +199,9 @@ export default function AdminCategories() {
     [canWritePart, canWriteService],
   );
 
+  // Phân trang phía client - nhóm ít nên giữ nguyên danh sách, chỉ cắt khi hiển thị.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(items);
+
   return (
     <div className="space-y-4">
       {error && (
@@ -271,7 +275,7 @@ export default function AdminCategories() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((c) => (
+                {paged.map((c) => (
                   <tr
                     key={c.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -312,6 +316,13 @@ export default function AdminCategories() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="nhóm"
+        />
       </Card>
 
       {/* Modal tạo / sửa nhóm */}

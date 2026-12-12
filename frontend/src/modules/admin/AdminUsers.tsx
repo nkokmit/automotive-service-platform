@@ -15,6 +15,7 @@ import Badge from "../../components/Badge";
 import Avatar from "../../components/Avatar";
 import Button from "../../components/Button";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { adminUserApi } from "../../api/endpoints/user";
 import { roleApi, userRoleApi } from "../../api/endpoints/rbac";
@@ -231,6 +232,11 @@ export default function AdminUsers() {
     });
   }, [activeRole, search, users]);
 
+  // Phân trang phía client: 10 dòng/trang, reset về trang 1 khi đổi bộ lọc.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeRole}|${search}`,
+  });
+
   // Stats
   const stats = useMemo(() => {
     return {
@@ -391,7 +397,7 @@ export default function AdminUsers() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((u) => (
+                {paged.map((u) => (
                   <tr
                     key={u.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -497,9 +503,13 @@ export default function AdminUsers() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> / {users.length} người dùng
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="người dùng"
+        />
       </div>
 
       {actionConfirm && (

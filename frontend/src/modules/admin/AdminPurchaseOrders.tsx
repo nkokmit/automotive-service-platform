@@ -28,6 +28,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import {
   ConfirmModal,
   type AdminTableColumn,
@@ -260,6 +261,11 @@ export default function AdminPurchaseOrders() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Phân trang phía client: 10 đơn/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(orders, {
+    resetKey: `${keyword}|${statusFilter}`,
+  });
 
   /** Tải lại chi tiết một đơn (dùng sau khi duyệt / nhập kho / huỷ). */
   const refreshDetail = useCallback(async (id: string) => {
@@ -509,7 +515,7 @@ export default function AdminPurchaseOrders() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((po) => (
+                {paged.map((po) => (
                   <tr
                     key={po.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -584,6 +590,13 @@ export default function AdminPurchaseOrders() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="đơn nhập"
+        />
       </Card>
 
       {/* Modal chi tiết đơn */}

@@ -17,6 +17,7 @@ import {
 import Card from "./Card";
 import Button from "./Button";
 import Input from "./Input";
+import Pagination, { paginateSlice } from "./Pagination";
 import { useToast } from "./Toast";
 
 // =========================
@@ -168,6 +169,16 @@ export interface AdminTableProps<T extends { id: string }> {
   readOnly?: boolean;
   /** Được gọi mỗi khi danh sách rows nội bộ thay đổi (thêm/sửa/xoá). */
   onRowsChange?: (rows: T[]) => void;
+  /**
+   * Số dòng mỗi trang. Mặc định 10.
+   *
+   * <p>Bảng tự cắt danh sách sau khi tìm kiếm/lọc và vẽ dải phân trang
+   * (số trang + nút trước/sau) ở chân bảng thay vì để admin cuộn hàng trăm
+   * dòng. Truyền `0` để tắt phân trang và hiển thị toàn bộ.
+   */
+  pageSize?: number;
+  /** Nhãn đơn vị dòng ở chân bảng. Mặc định "bản ghi". */
+  itemLabel?: string;
 }
 
 export interface AdminTableFilter<T> {
@@ -202,9 +213,12 @@ export function AdminTable<T extends { id: string }>({
   emptyMessage = "Không có dữ liệu phù hợp.",
   readOnly = false,
   onRowsChange,
+  pageSize = 10,
+  itemLabel = "bản ghi",
 }: AdminTableProps<T>) {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
   const [activeRow, setActiveRow] = useState<T | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formMode, setFormMode] = useState<"add" | "edit">("add");
@@ -264,6 +278,20 @@ export function AdminTable<T extends { id: string }>({
     }
     return true;
   });
+
+  // Phân trang phía client: mỗi trang `pageSize` dòng (0 = tắt phân trang).
+  const paged = pageSize > 0 ? paginateSlice(filtered, page, pageSize) : filtered;
+
+  // Đổi từ khoá tìm kiếm hoặc bộ lọc → quay về trang 1 để không bị "trống trang".
+  useEffect(() => {
+    setPage(1);
+  }, [search, activeFilter]);
+
+  // Xoá/lọc bớt dòng có thể làm trang hiện tại vượt quá tổng số trang.
+  const totalPages = Math.max(1, Math.ceil(filtered.length / Math.max(1, pageSize)));
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const handleAddClick = () => {
     if (onAdd) {
@@ -540,7 +568,7 @@ export function AdminTable<T extends { id: string }>({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {paged.map((row) => (
                   <tr
                     key={row.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -586,12 +614,22 @@ export function AdminTable<T extends { id: string }>({
             </table>
           </div>
         )}
-        {/* Footer count */}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted flex items-center justify-between">
-          <span>
-            Hiển thị <strong className="text-ink">{filtered.length}</strong> / {rows.length} bản ghi
-          </span>
-        </div>
+        {/* Footer count + phân trang */}
+        {pageSize > 0 ? (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+            itemLabel={itemLabel}
+          />
+        ) : (
+          <div className="flex items-center justify-between border-t border-ink/8 px-4 py-3 text-xs text-ink-muted">
+            <span>
+              Hiển thị <strong className="text-ink">{filtered.length}</strong> / {rows.length} bản ghi
+            </span>
+          </div>
+        )}
       </Card>
 
       {/* Add/Edit form modal */}

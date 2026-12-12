@@ -17,6 +17,7 @@ import {
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { workOrderApi } from "../../api/endpoints/workOrder";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { hasTokenAuthority } from "../../api/session";
@@ -153,6 +154,11 @@ export default function AdminWorkOrders() {
         w.customerId?.toLowerCase().includes(s),
     );
   }, [items, search]);
+
+  // Phân trang phía client: 10 phiếu/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeStatus}|${search}`,
+  });
 
   const canCreate = hasTokenAuthority("WORK_ORDER_CREATE");
   // Xoá phiếu: cần authority WORK_ORDER_DELETE và phiếu chưa bắt đầu sửa xe.
@@ -292,7 +298,7 @@ export default function AdminWorkOrders() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((w) => (
+                {paged.map((w) => (
                   <tr
                     key={w.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -368,10 +374,13 @@ export default function AdminWorkOrders() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {items.length} phiếu
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="phiếu"
+        />
       </div>
 
       {error && (

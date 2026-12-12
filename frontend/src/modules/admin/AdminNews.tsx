@@ -42,6 +42,7 @@ import Card from "../../components/Card";
 import Input from "../../components/Input";
 import ImagePicker from "../../components/ImagePicker";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { newsApi } from "../../api/endpoints/news";
 import { resolveMediaUrl } from "../../api/media";
 import { hasTokenAuthority } from "../../api/session";
@@ -172,6 +173,11 @@ export default function AdminNews() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Phân trang phía client: 10 bài/trang, reset trang khi đổi bộ lọc.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(articles, {
+    resetKey: `${keyword}|${categoryFilter}|${statusFilter}`,
+  });
 
   const openCreate = useCallback(() => {
     setEditing(null);
@@ -522,7 +528,7 @@ export default function AdminNews() {
                 </tr>
               </thead>
               <tbody>
-                {articles.map((a) => (
+                {paged.map((a) => (
                   <tr
                     key={a.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -641,6 +647,13 @@ export default function AdminNews() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="bài viết"
+        />
       </Card>
 
       {/* ── Modal soạn / sửa bài viết ─────────────────────────────────────── */}

@@ -27,6 +27,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { newsApi } from "../../api/endpoints/news";
 import { hasTokenAuthority } from "../../api/session";
 import type { NewsCategoryResponse } from "../../api/types";
@@ -160,6 +161,9 @@ export default function AdminNewsCategories() {
     [t],
   );
 
+  // Phân trang phía client: 10 danh mục/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(items);
+
   return (
     <div className="space-y-4">
       {error && (
@@ -214,7 +218,7 @@ export default function AdminNewsCategories() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((c) => (
+                {paged.map((c) => (
                   <tr
                     key={c.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -255,6 +259,13 @@ export default function AdminNewsCategories() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="danh mục"
+        />
       </Card>
 
       {/* Modal tạo / sửa danh mục */}

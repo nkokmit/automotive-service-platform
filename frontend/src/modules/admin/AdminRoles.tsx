@@ -17,6 +17,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { permissionApi, roleApi } from "../../api/endpoints/rbac";
 import type { PermissionResponse, RoleResponse } from "../../api/types";
@@ -106,6 +107,11 @@ export default function AdminRoles() {
         (r.description ?? "").toLowerCase().includes(q),
     );
   }, [roles, search]);
+
+  // Phân trang phía client: 10 vai trò/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: search,
+  });
 
   const stats = useMemo(
     () => ({
@@ -372,7 +378,7 @@ export default function AdminRoles() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((r) => (
+                {paged.map((r) => (
                   <tr
                     key={r.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -443,10 +449,13 @@ export default function AdminRoles() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {roles.length} vai trò
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="vai trò"
+        />
       </div>
 
       <p className="text-xs text-ink-muted flex items-center gap-1">

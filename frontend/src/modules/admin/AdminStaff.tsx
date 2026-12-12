@@ -29,6 +29,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { staffApi } from "../../api/endpoints/staff";
 import { adminUserApi } from "../../api/endpoints/user";
 import { hasTokenAuthority } from "../../api/session";
@@ -214,6 +215,11 @@ export default function AdminStaff() {
     [t],
   );
 
+  // Phân trang phía client: 10 nhân viên/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(staff, {
+    resetKey: `${keyword}|${isActiveFilter}`,
+  });
+
   return (
     <div className="space-y-4">
       {error && (
@@ -350,7 +356,7 @@ export default function AdminStaff() {
                 </tr>
               </thead>
               <tbody>
-                {staff.map((s) => (
+                {paged.map((s) => (
                   <tr
                     key={s.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -441,9 +447,13 @@ export default function AdminStaff() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{staff.length}</strong> nhân viên
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="nhân viên"
+        />
       </Card>
 
       {/* ── Modal tạo / sửa hồ sơ ─────────────────────────────────────────── */}

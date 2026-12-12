@@ -15,6 +15,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { permissionApi } from "../../api/endpoints/rbac";
 import type { PermissionResponse } from "../../api/types";
@@ -125,6 +126,11 @@ export default function AdminPermissions() {
       );
     });
   }, [permissions, search, activeDomain]);
+
+  // Phân trang phía client: 10 quyền/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeDomain}|${search}`,
+  });
 
   const stats = useMemo(
     () => ({
@@ -333,7 +339,7 @@ export default function AdminPermissions() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((p) => (
+                {paged.map((p) => (
                   <tr
                     key={p.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -393,10 +399,13 @@ export default function AdminPermissions() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {permissions.length} quyền
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="quyền"
+        />
       </div>
 
       <p className="text-xs text-ink-muted flex items-center gap-1">

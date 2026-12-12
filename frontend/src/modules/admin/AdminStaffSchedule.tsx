@@ -43,6 +43,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import {
   staffAbsenceApi,
   staffScheduleApi,
@@ -565,6 +566,10 @@ export default function AdminStaffSchedule() {
     );
   }
 
+  // Phân trang phía client cho 2 danh sách ngày nghỉ / ngoại lệ.
+  const absencesPage = useClientPagination(absences, { resetKey: staffId });
+  const exceptionsPage = useClientPagination(exceptions, { resetKey: staffId });
+
   return (
     <div className="space-y-4">
       {error && (
@@ -816,7 +821,7 @@ export default function AdminStaffSchedule() {
                 </tr>
               </thead>
               <tbody>
-                {absences.map((a) => (
+                {absencesPage.paged.map((a) => (
                   <tr
                     key={a.absenceId}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -861,6 +866,13 @@ export default function AdminStaffSchedule() {
             </table>
           </div>
         )}
+        <Pagination
+          page={absencesPage.page}
+          pageSize={absencesPage.pageSize}
+          totalItems={absencesPage.total}
+          onPageChange={absencesPage.setPage}
+          itemLabel="ngày nghỉ"
+        />
       </Card>
 
       {/* Ngoại lệ lịch trình */}
@@ -899,7 +911,7 @@ export default function AdminStaffSchedule() {
                 </tr>
               </thead>
               <tbody>
-                {exceptions.map((e) => (
+                {exceptionsPage.paged.map((e) => (
                   <tr
                     key={e.exceptionId}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -951,6 +963,13 @@ export default function AdminStaffSchedule() {
             </table>
           </div>
         )}
+        <Pagination
+          page={exceptionsPage.page}
+          pageSize={exceptionsPage.pageSize}
+          totalItems={exceptionsPage.total}
+          onPageChange={exceptionsPage.setPage}
+          itemLabel="ngoại lệ"
+        />
       </Card>
 
       {/* ── Modal: lịch định kỳ ─────────────────────────────────────────── */}

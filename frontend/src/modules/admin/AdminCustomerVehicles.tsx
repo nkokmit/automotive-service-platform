@@ -19,6 +19,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { hasTokenAuthority } from "../../api/session";
@@ -188,6 +189,13 @@ export default function AdminCustomerVehicles() {
   useEffect(() => {
     void loadAll("");
   }, []);
+
+  // Phân trang phía client cho 3 danh sách của màn này.
+  const vehiclesPage = useClientPagination(vehicles, { resetKey: search });
+  const customersPage = useClientPagination(customers, { resetKey: search });
+  const historyPage = useClientPagination(filteredHistories, {
+    resetKey: historyKeyword,
+  });
 
   const openVehicleHistory = async (v: VehicleResponse) => {
     setSelectedVehicle(v);
@@ -479,7 +487,7 @@ export default function AdminCustomerVehicles() {
                 </tr>
               </thead>
               <tbody>
-                {vehicles.map((v) => (
+                {vehiclesPage.paged.map((v) => (
                   <tr
                     key={v.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/30"
@@ -584,6 +592,13 @@ export default function AdminCustomerVehicles() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={vehiclesPage.page}
+            pageSize={vehiclesPage.pageSize}
+            totalItems={vehiclesPage.total}
+            onPageChange={vehiclesPage.setPage}
+            itemLabel="phương tiện"
+          />
         </div>
       )}
 
@@ -607,7 +622,7 @@ export default function AdminCustomerVehicles() {
                 </tr>
               </thead>
               <tbody>
-                {customers.map((c) => (
+                {customersPage.paged.map((c) => (
                   <tr
                     key={c.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/30"
@@ -710,6 +725,13 @@ export default function AdminCustomerVehicles() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={customersPage.page}
+            pageSize={customersPage.pageSize}
+            totalItems={customersPage.total}
+            onPageChange={customersPage.setPage}
+            itemLabel="khách hàng"
+          />
         </div>
       )}
 
@@ -744,7 +766,7 @@ export default function AdminCustomerVehicles() {
                 : "Chưa có bản ghi bảo dưỡng nào."}
             </div>
           ) : (
-            filteredHistories.map((h) => {
+            historyPage.paged.map((h) => {
             const meta = RECORD_TYPE_META[h.recordType] || {
               label: h.recordType,
               tone: "default" as const,
@@ -801,6 +823,14 @@ export default function AdminCustomerVehicles() {
             );
             })
           )}
+
+          <Pagination
+            page={historyPage.page}
+            pageSize={historyPage.pageSize}
+            totalItems={historyPage.total}
+            onPageChange={historyPage.setPage}
+            itemLabel="bản ghi"
+          />
         </div>
       )}
 

@@ -29,6 +29,7 @@ import {
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { reportApi } from "../../api/endpoints/report";
 import type {
   PaymentBreakdownResponse,
@@ -259,6 +260,9 @@ export default function AdminReports() {
     if (!overview) return 0;
     return overview.collectedRevenue - overview.refundedRevenue;
   }, [overview]);
+
+  // Phân trang phía client cho bảng "Doanh thu theo dịch vụ / phụ tùng".
+  const itemsPaging = useClientPagination(items, { pageSize: 10 });
 
   return (
     <div className="space-y-5">
@@ -567,7 +571,7 @@ export default function AdminReports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {items.map((item) => (
+                      {itemsPaging.paged.map((item) => (
                         <tr
                           key={`${item.itemType}-${item.catalogId}`}
                           className="border-t border-ink/8 hover:bg-bgsoft/40"
@@ -608,6 +612,13 @@ export default function AdminReports() {
                   </table>
                 </div>
               )}
+              <Pagination
+                page={itemsPaging.page}
+                pageSize={itemsPaging.pageSize}
+                totalItems={itemsPaging.total}
+                onPageChange={itemsPaging.setPage}
+                itemLabel="hạng mục"
+              />
             </div>
           </Card>
         </div>

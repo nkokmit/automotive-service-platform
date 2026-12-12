@@ -16,6 +16,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
 import type { PartResponse, ServiceBomResponse, ServiceResponse } from "../../api/types";
@@ -188,6 +189,11 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
     return true;
   });
 
+  // Phân trang phía client: 10 dòng định mức/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${filterBrand}|${filterModel}`,
+  });
+
   return (
     <div className="space-y-4">
       {!embedded && (
@@ -298,7 +304,7 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {paged.map((row) => (
                   <tr key={row.id} className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors">
                     <td className="px-4 py-3 font-medium min-w-[180px] max-w-[280px]">{row.partName}</td>
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">{row.partSku}</td>
@@ -337,6 +343,13 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="dòng định mức"
+        />
         <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted flex items-center gap-2">
           <IconCheck size={12} /> Sửa số lượng mặc định rồi bấm ra ngoài ô nhập để lưu.
         </div>

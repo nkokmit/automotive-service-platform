@@ -17,6 +17,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
@@ -196,6 +197,11 @@ export default function AdminBookings() {
       );
     });
   }, [bookings, search, activeSource]);
+
+  // Phân trang phía client: 10 lịch hẹn/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeSource}|${search}|${activeStatus}`,
+  });
 
   /** Đếm theo kênh - dùng cho số liệu trên bộ lọc "Nguồn". */
   const sourceCounts = useMemo(() => {
@@ -506,7 +512,7 @@ export default function AdminBookings() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((b) => {
+                {paged.map((b) => {
                   const wo = b.workOrderId
                     ? workOrders.find((w) => w.id === b.workOrderId)
                     : undefined;
@@ -609,10 +615,13 @@ export default function AdminBookings() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {bookings.length} lịch hẹn
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="lịch hẹn"
+        />
       </div>
 
       {/* Work Order gần đây */}

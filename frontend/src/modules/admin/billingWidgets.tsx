@@ -8,6 +8,7 @@ import {
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import type {
   InvoiceStatus,
   InvoiceSummaryResponse,
@@ -146,6 +147,7 @@ export function InvoiceTable({
   filtered,
   onOpen,
   onRetry,
+  resetKey,
 }: {
   loading: boolean;
   error: string | null;
@@ -153,7 +155,14 @@ export function InvoiceTable({
   filtered: InvoiceSummaryResponse[];
   onOpen: (i: InvoiceSummaryResponse) => void;
   onRetry: () => void;
+  /** Đổi giá trị này (bộ lọc / từ khoá) để dải phân trang quay về trang 1. */
+  resetKey?: string;
 }) {
+  // Phân trang phải gọi trước mọi early-return (Rules of Hooks).
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey,
+  });
+
   if (loading) {
     return (
       <div className="bg-white border border-ink/8 rounded-2xl p-10 text-center text-sm text-ink-muted">
@@ -199,7 +208,7 @@ export function InvoiceTable({
             </tr>
           </thead>
           <tbody>
-            {filtered.map((i) => (
+            {paged.map((i) => (
               <tr key={i.id} className="border-b border-ink/5 hover:bg-bgsoft/40">
                 <td className="px-4 py-3">
                   <button
@@ -241,10 +250,13 @@ export function InvoiceTable({
           </tbody>
         </table>
       </div>
-      <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-        Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-        {invoices.length} hóa đơn
-      </div>
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        totalItems={total}
+        onPageChange={setPage}
+        itemLabel="hóa đơn"
+      />
     </div>
   );
 }
