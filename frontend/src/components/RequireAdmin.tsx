@@ -1,9 +1,9 @@
 /**
- * RequireAdmin — bao ve route trong khu vuc `/admin`.
+ * RequireAdmin - bao ve route trong khu vuc `/admin`.
  *
  * <p>Chay 2 lop kiem tra theo thu tu:
- *  1. `RequireAuth` — phai da dang nhap (va co token hop le).
- *  2. Kiem tra authority theo ma tran `config/adminAccess.ts` — neu role
+ *  1. `RequireAuth` - phai da dang nhap (va co token hop le).
+ *  2. Kiem tra authority theo ma tran `config/adminAccess.ts` - neu role
  *     khong co quyen doc man hinh hien tai thi hien trang 403.
  *
  * <p>THU TU QUAN TRONG: phai kiem tra dang nhap TRUOC. Ly do: `canAccessPath`
@@ -12,7 +12,7 @@
  * chuyen huong ve `/login` nhu mong doi.
  *
  * <p>LUU Y: day chi la lop bao ve giao dien (UX). Backend van kiem tra
- * `@PreAuthorize` la lop bao ve that — user co the bo qua frontend va goi
+ * `@PreAuthorize` la lop bao ve that - user co the bo qua frontend va goi
  * API truc tiep, luc do backend se tra 403.
  */
 import { useLocation } from "react-router-dom";
@@ -46,7 +46,7 @@ export default function RequireAdmin({
 }
 
 /**
- * Noi dung kiem tra quyen — chi render sau khi `RequireAuth` xac nhan
+ * Noi dung kiem tra quyen - chi render sau khi `RequireAuth` xac nhan
  * nguoi dung da dang nhap, nen `canAccessPath` moi co y nghia.
  */
 function AdminGate({

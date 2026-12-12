@@ -53,7 +53,7 @@ class ServiceHistoryRequestValidationTest {
     }
 
     /**
-     * {@code odometerKm} là tuỳ chọn — để trống hợp lệ (chưa biết số km), nhưng nếu
+     * {@code odometerKm} là tuỳ chọn - để trống hợp lệ (chưa biết số km), nhưng nếu
      * có thì không được âm vì cột là {@code INT UNSIGNED}. Vì vậy {@code null} cố ý
      * không nằm trong nguồn dữ liệu của test này.
      */
@@ -89,7 +89,7 @@ class ServiceHistoryRequestValidationTest {
     }
 
     /**
-     * {@code GARAGE_SERVICE} hợp lệ về mặt validation — ràng buộc loại bản ghi nằm
+     * {@code GARAGE_SERVICE} hợp lệ về mặt validation - ràng buộc loại bản ghi nằm
      * ở service vì đó là quy tắc nghiệp vụ, không phải ràng buộc định dạng. Test
      * service đã cover việc loại này bị từ chối.
      */

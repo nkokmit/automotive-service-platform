@@ -7,7 +7,7 @@ import java.util.UUID;
  * Doanh thu gom theo NHÓM DỊCH VỤ (VD: "Bảo dưỡng chung", "Sơn & thân vỏ").
  *
  * <p>Nhóm dịch vụ thuộc sở hữu của {@code inventory-service}. {@code billing-service}
- * gọi API nội bộ của service đó để biết mỗi dịch vụ thuộc nhóm nào — không
+ * gọi API nội bộ của service đó để biết mỗi dịch vụ thuộc nhóm nào - không
  * join chéo database (GLOBAL_RULES §1).
  *
  * <p>Hạng mục {@code PART} (phụ tùng) không thuộc nhóm dịch vụ nào nên được gom

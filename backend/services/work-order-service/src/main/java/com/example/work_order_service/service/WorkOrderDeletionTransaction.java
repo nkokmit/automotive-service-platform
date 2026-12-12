@@ -32,7 +32,7 @@ import java.util.UUID;
  * <p><b>Quy tắc an toàn:</b>
  * <ul>
  *   <li>Chỉ xoá được phiếu ở trạng thái <b>CREATED / DIAGNOSING /
- *       PENDING_APPROVAL</b> — tức là phiếu chưa bắt đầu sửa xe. Sửa xe rồi
+ *       PENDING_APPROVAL</b> - tức là phiếu chưa bắt đầu sửa xe. Sửa xe rồi
  *       thì dữ liệu đã có giá trị thực tế (đã cấp phụ tùng, đã lên hóa đơn),
  *       xoá đi là mất dấu vết.</li>
  *   <li>Phụ tùng đang giữ chỗ trong kho được giải phóng trước khi xoá.</li>
@@ -70,16 +70,18 @@ public class WorkOrderDeletionTransaction {
                             + "Phiếu đã sửa xe chỉ nên huỷ (Huỷ phiếu) để giữ dấu vết đối soát.");
         }
 
-        // Giải phóng phụ tùng đang giữ chỗ — phải làm TRƯỚC khi xoá bản ghi
+        // Giải phóng phụ tùng đang giữ chỗ - phải làm TRƯỚC khi xoá bản ghi
         // để vẫn còn đối tượng để tra cứu số lượng cần trả lại kho.
         releaseOutstandingReservations(workOrderId, deletedBy);
 
-        // Thông báo cho billing-service huỷ hóa đơn chưa thanh toán (nếu có).
+        // Thông báo cho billing-service huỷ hóa đơn chưa thanh toán (nếu có)
+        // và booking-service nhả lịch hẹn.
         canceledEventPublisher.publish(new WorkOrderCanceledEvent(
                 UUID.randomUUID(),
                 workOrderId,
                 Instant.now(),
-                "Work Order deleted"));
+                "Work Order deleted",
+                workOrder.getBookingId()));
 
         // Xoá báo giá trước (cần xoá tường minh vì JPA không tự cascade tới
         // bảng con qua quan hệ ManyToOne), các bản ghi con khác bị xoá bởi

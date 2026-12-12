@@ -1,12 +1,12 @@
 /**
- * AuthStore — quản lý phiên đăng nhập qua backend thật.
+ * AuthStore - quản lý phiên đăng nhập qua backend thật.
  *
  * Lưu ý về hợp đồng dữ liệu:
  *  - `UserResponse` từ backend có: id, username, email, phone, fullName, isActive, roles.
  *    KHÔNG có avatar / tier / memberSince / loyaltyPoints.
  *  - Giao diện đang dùng `AuthUser` với các field UI đó, nên bản đồ từ API sang giữ
  *    cho các trang hiện tại không phải sửa. Trường nào API không có sẽ có giá trị mặc
- *    định hợp lý — xem `mapUserFromApi()`.
+ *    định hợp lý - xem `mapUserFromApi()`.
  *  - Khi backend bổ sung field tương ứng, chỉ cần sửa hàm map này.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -24,8 +24,8 @@ export const AUTH_EVENT = "autocare:auth:changed";
 /**
  * Trạng thái hồ sơ khách hàng của tài khoản.
  *  - `unknown`: chưa thử / đang thử lần đầu
- *  - `linked`: server trả 200 — đã liên kết
- *  - `unlinked`: server trả 403 — tài khoản chưa có hồ sơ
+ *  - `linked`: server trả 200 - đã liên kết
+ *  - `unlinked`: server trả 403 - tài khoản chưa có hồ sơ
  *    (CustomerProfileUnresolvedException, xem CurrentCustomerServiceImpl.java)
  */
 export type CustomerStatus = "unknown" | "linked" | "unlinked";
@@ -54,7 +54,7 @@ export type AuthUser = {
 export type Session = {
   user: AuthUser;
   loggedInAt: string;
-  /** Hồ sơ khách hàng — chỉ có khi `customerStatus === "linked"`. */
+  /** Hồ sơ khách hàng - chỉ có khi `customerStatus === "linked"`. */
   customer?: CustomerResponse | null;
   customerStatus?: CustomerStatus;
 };
@@ -103,7 +103,7 @@ const CUSTOMER_PROFILE_TIMEOUT_MS = 3000;
  * Thử load hồ sơ khách hàng đi kèm tài khoản.
  * - 200 → `{ status: "linked", customer }`
  * - 401/403 (`isAuthError`) → `{ status: "unlinked", customer: null }`
- *      (CustomerProfileUnresolvedException — tài khoản chưa liên kết hồ sơ)
+ *      (CustomerProfileUnresolvedException - tài khoản chưa liên kết hồ sơ)
  * - Lỗi khác (mạng/5xx) → `{ status: "unknown", customer: null }`,
  *      KHÔNG xoá phiên đăng nhập vì không liên quan tới auth user.
  *
@@ -168,7 +168,7 @@ export function readSession(): Session | null {
   try {
     // Không có access token → không phải phiên đăng nhập hợp lệ.
     // Session trong localStorage có thể là dữ liệu mock từ lúc dev trước
-    // (chưa có token) — nếu trả về, Header sẽ hiển thị user giả.
+    // (chưa có token) - nếu trả về, Header sẽ hiển thị user giả.
     if (!getAccessToken()) return null;
 
     const raw = localStorage.getItem(AUTH_KEY);
@@ -191,7 +191,7 @@ export function writeSession(session: Session | null) {
       localStorage.removeItem(AUTH_KEY);
     }
   } catch {
-    /* storage bị chặn — bỏ qua */
+    /* storage bị chặn - bỏ qua */
   }
   window.dispatchEvent(new CustomEvent(AUTH_EVENT));
 }
@@ -200,7 +200,7 @@ export function writeSession(session: Session | null) {
 
 /**
  * Đăng nhập thật qua `POST /api/auth/login`.
- * `username` nhận **username hoặc email** — backend tự tra cứu cả hai.
+ * `username` nhận **username hoặc email** - backend tự tra cứu cả hai.
  *
  * `/api/users/me` và `/api/customers/me` chạy song song thay vì nối tiếp, để
  * tổng độ trễ là max của hai thay vì tổng của hai.
@@ -227,11 +227,11 @@ export async function login(username: string, password: string): Promise<Session
  * Đăng ký thật qua `POST /api/auth/register`.
  *
  * Sau khi đăng ký, hồ sơ khách hàng được tạo bởi Kafka consumer
- * (`customer-vehicle-service`) — tức là có độ trễ vài trăm ms và *có thể* chưa
+ * (`customer-vehicle-service`) - tức là có độ trễ vài trăm ms và *có thể* chưa
  * kịp. Vì vậy:
  *  - `/api/users/me` (bắt buộc, cần để dựng session) được chờ;
  *  - `/api/customers/me` chạy SONG SONG với nó và có timeout ngắn, hết hạn thì
- *    coi như "chưa liên kết" (`unlinked`) — người dùng vẫn vào được app ngay.
+ *    coi như "chưa liên kết" (`unlinked`) - người dùng vẫn vào được app ngay.
  *
  * Trước đây 2 call này nối tiếp nhau nên tổng độ trễ là tổng của cả hai, cộng
  * thêm một lượt gọi thừa sang MySQL bridge khi gặp 403.
@@ -264,7 +264,7 @@ export async function register(payload: {
 /**
  * Tải lại hồ sơ khách hàng và merge vào session hiện tại.
  * Dùng khi người dùng vừa liên kết hồ sơ thành công (vd: nhân viên gara xác nhận)
- * — gọi nút "Tải lại" trên banner để cập nhật mà không phải logout.
+ * - gọi nút "Tải lại" trên banner để cập nhật mà không phải logout.
  */
 export async function refreshCustomerProfile(): Promise<Session | null> {
   const current = readSession();
@@ -285,7 +285,7 @@ export async function logout(): Promise<void> {
   writeSession(null);
 }
 
-/** Cập nhật hồ sơ — CHƯA có endpoint tương ứng trong backend. */
+/** Cập nhật hồ sơ - CHƯA có endpoint tương ứng trong backend. */
 export function updateProfile(patch: Partial<AuthUser>): Session | null {
   const current = readSession();
   if (!current) return null;
@@ -345,7 +345,7 @@ export function useAuth() {
   };
 }
 
-/** Người dùng có phải quản trị viên không — dùng để ẩn/hiện khu vực admin. */
+/** Người dùng có phải quản trị viên không - dùng để ẩn/hiện khu vực admin. */
 export function isAdmin(user: AuthUser | null): boolean {
   return user?.roles.includes("ADMIN") ?? false;
 }

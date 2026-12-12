@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * API báo cáo & thống kê doanh thu.
  *
- * <p>Khoảng thời gian lọc luôn là <b>[from, to)</b> — nếu client không truyền
+ * <p>Khoảng thời gian lọc luôn là <b>[from, to)</b> - nếu client không truyền
  * {@code to}, mặc định lấy "đến hết ngày hôm nay".
  */
 @RestController
@@ -113,7 +113,7 @@ public class ReportController {
      * <p>Mặc định: từ đầu tháng hiện tại đến hết ngày mai (để "tháng này" luôn
      * bao gồm cả ngày đang chạy).
      *
-     * <p>Múi giờ cố định {@code Asia/Ho_Chi_Minh} — khớp với múi giờ MySQL và
+     * <p>Múi giờ cố định {@code Asia/Ho_Chi_Minh} - khớp với múi giờ MySQL và
      * với cách frontend hiển thị ngày, nên "tháng này" không bị lệch ngày.
      */
     private Instant[] resolveRange(Instant from, Instant to) {

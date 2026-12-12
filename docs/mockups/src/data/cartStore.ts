@@ -1,5 +1,5 @@
 /**
- * Shared cart helpers — sử dụng tạm thời cho đến khi có backend.
+ * Shared cart helpers - sử dụng tạm thời cho đến khi có backend.
  * Sẽ được thay thế bằng CartProvider + useCart() hook.
  *
  * Luật:
@@ -145,7 +145,7 @@ export function getPartDiscountPercent(p: Part): number {
 import { useEffect, useState, useCallback } from "react";
 
 /**
- * useCart — hook tối giản để đọc cart count.
+ * useCart - hook tối giản để đọc cart count.
  * Khi cart thay đổi (qua addToCart / setCartQty / removeFromCart / clearCart),
  * hook sẽ re-render.
  */
@@ -167,7 +167,7 @@ export function useCartCount(): number {
 }
 
 /**
- * useCartLines — hook trả về danh sách line items (kèm part).
+ * useCartLines - hook trả về danh sách line items (kèm part).
  */
 export function useCartLines(): CartLine[] {
   const [lines, setLines] = useState<CartLine[]>(() => getCartLines());

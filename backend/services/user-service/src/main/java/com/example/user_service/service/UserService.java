@@ -26,7 +26,7 @@ public interface UserService {
      * Lấy thông tin chính user đang đăng nhập.
      *
      * <p>Username lấy từ access token ({@code sub}) qua SecurityContext, nên
-     * client không cần — cũng không được — tự truyền id/username lên.
+     * client không cần - cũng không được - tự truyền id/username lên.
      *
      * @throws com.example.user_service.exception.UserNotFoundException nếu user không tồn tại hoặc đã bị xoá
      */
@@ -62,7 +62,7 @@ public interface UserService {
     /**
      * Đăng ký tài khoản mới từ phía client.
      *
-     * <p>Role luôn được gán cứng là {@code CUSTOMER} — không nhận từ request để tránh
+     * <p>Role luôn được gán cứng là {@code CUSTOMER} - không nhận từ request để tránh
      * privilege escalation. Sau khi tạo user, service phát luôn access + refresh token
      * để client không cần gọi lại {@code /api/auth/login}.
      *

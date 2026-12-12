@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  IconSearch,
   IconMapPin,
   IconArrowRight,
   IconSparkles,
@@ -36,10 +35,10 @@ export default function Home() {
   const { services } = useCatalog();
   const { summary } = useHomepageReviewSummary(5);
 
-  /** Danh mục dịch vụ đang chọn — "Tất cả" hoặc tên nhóm. */
+  /** Danh mục dịch vụ đang chọn - "Tất cả" hoặc tên nhóm. */
   const [activeCategory, setActiveCategory] = useState("Tất cả");
 
-  // Chip danh mục dịch vụ — suy ra từ catalog đang hiển thị (API thật hoặc mẫu).
+  // Chip danh mục dịch vụ - suy ra từ catalog đang hiển thị (API thật hoặc mẫu).
   const categoryChips = useMemo(() => {
     const names = Array.from(new Set(services.map((s) => s.category))).filter(
       Boolean,
@@ -80,37 +79,14 @@ export default function Home() {
               {GARAGE.name}
               <br />
               <span className="text-primary">
-                Bảo dưỡng — Sửa chữa — Chẩn đoán AI
+                Bảo dưỡng - Sửa chữa - Chẩn đoán AI
               </span>
             </h1>
             <p className="mt-4 text-ink-light text-base md:text-lg max-w-lg">
               Xưởng sửa chữa ô tô chuyên nghiệp tại {GARAGE.city}. Đặt lịch
-              trực tuyến, phân tích hư hỏng bằng AI, tư vấn kỹ thuật 24/7 — tất
+              trực tuyến, phân tích hư hỏng bằng AI, tư vấn kỹ thuật 24/7 - tất
               cả tại một nơi.
             </p>
-
-            {/* Quick search bar */}
-            <div className="mt-8 bg-white p-2 rounded-2xl shadow-card flex flex-col sm:flex-row gap-2">
-              <div className="flex items-center gap-2 flex-1 px-3">
-                <IconSearch size={18} className="text-ink-muted" />
-                <input
-                  placeholder="Tìm dịch vụ sửa chữa..."
-                  className="flex-1 outline-none text-sm bg-transparent"
-                />
-              </div>
-              <div className="flex items-center gap-2 px-3 sm:border-l border-ink/10">
-                <IconMapPin size={18} className="text-ink-muted" />
-                <span className="text-sm text-ink-muted sm:w-40 truncate">
-                  {GARAGE.district}, {GARAGE.city}
-                </span>
-              </div>
-              <Link to="/services" className="sm:self-stretch">
-                <Button size="md">
-                  Tìm kiếm
-                  <IconArrowRight size={16} />
-                </Button>
-              </Link>
-            </div>
 
             {/* Quick category chips */}
             <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -174,11 +150,12 @@ export default function Home() {
               </div>
               <div>
                 <div className="text-sm font-semibold">
-                  {(summary?.averageRating ?? GARAGE.rating).toFixed(1)} / 5
-                  đánh giá
+                  {summary?.reviewCount
+                    ? `${summary.averageRating.toFixed(1)} / 5 đánh giá`
+                    : "Chưa có đánh giá"}
                 </div>
                 <div className="text-xs text-ink-muted">
-                  {summary?.reviewCount ?? GARAGE.reviewsCount} lượt
+                  {summary?.reviewCount ? `${summary.reviewCount} lượt` : ""}
                 </div>
               </div>
             </div>
@@ -238,7 +215,7 @@ export default function Home() {
               Dịch vụ phổ biến
             </h2>
             <p className="text-ink-light mt-1">
-              Khám phá nhanh các dịch vụ cần thiết tại {GARAGE.name} — đặt lịch
+              Khám phá nhanh các dịch vụ cần thiết tại {GARAGE.name} - đặt lịch
               trực tuyến, xác nhận trong 30 phút
             </p>
           </div>
@@ -250,7 +227,7 @@ export default function Home() {
           </Link>
         </div>
 
-        {/* Chip danh mục — dòng trên, cuộn ngang khi nhiều danh mục.
+        {/* Chip danh mục - dòng trên, cuộn ngang khi nhiều danh mục.
             Không dùng icon emoji: nhóm dịch vụ đến từ DB (admin tự tạo nên
             không có icon), icon cứng sẽ lệch với dữ liệu thật. */}
         <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
@@ -333,9 +310,9 @@ export default function Home() {
                             className="text-accent-hover"
                           />
                           <span className="font-medium">{s.rating}</span>
-                          {s.bookingsCount > 0 && (
+                          {s.reviewsCount > 0 && (
                             <span className="text-ink-muted">
-                              ({s.bookingsCount})
+                              ({s.reviewsCount})
                             </span>
                           )}
                         </div>
@@ -348,7 +325,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Nút "Xem tất cả" cho mobile — trên desktop đã có ở góc trên */}
+        {/* Nút "Xem tất cả" cho mobile - trên desktop đã có ở góc trên */}
         <div className="mt-6 sm:hidden">
           <Link to="/services">
             <Button variant="outline" fullWidth>
@@ -472,7 +449,7 @@ export default function Home() {
           </h2>
           <p className="text-ink-light max-w-xl mx-auto mb-6">
             Đặt lịch sửa chữa tại {GARAGE.name}, hoặc chụp ảnh xe để AI đánh
-            giá hư hỏng và gợi ý phương án — tất cả chỉ vài thao tác.
+            giá hư hỏng và gợi ý phương án - tất cả chỉ vài thao tác.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link to="/services">

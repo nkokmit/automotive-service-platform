@@ -23,7 +23,7 @@ public interface ServiceCategoryService {
 
     /**
      * Danh sách dịch vụ thuộc nhóm (dịch vụ đang hoạt động trước, sau đó dịch vụ
-     * đã ẩn) — dùng cho admin xem nhanh nhóm đang chứa dịch vụ nào.
+     * đã ẩn) - dùng cho admin xem nhanh nhóm đang chứa dịch vụ nào.
      */
     List<ServiceResponse> getServicesByCategory(UUID id);
 }

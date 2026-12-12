@@ -17,6 +17,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
@@ -33,7 +34,7 @@ import type {
 } from "../../api/types";
 
 // =========================
-// AdminBookings — Lịch hẹn xưởng
+// AdminBookings - Lịch hẹn xưởng
 // Nguồn dữ liệu: GET /api/staff/bookings (cần authority BOOKING_READ)
 // =========================
 
@@ -103,7 +104,7 @@ export default function AdminBookings() {
   const t = useToast();
   const [search, setSearch] = useState("");
   const [activeStatus, setActiveStatus] = useState<"all" | BookingStatus>("all");
-  /** Lọc theo kênh tạo lịch hẹn — `all` = không lọc. */
+  /** Lọc theo kênh tạo lịch hẹn - `all` = không lọc. */
   const [activeSource, setActiveSource] = useState<"all" | BookingSource>("all");
   const [bookings, setBookings] = useState<StaffBookingResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,11 +119,11 @@ export default function AdminBookings() {
   const [creating, setCreating] = useState(false);
 
   /**
-   * Quyền tạo lịch hẹn hộ khách — `BOOKING_CREATE`.
+   * Quyền tạo lịch hẹn hộ khách - `BOOKING_CREATE`.
    *
    * <p>Backend `POST /api/staff/bookings` yêu cầu đúng quyền này (xem
    * `StaffBookingController.create`). Ẩn nút khi thiếu quyền để tránh bấm
-   * vào rồi nhận 403 — backend vẫn là nơi thực thi thật.
+   * vào rồi nhận 403 - backend vẫn là nơi thực thi thật.
    */
   const canCreateBooking = hasTokenAuthority("BOOKING_CREATE");
 
@@ -158,7 +159,7 @@ export default function AdminBookings() {
     void load();
   }, [load]);
 
-  // Work Order liên quan — GET /api/work-orders (cần WORK_ORDER_READ).
+  // Work Order liên quan - GET /api/work-orders (cần WORK_ORDER_READ).
   useEffect(() => {
     let cancelled = false;
     workOrderApi
@@ -178,7 +179,7 @@ export default function AdminBookings() {
    * Lọc theo từ khoá + kênh tạo lịch hẹn.
    *
    * <p>Kênh lọc ở client (không gửi `source` lên API) để số đếm trên nút
-   * bộ lọc luôn khớp với danh sách đang hiển thị — nếu gửi lên server thì
+   * bộ lọc luôn khớp với danh sách đang hiển thị - nếu gửi lên server thì
    * số đếm sẽ là tổng toàn hệ thống chứ không phải tập đang lọc theo trạng
    * thái.
    */
@@ -197,7 +198,12 @@ export default function AdminBookings() {
     });
   }, [bookings, search, activeSource]);
 
-  /** Đếm theo kênh — dùng cho số liệu trên bộ lọc "Nguồn". */
+  // Phân trang phía client: 10 lịch hẹn/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeSource}|${search}|${activeStatus}`,
+  });
+
+  /** Đếm theo kênh - dùng cho số liệu trên bộ lọc "Nguồn". */
   const sourceCounts = useMemo(() => {
     const bySource = new Map<BookingSource, number>();
     for (const b of bookings) {
@@ -234,7 +240,7 @@ export default function AdminBookings() {
    * Tìm phiếu sửa chữa của một lịch hẹn.
    *
    * Ưu tiên `workOrderId` mà booking trả về; nếu chưa có (sự kiện check-in
-   * chưa được xử lý xong) thì tra theo `bookingId` — không phụ thuộc vào
+   * chưa được xử lý xong) thì tra theo `bookingId` - không phụ thuộc vào
    * trang danh sách Work Order đang tải (giới hạn 50 bản ghi).
    */
   const findWorkOrderOf = async (
@@ -252,7 +258,7 @@ export default function AdminBookings() {
   };
 
   /**
-   * Huỷ lịch hẹn — dùng endpoint RIÊNG `POST /api/staff/bookings/{id}/cancel`.
+   * Huỷ lịch hẹn - dùng endpoint RIÊNG `POST /api/staff/bookings/{id}/cancel`.
    *
    * KHÔNG dùng `updateStatus("CANCELLED")`: backend cố tình chặn ("Dùng endpoint
    * hủy lịch hẹn để chuyển sang CANCELLED") nên luôn trả 409.
@@ -260,16 +266,14 @@ export default function AdminBookings() {
   const handleCancel = async (booking: StaffBookingResponse) => {
     setBusyId(booking.id);
     try {
-      // Lịch hẹn đã tiếp nhận xe: phải huỷ phiếu sửa chữa trước, vì backend
-      // chỉ cho huỷ booking khi chưa bắt đầu quy trình tiếp nhận.
+      // Lịch hẹn đã tiếp nhận xe: đóng phiếu sửa chữa trước cho đúng thứ tự
+      // nghiệp vụ. Nhưng nếu phiếu ĐÃ hủy rồi thì bỏ qua - trước đây vẫn gọi
+      // hủy lần nữa, backend trả 409 và lịch hẹn không bao giờ được đóng.
       if (booking.status === "CHECKED_IN") {
         const workOrder = await findWorkOrderOf(booking);
-        if (!workOrder) {
-          throw new Error(
-            "Chưa tìm thấy phiếu sửa chữa của lịch hẹn này — hãy huỷ phiếu ở màn hình Phiếu sửa chữa trước",
-          );
+        if (workOrder && workOrder.status !== "CANCELED") {
+          await workOrderApi.cancelWorkOrder(workOrder.id);
         }
-        await workOrderApi.cancelWorkOrder(workOrder.id);
       }
 
       const updated = await staffBookingApi.cancelBooking(booking.id);
@@ -292,7 +296,7 @@ export default function AdminBookings() {
   };
 
   /**
-   * Tiếp nhận xe — dùng endpoint RIÊNG `POST /api/staff/bookings/{id}/check-in`.
+   * Tiếp nhận xe - dùng endpoint RIÊNG `POST /api/staff/bookings/{id}/check-in`.
    *
    * KHÔNG dùng `updateStatus("CHECKED_IN")`: backend trả lỗi 5003
    * ("Trạng thái CHECKED_IN không được đặt trực tiếp"). Endpoint check-in bắt
@@ -357,7 +361,7 @@ export default function AdminBookings() {
             <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
             Làm mới
           </Button>
-          {/* Chỉ hiện khi có `BOOKING_CREATE` — backend chặn 403 nếu không. */}
+          {/* Chỉ hiện khi có `BOOKING_CREATE` - backend chặn 403 nếu không. */}
           {canCreateBooking && (
             <Button size="sm" onClick={() => setCreating(true)}>
               <IconPlus size={14} />
@@ -435,7 +439,7 @@ export default function AdminBookings() {
         </div>
       </div>
 
-      {/* Lọc theo nguồn — chỉ hiện khi có booking ngoài online, tránh rối. */}
+      {/* Lọc theo nguồn - chỉ hiện khi có booking ngoài online, tránh rối. */}
       {sourceCounts.nonOnline > 0 && (
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-ink-muted">Nguồn:</span>
@@ -508,7 +512,7 @@ export default function AdminBookings() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((b) => {
+                {paged.map((b) => {
                   const wo = b.workOrderId
                     ? workOrders.find((w) => w.id === b.workOrderId)
                     : undefined;
@@ -529,7 +533,7 @@ export default function AdminBookings() {
                       </td>
                       <td className="px-4 py-3">
                         {b.services.length === 0 ? (
-                          <span className="text-ink-muted text-xs">—</span>
+                          <span className="text-ink-muted text-xs">-</span>
                         ) : (
                           <ul className="space-y-0.5">
                             {b.services.map((s) => (
@@ -578,16 +582,6 @@ export default function AdminBookings() {
                               Nhận xe
                             </Button>
                           )}
-                          {b.status === "CHECKED_IN" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busyId === b.id}
-                              onClick={() => void handleStatus(b, "FULFILLED")}
-                            >
-                              Hoàn thành
-                            </Button>
-                          )}
                           {b.status === "CONFIRMED" && (
                             <Button
                               size="sm"
@@ -621,10 +615,13 @@ export default function AdminBookings() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {bookings.length} lịch hẹn
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="lịch hẹn"
+        />
       </div>
 
       {/* Work Order gần đây */}
@@ -661,7 +658,7 @@ export default function AdminBookings() {
                       <td className="py-2 hidden md:table-cell text-xs text-ink-muted">
                         {w.odometerIn != null
                           ? `${w.odometerIn.toLocaleString("vi-VN")} km`
-                          : "—"}
+                          : "-"}
                       </td>
                       <td className="py-2 hidden md:table-cell text-xs text-ink-muted">
                         {fmtTime(w.createdAt)}
@@ -683,7 +680,7 @@ export default function AdminBookings() {
         />
       )}
 
-      {/* Modal tạo lịch hẹn hộ khách — nguồn "Điện thoại" / "Tại xưởng". */}
+      {/* Modal tạo lịch hẹn hộ khách - nguồn "Điện thoại" / "Tại xưởng". */}
       {creating && (
         <CreateBookingModal
           onClose={() => setCreating(false)}
@@ -706,8 +703,8 @@ export default function AdminBookings() {
               {cancelTarget.status === "CHECKED_IN" && (
                 <>
                   {" "}
-                  Thao tác này sẽ <strong>huỷ phiếu sửa chữa</strong> đang mở
-                  và đưa lịch hẹn về trạng thái đã huỷ.
+                  Phiếu sửa chữa đang mở (nếu có) sẽ được huỷ và lịch hẹn
+                  chuyển sang trạng thái đã huỷ, nhả chỗ cho khách khác.
                 </>
               )}
             </>
@@ -763,7 +760,7 @@ function StatCard({
 
 /**
  * `POST /api/staff/bookings/{id}/check-in` yêu cầu:
- *  - `vehicleId` (bắt buộc) — xe thực tế đưa vào xưởng. Booking chưa gắn xe
+ *  - `vehicleId` (bắt buộc) - xe thực tế đưa vào xưởng. Booking chưa gắn xe
  *    thì không tạo được Work Order (lỗi 6203).
  *  - `odometerIn` (bắt buộc, >= 0).
  *
@@ -797,7 +794,7 @@ function BookingCheckInModal({
   /**
    * Nạp lại danh sách xe khớp biển số của lịch hẹn.
    *
-   * @param keep Xe vừa tạo — backend tìm xe theo biển số **chính xác**, nên
+   * @param keep Xe vừa tạo - backend tìm xe theo biển số **chính xác**, nên
    *   nếu admin nhập biển số khác định dạng (VD "30A12346" vs "30A-123.46")
    *   thì xe mới không xuất hiện trong kết quả → ta giữ lại để không mất.
    */
@@ -966,7 +963,7 @@ function BookingCheckInModal({
         </div>
       </div>
 
-      {/* Modal thêm phương tiện — mở ngay tại đây khi biển số chưa có trong
+      {/* Modal thêm phương tiện - mở ngay tại đây khi biển số chưa có trong
           hồ sơ, để nhân viên không phải quay lại trang "Khách hàng & Xe". */}
       {addingVehicle && (
         <AddVehicleModal

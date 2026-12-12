@@ -1,5 +1,5 @@
 /**
- * Dữ liệu dashboard cho admin — gom từ nhiều service thật.
+ * Dữ liệu dashboard cho admin - gom từ nhiều service thật.
  *
  * Backend KHÔNG có endpoint "dashboard" nên ta tổng hợp từ các API có sẵn:
  *  - GET /api/invoices       (billing-service)      → đơn gần đây
@@ -9,7 +9,7 @@
  *  - GET /api/users          (user-service)         → tổng tài khoản
  *
  * Mỗi nguồn được bọc try/catch riêng: một service lỗi không được làm hỏng
- * cả trang — phần đó sẽ hiển thị 0 và ghi nhận vào `errors`.
+ * cả trang - phần đó sẽ hiển thị 0 và ghi nhận vào `errors`.
  */
 import { useCallback, useEffect, useState } from "react";
 import { billingApi } from "../../api/endpoints/billing";
@@ -86,7 +86,7 @@ const MONTH_LABEL = [
 /**
  * Đầu ngày theo múi giờ Việt Nam → ISO-8601 instant (UTC).
  *
- * Backend lọc theo `Asia/Ho_Chi_Minh`, nên phải gửi đúng nửa đêm giờ VN —
+ * Backend lọc theo `Asia/Ho_Chi_Minh`, nên phải gửi đúng nửa đêm giờ VN -
  * `new Date("yyyy-MM-dd")` sẽ bị JS hiểu là UTC và lệch 7 tiếng.
  */
 function vnStartOfDay(isoDate: string): string {
@@ -110,7 +110,7 @@ function fmtVND(n: number): string {
 }
 
 function fmtDate(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Date(iso).toLocaleDateString("vi-VN", {
       day: "2-digit",
@@ -163,7 +163,7 @@ export function useAdminDashboard(): DashboardState {
   const canReadWorkOrders = hasTokenAuthority("WORK_ORDER_READ");
   const canReadBookings = hasTokenAuthority("BOOKING_READ");
   const canReadUsers = hasTokenAuthority("USER_READ");
-  /** Báo cáo doanh thu — nguồn chính xác cho biểu đồ 12 tháng. */
+  /** Báo cáo doanh thu - nguồn chính xác cho biểu đồ 12 tháng. */
   const canReadReports = hasTokenAuthority("REPORT_READ");
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
@@ -244,12 +244,12 @@ export function useAdminDashboard(): DashboardState {
 
       // ── Tính doanh thu theo tháng (12 tháng gần nhất) ────────────────────
       //
-      // ƯU TIÊN: gọi `/api/reports/revenue/by-period` (billing-service) — đây là
+      // ƯU TIÊN: gọi `/api/reports/revenue/by-period` (billing-service) - đây là
       // query tổng hợp trên DB nên KHÔNG bị giới hạn bởi `size` của phân trang.
       //
       // FALLBACK: nếu không có `REPORT_READ` (hoặc API lỗi) → tự gom từ danh sách
       // hóa đơn đã tải. Fallback này CHỈ ĐÚNG khi tổng số hóa đơn ≤ trang đã
-      // tải — nếu vượt quá thì biểu đồ sẽ thiếu (ghi chú trong `errors`).
+      // tải - nếu vượt quá thì biểu đồ sẽ thiếu (ghi chú trong `errors`).
       let revenueChart: {
         month: string;
         revenue: number;
@@ -284,7 +284,7 @@ export function useAdminDashboard(): DashboardState {
           });
           revenueFromReports = true;
 
-          // KPI doanh thu tháng này / tháng trước — lấy từ cùng nguồn.
+          // KPI doanh thu tháng này / tháng trước - lấy từ cùng nguồn.
           const thisKey = `${y}-${String(m).padStart(2, "0")}`;
           const prevDate = new Date(Date.UTC(y, m - 2, 1));
           const prevKey = `${prevDate.getUTCFullYear()}-${String(
@@ -345,7 +345,7 @@ export function useAdminDashboard(): DashboardState {
         if (canReadInvoices && invoiceTotal > invoices.length) {
           errs.push(
             "Doanh thu 12 tháng chỉ tính trên " +
-              `${invoices.length}/${invoiceTotal} hóa đơn gần nhất — ` +
+              `${invoices.length}/${invoiceTotal} hóa đơn gần nhất - ` +
               "cần quyền xem báo cáo để có số liệu đầy đủ.",
           );
         }
@@ -392,8 +392,16 @@ export function useAdminDashboard(): DashboardState {
       );
 
       // ── KPI ──────────────────────────────────────────────────────────────
+      // "Hoàn thành" theo nghĩa đã sửa xong việc = PENDING_PAYMENT (chờ thu
+      // tiền) hoặc CLOSED (đã thu). COMPLETED là trạng thái cũ mà
+      // `WorkOrderCompletionTransaction` không còn ghi, nhưng vẫn phải đếm vì
+      // dữ liệu trước khi đổi luồng còn nằm ở đó - nếu bỏ sót, tỉ lệ hoàn
+      // thành tụt về gần 0% trên dữ liệu mới.
       const completedOrders = workOrders.filter(
-        (w) => w.status === "COMPLETED" || w.status === "CLOSED",
+        (w) =>
+          w.status === "PENDING_PAYMENT" ||
+          w.status === "CLOSED" ||
+          w.status === "COMPLETED",
       );
       const conversion =
         workOrders.length > 0

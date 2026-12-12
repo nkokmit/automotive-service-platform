@@ -14,7 +14,7 @@
  *     (`Set<UUID>`), KHÔNG phải object `{ permissionIds: [...] }`.
  *  2. `POST /api/users/{id}/roles` cũng nhận mảng UUID thuần.
  *  3. Tên role gửi lên KHÔNG có prefix `ROLE_`; tên permission gửi lên KHÔNG có
- *     prefix `PERMISSION_` — backend tự thêm prefix khi dựng authority.
+ *     prefix `PERMISSION_` - backend tự thêm prefix khi dựng authority.
  *  4. Xoá role / permission là **soft delete** (HTTP 204, body rỗng).
  */
 import client from "../client";
@@ -135,7 +135,7 @@ export const roleApi = {
   },
 
   /**
-   * Gán permission cho vai trò — **thay thế toàn bộ** tập permission hiện có.
+   * Gán permission cho vai trò - **thay thế toàn bộ** tập permission hiện có.
    *
    * Body là mảng UUID thuần (`Set<UUID>`), không phải object.
    * Cần authority `ROLE_WRITE`.
@@ -168,7 +168,7 @@ export const roleApi = {
 
 export const userRoleApi = {
   /**
-   * Gán role cho user — **thay thế toàn bộ** tập role hiện có.
+   * Gán role cho user - **thay thế toàn bộ** tập role hiện có.
    *
    * Body là mảng UUID thuần (`Set<UUID>`). Cần authority `USER_UPDATE`.
    */

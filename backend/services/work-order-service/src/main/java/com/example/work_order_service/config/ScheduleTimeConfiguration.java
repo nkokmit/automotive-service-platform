@@ -10,8 +10,8 @@ import java.time.ZoneId;
 /**
  * Múi giờ dùng để tra cứu lịch làm việc.
  *
- * <p>Phải khớp với {@code staff-service} — cùng một {@code app.schedule-zone-id}
- * trong {@code .env} — vì khung giờ của phiếu được quy đổi sang ngày theo múi
+ * <p>Phải khớp với {@code staff-service} - cùng một {@code app.schedule-zone-id}
+ * trong {@code .env} - vì khung giờ của phiếu được quy đổi sang ngày theo múi
  * giờ này trước khi hỏi staff-service.
  */
 @Configuration

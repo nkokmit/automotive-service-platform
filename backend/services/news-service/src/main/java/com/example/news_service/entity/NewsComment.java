@@ -44,7 +44,7 @@ public class NewsComment {
     /**
      * Bình luận cha (trả lời).
      *
-     * <p>UUID lưu dạng VARCHAR(36) — dùng {@code @JdbcTypeCode(SqlTypes.VARCHAR)}
+     * <p>UUID lưu dạng VARCHAR(36) - dùng {@code @JdbcTypeCode(SqlTypes.VARCHAR)}
      * để khớp với DDL {@code parent_id VARCHAR(36)} và quy ước ID của
      * project (GLOBAL_RULES §2). Thiếu chú thích này, Hibernate sẽ kỳ vọng
      * kiểu {@code binary(36)} và validate schema fail.
@@ -58,7 +58,7 @@ public class NewsComment {
     private Boolean isActive = Boolean.TRUE;
 
     /**
-     * Số lượt thích — cột denormalized để sắp xếp bình luận theo "nhiều
+     * Số lượt thích - cột denormalized để sắp xếp bình luận theo "nhiều
      * người thích nhất" mà không phải JOIN bảng {@code news_comment_likes}.
      */
     @Column(name = "like_count", nullable = false)

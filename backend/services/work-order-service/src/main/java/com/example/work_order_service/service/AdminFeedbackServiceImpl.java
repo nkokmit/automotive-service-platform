@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
  * <p>Khác với {@link WorkOrderFeedbackServiceImpl} (phía khách hàng), lớp này
  * cần bổ sung thông tin nhận diện từ service khác: tên khách hàng và biển số
  * xe. Vì vậy nó gom các id khách/xe của trang hiện tại rồi tra BATCH (một lần
- * gọi mỗi loại) thay vì gọi từng bản ghi — tránh N+1 request liên service.
+ * gọi mỗi loại) thay vì gọi từng bản ghi - tránh N+1 request liên service.
  */
 @Service
 @RequiredArgsConstructor
@@ -68,7 +68,7 @@ public class AdminFeedbackServiceImpl implements AdminFeedbackService {
         List<AdminFeedbackResponse> items = enrich(feedbacks.getContent());
 
         // Thống kê tổng quan luôn tính trên TOÀN BỘ đánh giá (không phụ thuộc bộ
-        // lọc) — admin cần thấy bức tranh toàn cửa hàng, không phải của riêng
+        // lọc) - admin cần thấy bức tranh toàn cửa hàng, không phải của riêng
         // trang đang xem.
         FeedbackAggregateProjection aggregate = feedbackRepository.summarize();
         long reviewCount = aggregate == null || aggregate.getReviewCount() == null
@@ -93,7 +93,7 @@ public class AdminFeedbackServiceImpl implements AdminFeedbackService {
     @Override
     @Transactional
     public boolean delete(UUID feedbackId) {
-        // deleteById trả void — kiểm tra tồn tại trước để báo kết quả rõ ràng.
+        // deleteById trả void - kiểm tra tồn tại trước để báo kết quả rõ ràng.
         if (!feedbackRepository.existsById(feedbackId)) {
             return false;
         }
@@ -119,7 +119,7 @@ public class AdminFeedbackServiceImpl implements AdminFeedbackService {
                 .map(feedback -> feedback.getWorkOrder().getVehicleId())
                 .collect(Collectors.toSet());
 
-        // Tra batch — một lần gọi cho tất cả khách, một lần cho tất cả xe.
+        // Tra batch - một lần gọi cho tất cả khách, một lần cho tất cả xe.
         Map<UUID, CustomerSummaryContract> customers =
                 integrationService.getCustomersBatch(customerIds);
         Map<UUID, VehicleSummaryContract> vehicles =

@@ -43,6 +43,25 @@ class ServiceCatalogServiceImplTest {
     private ServiceVehiclePricingRepository serviceVehiclePricingRepository;
 
     @Test
+    void internalCatalogBatchIncludesInactiveServicesForHistoricalReports() {
+        UUID serviceId = UUID.randomUUID();
+        UUID categoryId = UUID.randomUUID();
+        var category = com.example.inventory_service.entity.ServiceCategory.builder()
+                .id(categoryId).name("Maintenance").build();
+        var item = com.example.inventory_service.entity.Service.builder()
+                .id(serviceId).name("Oil change").category(category).isActive(false).build();
+        when(serviceRepository.findAllById(List.of(serviceId))).thenReturn(List.of(item));
+
+        var result = service().getInternalCatalogBatch(List.of(serviceId));
+
+        assertEquals(1, result.size());
+        assertEquals(serviceId, result.get(0).id());
+        assertEquals(categoryId, result.get(0).categoryId());
+        assertEquals("Maintenance", result.get(0).categoryName());
+        assertEquals("Oil change", result.get(0).name());
+    }
+
+    @Test
     void internalBomIncludesPartSnapshotsAndSellingPrice() {
         UUID serviceId = UUID.randomUUID();
         UUID partId = UUID.randomUUID();

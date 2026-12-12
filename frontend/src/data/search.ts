@@ -1,5 +1,5 @@
 /**
- * Tìm kiếm toàn site — chỉ dịch vụ (catalog thật từ inventory-service).
+ * Tìm kiếm toàn site - chỉ dịch vụ (catalog thật từ inventory-service).
  *
  * Phụ tùng không còn trang storefront riêng (đã gỡ `/parts`) nên chỉ xuất
  * hiện trong kết quả tìm kiếm dưới dạng "phụ tùng đi kèm" của từng dịch vụ
@@ -71,7 +71,7 @@ export function searchAll(query: string, options: SearchOptions): SearchResultGr
   return { services: serviceHits };
 }
 
-/** Gợi ý tức thì — gộp các nhóm thành danh sách phẳng, giới hạn `limit`. */
+/** Gợi ý tức thì - gộp các nhóm thành danh sách phẳng, giới hạn `limit`. */
 export function suggest(query: string, options: SearchOptions, limit = 6): SearchHit[] {
   const groups = searchAll(query, options);
   return groups.services.slice(0, limit).map(

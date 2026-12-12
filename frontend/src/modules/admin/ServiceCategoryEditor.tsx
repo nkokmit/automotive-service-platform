@@ -1,5 +1,5 @@
 /**
- * ServiceCategoryEditor — modal tạo / sửa NHÓM DỊCH VỤ.
+ * ServiceCategoryEditor - modal tạo / sửa NHÓM DỊCH VỤ.
  *
  * Tách riêng khỏi `ServiceCategoryManager` để dùng lại được ở 2 nơi:
  *  - Panel quản lý nhóm trong màn `/admin/services`.

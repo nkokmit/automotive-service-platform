@@ -4,7 +4,7 @@ package com.example.billing_service.service;
  * Độ mịn của kỳ báo cáo.
  *
  * <p>Mỗi giá trị ánh xạ tới một {@code DATE_FORMAT} của MySQL. Chuỗi format
- * được chọn TỪ CODE, không nhận từ client — chặn SQL injection qua tham số
+ * được chọn TỪ CODE, không nhận từ client - chặn SQL injection qua tham số
  * {@code periodFormat}.
  */
 public enum ReportGranularity {

@@ -38,7 +38,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// Dashboard — trang tổng quan cho admin
+// Dashboard - trang tổng quan cho admin
 // =========================
 
 export default function AdminDashboard() {

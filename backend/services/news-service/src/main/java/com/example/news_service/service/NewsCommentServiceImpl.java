@@ -148,7 +148,7 @@ public class NewsCommentServiceImpl implements NewsCommentService {
             comment.setLikeCount(Math.max(0, comment.getLikeCount() - 1));
             log.info("Đã bỏ thích bình luận: commentId={}, userId={}", commentId, userId);
         } else {
-            // Thích — ràng buộc UNIQUE (comment_id, user_id) chống thích trùng.
+            // Thích - ràng buộc UNIQUE (comment_id, user_id) chống thích trùng.
             NewsCommentLike like = NewsCommentLike.builder()
                     .comment(comment)
                     .userId(userId)

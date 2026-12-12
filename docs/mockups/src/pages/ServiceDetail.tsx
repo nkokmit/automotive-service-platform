@@ -322,7 +322,7 @@ export default function ServiceDetail() {
             </div>
           )}
 
-          {/* Related parts — gợi ý phụ tùng phù hợp với dịch vụ */}
+          {/* Related parts - gợi ý phụ tùng phù hợp với dịch vụ */}
           <ServiceRelatedParts
             serviceCategory={service.category}
             serviceName={service.name}

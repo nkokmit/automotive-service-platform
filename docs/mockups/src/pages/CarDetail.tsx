@@ -52,7 +52,7 @@ const mockSellerPhones: Record<string, string> = {
   "Trần Thị B": "0987 654 321",
 };
 
-// Mock reviews cho xe — vì Car chỉ có rating/reviewsCount trong data
+// Mock reviews cho xe - vì Car chỉ có rating/reviewsCount trong data
 // (sẽ wrap thành API useReviews(carId) khi backend xong)
 const mockReviews = [
   {
@@ -352,7 +352,7 @@ export default function CarDetail() {
             <IconCar size={32} className="text-ink-muted" />
           </div>
           <p className="text-xs uppercase tracking-wider text-primary font-semibold mb-2">
-            404 — Không tìm thấy xe
+            404 - Không tìm thấy xe
           </p>
           <h1 className="text-xl font-bold mb-2">Xe không tồn tại hoặc đã bán</h1>
           <p className="text-sm text-ink-light mb-6">
@@ -811,7 +811,7 @@ export default function CarDetail() {
             </div>
 
             <p className="text-xs text-ink-muted text-center">
-              AutoCare chỉ kết nối — không thu phí.
+              AutoCare chỉ kết nối - không thu phí.
             </p>
           </div>
         </div>

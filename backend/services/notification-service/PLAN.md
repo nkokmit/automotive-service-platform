@@ -17,7 +17,7 @@ Tài liệu này là bản thiết kế kỹ thuật và chỉ dẫn thực thi 
 
 ## 🔄 2. Luồng Xử Lý Sự Kiện & Cơ Chế Tin Cậy
 
-### 2.1. Inbox Pattern (`processed_events` — Chống gửi trùng thông báo)
+### 2.1. Inbox Pattern (`processed_events` - Chống gửi trùng thông báo)
 
 1. Mọi sự kiện Kafka tiêu thụ đều kèm theo `eventId` duy nhất (lấy từ header `X-Event-Id` hoặc trường `eventId` trong payload).
 2. Khi `@KafkaListener` nhận sự kiện, mở một `@Transactional` duy nhất và thực thi:
@@ -107,7 +107,7 @@ Tài liệu này là bản thiết kế kỹ thuật và chỉ dẫn thực thi 
 * [x] **5.1. Cập nhật `api-gateway`:** Thêm 2 route mới `/api/notifications/**` và `/api/notification-templates/**` (không dùng `StripPrefix`).
 * [x] **5.2. Cập nhật phân quyền (`user-service`):** Tạo Flyway migration tiếp theo để seed các quyền `NOTIFICATION_SEND`, `NOTIFICATION_TEMPLATE_READ`, `NOTIFICATION_TEMPLATE_WRITE` và gán cho `ADMIN`, `MANAGER`.
 * [x] **5.3. Kiểm thử:**
-  * [x] Test Inbox Idempotency: Gọi listener 3 lần cùng một `PaymentCompletedEvent` — xác nhận chỉ tạo 1 thông báo In-App và 1 bản ghi gửi Email.
+  * [x] Test Inbox Idempotency: Gọi listener 3 lần cùng một `PaymentCompletedEvent` - xác nhận chỉ tạo 1 thông báo In-App và 1 bản ghi gửi Email.
   * [x] Test Retry Email: Mock Brevo API trả lỗi, xác nhận bản ghi tăng `retry_count` và được gửi thành công lại khi API hoạt động.
   * [x] Chạy `mvnw.cmd compile` trên `notification-service`, `api-gateway`, `user-service`.
 

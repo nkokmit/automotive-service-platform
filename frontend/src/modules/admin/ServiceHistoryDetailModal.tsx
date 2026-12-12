@@ -1,10 +1,10 @@
 /**
- * `ServiceHistoryDetailModal` — xem chi tiết một bản ghi nhật ký bảo dưỡng.
+ * `ServiceHistoryDetailModal` - xem chi tiết một bản ghi nhật ký bảo dưỡng.
  *
  * <p>Backend KHÔNG có endpoint lấy 1 bản ghi (`GET /api/service-history/{id}`),
  * nhưng DTO `ServiceHistoryResponse` đã chứa đầy đủ thông tin chi tiết
  * (biển số, hãng/dòng xe, khách hàng, ODO, garage, mô tả, workOrderId).
- * Nên modal này nhận luôn object đã có sẵn từ danh sách — không cần gọi API
+ * Nên modal này nhận luôn object đã có sẵn từ danh sách - không cần gọi API
  * riêng.
  *
  * <p>Nếu bản ghi đến từ một Work Order thì hiển thị nút mở chi tiết phiếu đó
@@ -37,7 +37,7 @@ const RECORD_TYPE_META: Record<
 };
 
 function fmtDateTime(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return iso;
@@ -65,7 +65,7 @@ export default function ServiceHistoryDetailModal({
     tone: "warning" as const,
   };
 
-  /** Phiếu sửa chữa gốc — chỉ tải khi người dùng bấm "Xem phiếu sửa chữa". */
+  /** Phiếu sửa chữa gốc - chỉ tải khi người dùng bấm "Xem phiếu sửa chữa". */
   const [workOrder, setWorkOrder] = useState<WorkOrderResponse | null>(null);
   const [showWorkOrder, setShowWorkOrder] = useState(false);
   const [loadingWo, setLoadingWo] = useState(false);
@@ -146,14 +146,14 @@ export default function ServiceHistoryDetailModal({
                     {history.licensePlate}
                   </span>
                 ) : (
-                  <span className="text-ink-muted">—</span>
+                  <span className="text-ink-muted">-</span>
                 )}
               </InfoBox>
               <InfoBox label="Hãng & dòng xe">
                 {[history.vehicleMake, history.vehicleModel]
                   .filter(Boolean)
                   .join(" ") || (
-                  <span className="text-ink-muted">—</span>
+                  <span className="text-ink-muted">-</span>
                 )}
               </InfoBox>
             </div>
@@ -167,7 +167,7 @@ export default function ServiceHistoryDetailModal({
             <div className="grid sm:grid-cols-2 gap-3">
               <InfoBox label="Người mang xe">
                 {history.customerName || (
-                  <span className="text-ink-muted">—</span>
+                  <span className="text-ink-muted">-</span>
                 )}
               </InfoBox>
               <InfoBox label="Số km lúc bảo dưỡng">
@@ -176,7 +176,7 @@ export default function ServiceHistoryDetailModal({
                     {history.odometerKm.toLocaleString("vi-VN")} km
                   </span>
                 ) : (
-                  <span className="text-ink-muted">—</span>
+                  <span className="text-ink-muted">-</span>
                 )}
               </InfoBox>
             </div>
@@ -233,7 +233,7 @@ export default function ServiceHistoryDetailModal({
         </div>
       </div>
 
-      {/* Modal phiếu sửa chữa — nằm trên modal nhật ký */}
+      {/* Modal phiếu sửa chữa - nằm trên modal nhật ký */}
       {showWorkOrder && workOrder && (
         <div className="fixed inset-0 z-[60]">
           <AdminWorkOrderDetail

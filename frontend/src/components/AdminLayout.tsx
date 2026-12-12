@@ -67,7 +67,7 @@ import {
 } from "../config/adminAccess";
 
 // =========================
-// AdminLayout — shell chung cho /admin/*
+// AdminLayout - shell chung cho /admin/*
 // Gồm sidebar trái (240px) + topbar trên + content area.
 // =========================
 
@@ -86,15 +86,15 @@ interface NavItem {
    *
    * <p>`undefined` = khong gioi han (muc doanh nghiep chung). Khac rong = can
    * it nhat MOT authority trong danh sach. Danh sach lay tu ma tran
-   * `config/adminAccess.ts` — cung chinh la authority ma backend kiem tra.
+   * `config/adminAccess.ts` - cung chinh la authority ma backend kiem tra.
    */
   authority?: string[];
 }
 
 /**
  * Một mục trong sidebar. Có thể là:
- *  - `NavItem`  — trang đơn lẻ (mở trực tiếp, không kéo xuống)
- *  - `NavFolder` — nhóm các trang liên quan, bấm vào để kéo xuống (accordion)
+ *  - `NavItem`  - trang đơn lẻ (mở trực tiếp, không kéo xuống)
+ *  - `NavFolder` - nhóm các trang liên quan, bấm vào để kéo xuống (accordion)
  */
 interface NavFolder {
   kind: "folder";
@@ -330,7 +330,7 @@ function persistOpenFolders(ids: string[]): void {
   try {
     window.localStorage.setItem(OPEN_FOLDERS_KEY, JSON.stringify(ids));
   } catch {
-    // localStorage bị chặn (private mode) — bỏ qua, chỉ mất trạng thái.
+    // localStorage bị chặn (private mode) - bỏ qua, chỉ mất trạng thái.
   }
 }
 
@@ -338,7 +338,7 @@ function persistOpenFolders(ids: string[]): void {
  * Kiểm tra một route có đang active hay không.
  *
  * Route cha (`/admin/work-orders`) được coi là active khi đang ở route con
- * (`/admin/work-orders/mine`) — trừ khi chính route con cũng nằm trong danh
+ * (`/admin/work-orders/mine`) - trừ khi chính route con cũng nằm trong danh
  * sách, khi đó route cha dùng `end` để không bị highlight nhầm.
  */
 function isRouteActive(to: string, pathname: string): boolean {
@@ -372,7 +372,7 @@ export default function AdminLayout() {
   /**
    * Kiem tra quyen cua nguoi dung hien tai.
    *
-   * <p>Lay tu claim `authorities` cua access token — cung nguon voi backend
+   * <p>Lay tu claim `authorities` cua access token - cung nguon voi backend
    * dung de kiem tra `@PreAuthorize`, nen menu khong bao gio "co quyen" ma
    * API lai tra 403.
    */
@@ -387,7 +387,7 @@ export default function AdminLayout() {
    * <p>Được lưu vào localStorage để giữ nguyên sau khi tải lại trang.
    *
    * <p>Quy tắc hiển thị (accordion): khi điều hướng sang tab/trang khác, chỉ
-   * folder chứa route hiện tại được mở — các folder khác tự rút gọn lại.
+   * folder chứa route hiện tại được mở - các folder khác tự rút gọn lại.
    * Vì vậy `openFolders` được đồng bộ lại mỗi khi `location.pathname` đổi,
    * thay vì cộng dồn (accumulative) như trước.
    */
@@ -422,7 +422,7 @@ export default function AdminLayout() {
    * Folder có đang mở hay không.
    *
    * <p>Chỉ những folder người dùng tự bấm mở (`openFolders`) mới được tính
-   * là đang mở. Folder chứa route hiện tại KHÔNG bị ép mở — nếu ép thì nút
+   * là đang mở. Folder chứa route hiện tại KHÔNG bị ép mở - nếu ép thì nút
    * đóng của người dùng sẽ không bao giờ có tác dụng.
    */
   const isFolderOpen = useCallback(
@@ -467,7 +467,7 @@ export default function AdminLayout() {
     persistOpenFolders(next);
   }, [location.pathname, activeFolderIds]);
 
-  // Panel thông báo — dùng chung component NotificationBell.
+  // Panel thông báo - dùng chung component NotificationBell.
 
   // Ô tìm kiếm admin: điều hướng tới trang phù hợp dựa trên từ khoá.
   //
@@ -477,7 +477,7 @@ export default function AdminLayout() {
   const ADMIN_ROUTES: {
     match: RegExp;
     to: string;
-    /** Các từ khoá chỉ dùng để định tuyến — không đưa vào bộ lọc của bảng. */
+    /** Các từ khoá chỉ dùng để định tuyến - không đưa vào bộ lọc của bảng. */
     routeWords: string[];
   }[] = [
     {
@@ -533,7 +533,7 @@ export default function AdminLayout() {
       routeWords: ["xe", "xe của khách", "vehicle", "khách", "khách hàng", "customer"],
     },
     {
-      // "kho" chỉ dùng khi đi kèm "tồn"/"số lượng" — nếu để đứng độc lập
+      // "kho" chỉ dùng khi đi kèm "tồn"/"số lượng" - nếu để đứng độc lập
       // thì cụm "sổ kho" sẽ bị kéo về trang phụ tùng.
       match: /phụ tùng|phụ kiện|part|tồn kho|số lượng tồn/,
       to: "/admin/parts",
@@ -634,7 +634,7 @@ export default function AdminLayout() {
     if (!route) {
       navigate(`/admin/bookings?q=${encodeURIComponent(query)}`);
       t.info(
-        `Không xác định "${query}" thuộc mục nào — đang tìm trong danh sách lịch hẹn.`,
+        `Không xác định "${query}" thuộc mục nào - đang tìm trong danh sách lịch hẹn.`,
       );
       return;
     }
@@ -687,7 +687,7 @@ export default function AdminLayout() {
 
       {/* ============= MAIN ============= */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Topbar — padding `lg:px-8` khớp đúng `.container-page` của header
+        {/* Topbar - padding `lg:px-8` khớp đúng `.container-page` của header
             giao diện khách hàng, để cụm avatar bên phải nằm cùng lề với
             storefront. */}
         <header className="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-ink/8 h-16 flex items-center gap-3 px-4 sm:px-6 lg:px-8">
@@ -710,7 +710,7 @@ export default function AdminLayout() {
             />
           </div>
 
-          {/* Right actions — `ml-auto` đẩy cụm này sát mép phải viewport.
+          {/* Right actions - `ml-auto` đẩy cụm này sát mép phải viewport.
               KHÔNG thêm `lg:ml-2` như header giao diện khách hàng: ở breakpoint
               `lg`, `ml-2` ghi đè `ml-auto` → cụm action bị đứng yên giữa
               header, cách mép phải tới ~240px. */}
@@ -724,7 +724,7 @@ export default function AdminLayout() {
               <span className="hidden md:inline">Trang khách hàng</span>
             </Link>
 
-            {/* Notifications — dùng chung component với Header (khách hàng).
+            {/* Notifications - dùng chung component với Header (khách hàng).
                 Nguồn dữ liệu thật: notification-service (SSE + unread-count). */}
             <NotificationBell />
 
@@ -765,7 +765,7 @@ export default function AdminLayout() {
 // =========================
 
 /**
- * Một "quản lý ..." trong sidebar — bấm vào để kéo xuống danh sách bên trong.
+ * Một "quản lý ..." trong sidebar - bấm vào để kéo xuống danh sách bên trong.
  *
  * Folder luôn hiển thị chevron xuống/xuống phải để người dùng biết có thể
  * mở ra. Trạng thái mở/đóng do parent quản lý (lưu localStorage).
@@ -820,7 +820,7 @@ function NavFolderBlock({
         />
       </button>
 
-      {/* Danh sách con — kéo xuống (accordion) */}
+      {/* Danh sách con - kéo xuống (accordion) */}
       <div
         className={[
           "grid transition-[grid-template-rows] duration-200 ease-out",
@@ -892,7 +892,7 @@ function SidebarContent({
    * <p>- Folder: loc TUNG muc ben trong; an folder neu khong con muc nao.
    *
    * <p>Quan trong: phai loc ca `folder.items`, khong chi kiem tra folder co
-   * "it nhat mot muc hien" hay khong — neu khong loc thi cac muc khong du
+   * "it nhat mot muc hien" hay khong - neu khong loc thi cac muc khong du
    * quyen van xuat hien ben trong folder.
    */
   const visibleGroups = useMemo(
@@ -972,7 +972,7 @@ function SidebarContent({
                       to={item.to}
                       end={
                         item.to === "/admin" ||
-                        // Route con của "Phiếu sửa chữa" — `end` để trang cha
+                        // Route con của "Phiếu sửa chữa" - `end` để trang cha
                         // không bị highlight khi đang ở trang con.
                         item.to === "/admin/work-orders" ||
                         item.to === "/admin/work-orders/mine"

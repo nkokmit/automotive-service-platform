@@ -25,6 +25,6 @@ public interface RevenueByItemProjection {
 
     BigDecimal getGrossRevenue();
 
-    /** Doanh thu thuần — đã phân bổ chiết khấu/thuế theo tỉ lệ dòng hàng. */
+    /** Doanh thu thuần - đã phân bổ chiết khấu/thuế theo tỉ lệ dòng hàng. */
     BigDecimal getNetRevenue();
 }

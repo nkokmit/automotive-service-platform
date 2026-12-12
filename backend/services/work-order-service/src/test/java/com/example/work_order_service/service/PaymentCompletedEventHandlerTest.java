@@ -6,6 +6,8 @@ import com.example.work_order_service.enums.WorkOrderStatus;
 import com.example.work_order_service.exception.ApiException;
 import com.example.work_order_service.exception.ErrorCode;
 import com.example.work_order_service.messaging.event.PaymentCompletedEvent;
+import com.example.work_order_service.messaging.event.WorkOrderClosedEvent;
+import com.example.work_order_service.messaging.producer.WorkOrderClosedEventPublisher;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderStatusHistoryRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,13 +38,16 @@ class PaymentCompletedEventHandlerTest {
     private WorkOrderRepository workOrderRepository;
     @Mock
     private WorkOrderStatusHistoryRepository historyRepository;
+    @Mock
+    private WorkOrderClosedEventPublisher closedEventPublisher;
 
     private WorkOrder workOrder;
     private PaymentCompletedEventHandler handler;
 
     @BeforeEach
     void setUp() {
-        handler = new PaymentCompletedEventHandler(workOrderRepository, historyRepository);
+        handler = new PaymentCompletedEventHandler(
+                workOrderRepository, historyRepository, closedEventPublisher);
         workOrder = WorkOrder.builder()
                 .id(workOrderId)
                 .customerId(customerId)
@@ -62,6 +67,13 @@ class PaymentCompletedEventHandlerTest {
         assertEquals(WorkOrderStatus.PENDING_PAYMENT.name(), history.getValue().getStatusFrom());
         assertEquals(WorkOrderStatus.CLOSED.name(), history.getValue().getStatusTo());
         assertEquals(customerId, history.getValue().getChangedBy());
+
+        // Booking chỉ được đóng qua event này, không qua nút bấm tay.
+        ArgumentCaptor<WorkOrderClosedEvent> closed =
+                ArgumentCaptor.forClass(WorkOrderClosedEvent.class);
+        verify(closedEventPublisher).publish(closed.capture());
+        assertEquals(workOrderId, closed.getValue().workOrderId());
+        assertEquals(customerId, closed.getValue().customerId());
     }
 
     @Test
@@ -72,6 +84,7 @@ class PaymentCompletedEventHandlerTest {
 
         verify(workOrderRepository, never()).saveAndFlush(workOrder);
         verify(historyRepository, never()).save(org.mockito.ArgumentMatchers.any());
+        verify(closedEventPublisher, never()).publish(org.mockito.ArgumentMatchers.any());
     }
 
     @Test

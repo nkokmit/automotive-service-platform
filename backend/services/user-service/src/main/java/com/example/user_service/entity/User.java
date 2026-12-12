@@ -30,7 +30,7 @@ import java.util.*;
 /**
  * Entity đại diện cho người dùng trong hệ thống.
  *
- * <p>Soft delete được áp dụng thông qua {@code @SQLRestriction} — mọi truy vấn
+ * <p>Soft delete được áp dụng thông qua {@code @SQLRestriction} - mọi truy vấn
  * JPA sẽ tự động bỏ qua các user đã bị xoá ({@code deleted_at IS NOT NULL}).
  */
 @Entity

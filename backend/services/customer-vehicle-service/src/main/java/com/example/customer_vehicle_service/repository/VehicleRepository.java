@@ -26,14 +26,14 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
      * bypass {@code @SQLRestriction}).
      *
      * <p>{@code uk_vehicles_vin} là UNIQUE cứng trong DB nên một VIN đã nằm trong
-     * bảng — kể cả dòng đã xoá mềm — thì không thể gán cho xe khác. Nếu chỉ dùng
+     * bảng - kể cả dòng đã xoá mềm - thì không thể gán cho xe khác. Nếu chỉ dùng
      * {@link #existsByVin(String)} thì một VIN tái sử dụng sẽ lọt qua check của
      * service rồi mới va {@code DataIntegrityViolationException} khi insert, tức
      * là client nhận 500 thay vì lỗi nghiệp vụ 2104.
      *
      * <p>Hệ quả: VIN của xe đã xoá mềm không thể tái sử dụng. Đây là hạn chế của
      * ràng buộc UNIQUE vĩnh viễn, chấp nhận được vì VIN vốn là định danh duy
-     * nhất của một phương tiện — khác với biển số vốn được phép tái sử dụng.
+     * nhất của một phương tiện - khác với biển số vốn được phép tái sử dụng.
      */
     @Query(value = """
     SELECT COUNT(*)
@@ -53,12 +53,12 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
      *
      * <p>Mỗi tham số {@code null} nghĩa là bỏ qua điều kiện lọc tương ứng:
      * <ul>
-     *   <li>{@code licensePlate} — so khớp chính xác biển số (đã chuẩn hoá
+     *   <li>{@code licensePlate} - so khớp chính xác biển số (đã chuẩn hoá
      *       uppercase ở service), vì biển số là mã định danh ngắn chứ không phải
      *       từ khoá tìm kiếm</li>
-     *   <li>{@code keyword} — tìm chuỗi con trong biển số / VIN / hãng / dòng xe,
+     *   <li>{@code keyword} - tìm chuỗi con trong biển số / VIN / hãng / dòng xe,
      *       không phân biệt hoa thường</li>
-     *   <li>{@code isActive} — lọc theo trạng thái hoạt động</li>
+     *   <li>{@code isActive} - lọc theo trạng thái hoạt động</li>
      * </ul>
      *
      * <p>VIN nullable được kiểm tra trong nhánh tìm kiếm riêng; các nhánh OR
@@ -94,7 +94,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
     /**
      * Lấy nhiều xe theo id trong MỘT truy vấn.
      *
-     * <p>Dùng khi cần tra cứu xe cho cả trang kết quả lịch sử bảo dưỡng — tránh
+     * <p>Dùng khi cần tra cứu xe cho cả trang kết quả lịch sử bảo dưỡng - tránh
      * N+1 query (mỗi dòng một lần {@code findById}).
      *
      * <p>Soft-deleted vehicle tự động bị loại nhờ {@code @SQLRestriction}, nên xe

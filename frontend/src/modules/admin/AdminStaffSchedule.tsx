@@ -1,5 +1,5 @@
 /**
- * AdminStaffSchedule — lịch trình chi tiết của một nhân viên.
+ * AdminStaffSchedule - lịch trình chi tiết của một nhân viên.
  *
  * Nguồn dữ liệu (staff-service):
  *  - GET    /api/staff/{id}/recurring-schedules      → lịch lặp lại theo tuần
@@ -22,7 +22,7 @@
  *  2. `ADD_SHIFT` ngược lại: ca **không có** trong lịch định kỳ của ngày đó, và
  *     ca làm việc phải đang hoạt động.
  *  3. Mỗi ca chỉ được có một ngoại lệ trong cùng một ngày.
- *  4. `PUT /recurring-schedules` là **thay thế toàn bộ** — lịch cũ ngoài payload
+ *  4. `PUT /recurring-schedules` là **thay thế toàn bộ** - lịch cũ ngoài payload
  *     sẽ bị xoá.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -43,6 +43,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import {
   staffAbsenceApi,
   staffScheduleApi,
@@ -140,7 +141,7 @@ function endOfDayInstant(iso: string): string {
  * ISO instant → giờ địa phương `HH:mm`.
  *
  * <p>Backend trả `Instant` (UTC) theo chuẩn ISO-8601 (`2026-11-23T01:00:00Z`).
- * Phải quy đổi qua `Date` để hiển thị đúng giờ địa phương — cắt chuỗi thẳng
+ * Phải quy đổi qua `Date` để hiển thị đúng giờ địa phương - cắt chuỗi thẳng
  * sẽ ra phần ngày chứ không phải giờ.
  */
 function shortTime(iso: string): string {
@@ -190,7 +191,7 @@ export default function AdminStaffSchedule() {
   // ── Form lịch định kỳ ───────────────────────────────────────────────────
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   /**
-   * Ngày bắt đầu hiệu lực — mặc định là **đầu tuần** (Thứ Hai) của hôm nay.
+   * Ngày bắt đầu hiệu lực - mặc định là **đầu tuần** (Thứ Hai) của hôm nay.
    *
    * <p>Lý do: lịch định kỳ là lịch "lặp theo tuần". Nếu bắt đầu từ hôm nay
    * (giữa tuần) thì các ngày đã qua trong tuần hiện tại vẫn giữ lịch cũ →
@@ -226,7 +227,7 @@ export default function AdminStaffSchedule() {
   const [exceptionReason, setExceptionReason] = useState("");
   const [savingException, setSavingException] = useState(false);
 
-  /** Danh sách ca làm việc — dùng cho dropdown ngoại lệ + lịch định kỳ. */
+  /** Danh sách ca làm việc - dùng cho dropdown ngoại lệ + lịch định kỳ. */
   const [shifts, setShifts] = useState<
     { id: string; code: string; name: string; isActive: boolean | null }[]
   >([]);
@@ -246,7 +247,7 @@ export default function AdminStaffSchedule() {
           endOfDayInstant(toDate),
         ),
         staffScheduleExceptionApi.listExceptions(staffId, fromDate, toDate),
-        // Ca làm việc — dùng chung endpoint của ca, cần WORK_SHIFT_READ.
+        // Ca làm việc - dùng chung endpoint của ca, cần WORK_SHIFT_READ.
         workShiftApi.listWorkShifts({ size: 100 }),
       ]);
 
@@ -278,7 +279,7 @@ export default function AdminStaffSchedule() {
   }, [load]);
 
   /**
-   * Nhom lich dinh ky theo thu trong tuan — CHI giu nhung doan hieu luc
+   * Nhom lich dinh ky theo thu trong tuan - CHI giu nhung doan hieu luc
    * trong khoang ngay dang xem.
    *
    * <p>Backend tra ve TAT CA cac doan hieu luc (ke ca nhung doan da het han
@@ -378,7 +379,7 @@ export default function AdminStaffSchedule() {
     if (!staffId) return;
     setSavingWeekly(true);
     try {
-      // PUT với danh sách rỗng — backend coi là "xoá mọi lịch chạm vào
+      // PUT với danh sách rỗng - backend coi là "xoá mọi lịch chạm vào
       // khoảng hiệu lực".
       //
       // QUAN TRỌNG: `effectiveFrom` phải là ngày sớm nhất có thể (vô thời hạn
@@ -565,6 +566,10 @@ export default function AdminStaffSchedule() {
     );
   }
 
+  // Phân trang phía client cho 2 danh sách ngày nghỉ / ngoại lệ.
+  const absencesPage = useClientPagination(absences, { resetKey: staffId });
+  const exceptionsPage = useClientPagination(exceptions, { resetKey: staffId });
+
   return (
     <div className="space-y-4">
       {error && (
@@ -599,7 +604,7 @@ export default function AdminStaffSchedule() {
             {loading
               ? "Đang tải lịch trình..."
               : schedule
-                ? `${schedule.fullName ?? "—"} · ${schedule.employeeCode ?? "—"}`
+                ? `${schedule.fullName ?? "-"} · ${schedule.employeeCode ?? "-"}`
                 : "Nhân viên"}
           </p>
         </div>
@@ -683,7 +688,7 @@ export default function AdminStaffSchedule() {
                       {DAY_LABELS[day] ?? day}
                     </div>
                     {list.length === 0 ? (
-                      <div className="text-[11px] text-ink-muted">—</div>
+                      <div className="text-[11px] text-ink-muted">-</div>
                     ) : (
                       <div className="space-y-1">
                         {Array.from(new Map(list.map((r) => [r.shiftId, r])).values()).map(
@@ -694,7 +699,7 @@ export default function AdminStaffSchedule() {
                           >
                             <IconClock size={10} className="text-ink-muted" />
                             <span className="font-medium">
-                              {shiftById[r.shiftId]?.code ?? "—"}
+                              {shiftById[r.shiftId]?.code ?? "-"}
                             </span>
                             <span className="text-ink-muted truncate">
                               {shiftById[r.shiftId]?.name}
@@ -816,7 +821,7 @@ export default function AdminStaffSchedule() {
                 </tr>
               </thead>
               <tbody>
-                {absences.map((a) => (
+                {absencesPage.paged.map((a) => (
                   <tr
                     key={a.absenceId}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -833,7 +838,7 @@ export default function AdminStaffSchedule() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted">
-                      {a.reason ?? "—"}
+                      {a.reason ?? "-"}
                     </td>
                     {canManageAbsence && (
                       <td className="px-4 py-3 text-right">
@@ -861,6 +866,13 @@ export default function AdminStaffSchedule() {
             </table>
           </div>
         )}
+        <Pagination
+          page={absencesPage.page}
+          pageSize={absencesPage.pageSize}
+          totalItems={absencesPage.total}
+          onPageChange={absencesPage.setPage}
+          itemLabel="ngày nghỉ"
+        />
       </Card>
 
       {/* Ngoại lệ lịch trình */}
@@ -899,7 +911,7 @@ export default function AdminStaffSchedule() {
                 </tr>
               </thead>
               <tbody>
-                {exceptions.map((e) => (
+                {exceptionsPage.paged.map((e) => (
                   <tr
                     key={e.exceptionId}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -917,13 +929,13 @@ export default function AdminStaffSchedule() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      {shiftById[e.shiftId]?.code ?? "—"}
+                      {shiftById[e.shiftId]?.code ?? "-"}
                       <span className="text-ink-muted ml-1">
                         {shiftById[e.shiftId]?.name}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted">
-                      {e.reason ?? "—"}
+                      {e.reason ?? "-"}
                     </td>
                     {canManageException && (
                       <td className="px-4 py-3 text-right">
@@ -951,6 +963,13 @@ export default function AdminStaffSchedule() {
             </table>
           </div>
         )}
+        <Pagination
+          page={exceptionsPage.page}
+          pageSize={exceptionsPage.pageSize}
+          totalItems={exceptionsPage.total}
+          onPageChange={exceptionsPage.setPage}
+          itemLabel="ngoại lệ"
+        />
       </Card>
 
       {/* ── Modal: lịch định kỳ ─────────────────────────────────────────── */}
@@ -1022,7 +1041,7 @@ export default function AdminStaffSchedule() {
                             ].join(" ")}
                             title={
                               s.isActive !== true
-                                ? "Ca đang tạm ngưng — không thể dùng cho lịch định kỳ"
+                                ? "Ca đang tạm ngưng - không thể dùng cho lịch định kỳ"
                                 : `${s.code} · ${s.name}`
                             }
                           >
@@ -1225,10 +1244,10 @@ export default function AdminStaffSchedule() {
                       >
                         {s.code} · {s.name}
                         {exceptionType === "CANCEL_SHIFT" && !scheduled
-                          ? " — không có trong lịch định kỳ"
+                          ? " - không có trong lịch định kỳ"
                           : ""}
                         {exceptionType === "ADD_SHIFT" && scheduled
-                          ? " — đã có trong lịch định kỳ"
+                          ? " - đã có trong lịch định kỳ"
                           : ""}
                       </option>
                     );

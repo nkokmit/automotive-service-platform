@@ -391,7 +391,7 @@ export const IconEdit = ({ size, ...p }: IconProps) => (
   </svg>
 );
 
-/** Con mắt có gạch — dùng cho nút "Ẩn" (đưa bản ghi về trạng thái ẩn). */
+/** Con mắt có gạch - dùng cho nút "Ẩn" (đưa bản ghi về trạng thái ẩn). */
 export const IconEyeOff = ({ size, ...p }: IconProps) => (
   <svg {...base(size)} {...p}>
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
@@ -400,7 +400,7 @@ export const IconEyeOff = ({ size, ...p }: IconProps) => (
   </svg>
 );
 
-/** Trái tim — dùng cho nút thích bình luận. */
+/** Trái tim - dùng cho nút thích bình luận. */
 export const IconHeart = ({ size, filled, ...p }: IconProps & { filled?: boolean }) => (
   <svg
     {...base(size)}
@@ -497,6 +497,12 @@ export const IconChevronDown = ({ size, ...p }: IconProps) => (
 export const IconChevronRight = ({ size, ...p }: IconProps) => (
   <svg {...base(size)} {...p}>
     <polyline points="9 18 15 12 9 6" />
+  </svg>
+);
+
+export const IconChevronLeft = ({ size, ...p }: IconProps) => (
+  <svg {...base(size)} {...p}>
+    <polyline points="15 18 9 12 15 6" />
   </svg>
 );
 

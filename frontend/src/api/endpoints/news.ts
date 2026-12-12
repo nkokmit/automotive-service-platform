@@ -1,5 +1,5 @@
 /**
- * Endpoint client cho `news-service` — tin tức (danh mục + bài viết + bình luận).
+ * Endpoint client cho `news-service` - tin tức (danh mục + bài viết + bình luận).
  *
  * Yêu cầu authority:
  *  - `NEWS_CATEGORY_READ` / `NEWS_CATEGORY_WRITE` cho /api/news-categories
@@ -8,7 +8,7 @@
  *                                               cho /api/news-comments
  *
  * Lưu ý: các endpoint GET (đọc bài viết, danh mục, bình luận) được gateway
- * whitelist `permitAll()` — khách chưa đăng nhập vẫn đọc được tin tức.
+ * whitelist `permitAll()` - khách chưa đăng nhập vẫn đọc được tin tức.
  * Ghi bình luận thì bắt buộc đăng nhập (`NEWS_COMMENT_CREATE`).
  */
 import client from "../client";
@@ -21,19 +21,19 @@ import type {
   PageResponse,
 } from "../types";
 
-/** Payload tạo/sửa danh mục bài viết — khớp `NewsCategoryRequest.java`. */
+/** Payload tạo/sửa danh mục bài viết - khớp `NewsCategoryRequest.java`. */
 export interface NewsCategoryWriteRequest {
-  /** Mã danh mục — bắt buộc, tối đa 30 ký tự. */
+  /** Mã danh mục - bắt buộc, tối đa 30 ký tự. */
   code: string;
   name: string;
   description?: string | null;
 }
 
-/** Payload tạo/sửa bài viết — khớp `NewsArticleRequest.java`. */
+/** Payload tạo/sửa bài viết - khớp `NewsArticleRequest.java`. */
 export interface NewsArticleWriteRequest {
   categoryId: string;
   title: string;
-  /** Đường dẫn (slug) — bỏ trống thì backend tự sinh từ tiêu đề. */
+  /** Đường dẫn (slug) - bỏ trống thì backend tự sinh từ tiêu đề. */
   slug?: string | null;
   summary?: string | null;
   content?: string | null;
@@ -43,15 +43,15 @@ export interface NewsArticleWriteRequest {
   featured?: boolean;
 }
 
-/** Payload gửi bình luận — khớp `NewsCommentRequest.java`. */
+/** Payload gửi bình luận - khớp `NewsCommentRequest.java`. */
 export interface NewsCommentWriteRequest {
   content: string;
-  /** Bình luận cha (trả lời) — tuỳ chọn. */
+  /** Bình luận cha (trả lời) - tuỳ chọn. */
   parentId?: string | null;
 }
 
 /**
- * Cách sắp xếp bình luận — khớp `NewsCommentSort.java`.
+ * Cách sắp xếp bình luận - khớp `NewsCommentSort.java`.
  *
  * - `oldest`: cũ nhất trước (mặc định, giữ luồng hội thoại)
  * - `newest`: mới nhất trước
@@ -59,7 +59,7 @@ export interface NewsCommentWriteRequest {
  */
 export type NewsCommentSort = "oldest" | "newest" | "mostLiked";
 
-/** Kết quả tải lên ảnh — khớp `NewsImageUploadResponse.java`. */
+/** Kết quả tải lên ảnh - khớp `NewsImageUploadResponse.java`. */
 export interface NewsImageUploadResponse {
   /** URL công khai để nhúng vào nội dung bài viết. */
   url: string;
@@ -91,7 +91,7 @@ export const newsApi = {
     );
   },
 
-  /** Toàn bộ danh mục dạng list — dùng cho dropdown bộ lọc. */
+  /** Toàn bộ danh mục dạng list - dùng cho dropdown bộ lọc. */
   listAllCategories: async (): Promise<NewsCategoryResponse[]> => {
     return client.request<NewsCategoryResponse[]>("/api/news-categories/all");
   },
@@ -127,7 +127,7 @@ export const newsApi = {
   },
 
   // ── Bài viết (đọc công khai) ───────────────────────────────────────────────
-  /** Danh sách bài viết đã đăng — công khai. */
+  /** Danh sách bài viết đã đăng - công khai. */
   listPublishedArticles: async (
     params: ListNewsArticlesParams = {},
   ): Promise<PageResponse<NewsArticleResponse>> => {
@@ -145,7 +145,7 @@ export const newsApi = {
     );
   },
 
-  /** Bài viết nổi bật — công khai. */
+  /** Bài viết nổi bật - công khai. */
   listFeaturedArticles: async (
     params: { page?: number; size?: number } = {},
   ): Promise<PageResponse<NewsArticleResponse>> => {
@@ -155,12 +155,12 @@ export const newsApi = {
     );
   },
 
-  /** Chi tiết bài viết theo slug — công khai (mỗi lượt đọc tăng view count). */
+  /** Chi tiết bài viết theo slug - công khai (mỗi lượt đọc tăng view count). */
   getArticleBySlug: async (slug: string): Promise<NewsArticleResponse> => {
     return client.request<NewsArticleResponse>(`/api/news-articles/${slug}`);
   },
 
-  /** Bài viết liên quan (cùng danh mục) — công khai. */
+  /** Bài viết liên quan (cùng danh mục) - công khai. */
   listRelatedArticles: async (
     articleId: string,
     params: { page?: number; size?: number } = {},
@@ -265,7 +265,7 @@ export const newsApi = {
     });
   },
 
-  // ── Bình luận ───────────────────────────────────────────────────────────────  /** Bình luận đang hiển thị của một bài viết — công khai. */
+  // ── Bình luận ───────────────────────────────────────────────────────────────  /** Bình luận đang hiển thị của một bài viết - công khai. */
   listComments: async (
     articleId: string,
     sort?: NewsCommentSort,

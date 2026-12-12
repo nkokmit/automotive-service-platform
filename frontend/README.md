@@ -1,6 +1,6 @@
-# AutoCare — Frontend
+# AutoCare - Frontend
 
-Frontend cho **Automotive Service Platform** — React 18 + TypeScript + Vite + Tailwind CSS.
+Frontend cho **Automotive Service Platform** - React 18 + TypeScript + Vite + Tailwind CSS.
 
 ## Stack
 
@@ -64,7 +64,7 @@ frontend/
 └── package.json
 ```
 
-## API Gateway — proxy qua Vite
+## API Gateway - proxy qua Vite
 
 Tất cả HTTP request tới backend đi qua `src/api/client.ts` (fetch wrapper), `baseURL = ""`.
 Trong dev, Vite proxy chuyển `/api/*` → `http://localhost:4000` (Spring Cloud Gateway).
@@ -114,7 +114,7 @@ npm run preview
 ## Lưu ý quan trọng
 
 - KHÔNG thêm dependencies mới (chỉ dùng React 18 + Vite 5 + Tailwind 3 + React Router 6).
-- KHÔNG dùng Redux/Zustand/Jotai — chỉ React built-in + `useReducer`.
+- KHÔNG dùng Redux/Zustand/Jotai - chỉ React built-in + `useReducer`.
 - TypeScript **strict mode** luôn bật (xem `tsconfig.json`).
-- KHÔNG gọi `fetch()` trực tiếp — luôn qua `src/api/client.ts`.
+- KHÔNG gọi `fetch()` trực tiếp - luôn qua `src/api/client.ts`.
 - Tất cả page modules import theo đường dẫn tương đối `../../components/...`, `../../data/...`.

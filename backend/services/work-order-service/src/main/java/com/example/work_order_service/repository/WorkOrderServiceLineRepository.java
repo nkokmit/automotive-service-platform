@@ -32,6 +32,22 @@ public interface WorkOrderServiceLineRepository extends JpaRepository<WorkOrderS
     List<CompletedServiceLineProjection> findCompletedSnapshotsByWorkOrderIds(
             @Param("workOrderIds") Collection<UUID> workOrderIds);
 
+    /**
+     * Dòng dịch vụ đã hoàn thành của một phiếu, kèm id dòng để khách chấm điểm
+     * riêng từng dịch vụ khi gửi đánh giá.
+     */
+    @Query("""
+            select serviceLine.id as serviceLineId,
+                   serviceLine.serviceId as serviceId,
+                   serviceLine.snapshotName as snapshotName
+            from WorkOrderServiceLine serviceLine
+            where serviceLine.estimate.workOrder.id = :workOrderId
+              and serviceLine.status = com.example.work_order_service.enums.WorkOrderServiceStatus.COMPLETED
+            order by serviceLine.createdAt asc, serviceLine.id asc
+            """)
+    List<CompletedServiceLineProjection> findCompletedLinesByWorkOrderId(
+            @Param("workOrderId") UUID workOrderId);
+
     Optional<WorkOrderServiceLine> findByIdAndEstimate_Id(UUID id, UUID estimateId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

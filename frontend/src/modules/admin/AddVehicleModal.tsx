@@ -1,9 +1,9 @@
 /**
- * `AddVehicleModal` — modal thêm / sửa phương tiện, dùng chung.
+ * `AddVehicleModal` - modal thêm / sửa phương tiện, dùng chung.
  *
  * <p>Trước đây form này nằm riêng trong trang "Hồ sơ Xe & KH"
  * (`AdminCustomerVehicles.tsx`). Nhân viên xưởng gặp xe lạ khi tiếp nhận phải
- * quay lại trang đó để thêm — mất thời gian và dễ nhầm. Tách thành component
+ * quay lại trang đó để thêm - mất thời gian và dễ nhầm. Tách thành component
  * để màn "Lịch hẹn xưởng" mở được ngay tại chỗ.
  *
  * <p>Dùng cho cả 2 chế độ:
@@ -17,8 +17,13 @@ import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import type { VehicleResponse } from "../../api/types";
+import {
+  normalizeLicensePlate,
+  normalizeVehicleName,
+  normalizeVin,
+} from "../../utils/vehicleData";
 
-/** Giá trị mặc định của form — dùng chung cho cả 2 nơi mở modal. */
+/** Giá trị mặc định của form - dùng chung cho cả 2 nơi mở modal. */
 export function emptyVehicleForm(licensePlate = "") {
   return {
     licensePlate,
@@ -55,12 +60,12 @@ export function vehicleToForm(v: VehicleResponse): VehicleFormState {
 }
 
 export default function AddVehicleModal({
-  /** Xe đang sửa — bỏ trống nghĩa là thêm mới. */
+  /** Xe đang sửa - bỏ trống nghĩa là thêm mới. */
   vehicle,
   /** Biển số điền sẵn (VD: biển số của lịch hẹn đang tiếp nhận). */
   defaultLicensePlate = "",
   onClose,
-  /** Nhận về xe vừa tạo/cập nhật — parent dùng để chọn luôn xe đó. */
+  /** Nhận về xe vừa tạo/cập nhật - parent dùng để chọn luôn xe đó. */
   onCreated,
 }: {
   vehicle?: VehicleResponse | null;
@@ -89,16 +94,18 @@ export default function AddVehicleModal({
     setBusy(true);
     try {
       const payload = {
-        licensePlate: form.licensePlate.trim().toUpperCase(),
-        make: form.make.trim(),
-        model: form.model.trim(),
+        // Chuẩn hoá theo quy ước chung (utils/vehicleData.ts): "30a123.45" →
+        // "30A-12345", "toyota" → "Toyota". Backend chuẩn hoá lại lần nữa.
+        licensePlate: normalizeLicensePlate(form.licensePlate),
+        make: normalizeVehicleName(form.make),
+        model: normalizeVehicleName(form.model),
         modelYear: Number(form.modelYear) || undefined,
         trim: form.trim.trim() || null,
         color: form.color.trim() || null,
         fuelType: form.fuelType.trim() || null,
         transmission: form.transmission.trim() || null,
         odometerKm: Number(form.odometerKm) || 0,
-        vin: vin.length === 17 ? vin.toUpperCase() : null,
+        vin: vin.length === 17 ? normalizeVin(vin) : null,
         notes: form.notes.trim() || null,
       };
       const saved = isEdit
@@ -144,11 +151,18 @@ export default function AddVehicleModal({
         <div className="grid sm:grid-cols-2 gap-3">
           <Input
             label="Biển số xe *"
-            placeholder="VD: 51K-888.99"
+            placeholder="VD: 51K-888.99 hoặc 51k88899"
             value={form.licensePlate}
             onChange={(e) =>
               setForm({ ...form, licensePlate: e.target.value })
             }
+            onBlur={() =>
+              setForm((f) => ({
+                ...f,
+                licensePlate: normalizeLicensePlate(f.licensePlate),
+              }))
+            }
+            hint="Tự chuẩn hoá về dạng 51K-88899"
             required
           />
           <Input

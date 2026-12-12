@@ -1,5 +1,5 @@
 /**
- * AdminStaff — quản lý hồ sơ nhân viên (kỹ thuật viên, tư vấn viên, thu ngân).
+ * AdminStaff - quản lý hồ sơ nhân viên (kỹ thuật viên, tư vấn viên, thu ngân).
  *
  * Nguồn dữ liệu (staff-service):
  *  - GET    /api/staff           → danh sách (lọc keyword/isActive)
@@ -29,6 +29,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { staffApi } from "../../api/endpoints/staff";
 import { adminUserApi } from "../../api/endpoints/user";
 import { hasTokenAuthority } from "../../api/session";
@@ -59,7 +60,7 @@ const POSITION_OPTIONS = [
 ];
 
 function positionLabel(position: string | null) {
-  if (!position) return "—";
+  if (!position) return "-";
   return POSITION_LABEL[position] ?? position;
 }
 
@@ -73,14 +74,14 @@ export default function AdminStaff() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  /** Ô tìm kiếm (chưa áp dụng) — chỉ gửi lên server khi bấm "Tìm" / Enter. */
+  /** Ô tìm kiếm (chưa áp dụng) - chỉ gửi lên server khi bấm "Tìm" / Enter. */
   const [keywordInput, setKeywordInput] = useState("");
   /** Từ khoá đã áp dụng (`keyword` của `/api/staff`). */
   const [keyword, setKeyword] = useState("");
   /** Lọc trạng thái ở server (`isActive`). */
   const [isActiveFilter, setIsActiveFilter] = useState<boolean | null>(null);
 
-  /** Danh sách tài khoản để liên kết `userId` — cần `USER_READ`. */
+  /** Danh sách tài khoản để liên kết `userId` - cần `USER_READ`. */
   const [users, setUsers] = useState<UserResponse[]>([]);
 
   /** Hồ sơ đang mở trong modal sửa (null = đang tạo mới). */
@@ -126,7 +127,7 @@ export default function AdminStaff() {
     void load();
   }, [load]);
 
-  // Danh sách tài khoản — chỉ tải khi cần tạo/sửa hồ sơ.
+  // Danh sách tài khoản - chỉ tải khi cần tạo/sửa hồ sơ.
   useEffect(() => {
     if (!canCreate && !canUpdate) return;
     if (users.length > 0) return;
@@ -145,7 +146,7 @@ export default function AdminStaff() {
     [staff],
   );
 
-  /** Bật/tắt — backend dùng PATCH `/api/staff/{id}/is-active`. */
+  /** Bật/tắt - backend dùng PATCH `/api/staff/{id}/is-active`. */
   const handleToggleActive = useCallback(
     async (row: StaffResponse) => {
       const next = row.isActive !== true;
@@ -188,7 +189,7 @@ export default function AdminStaff() {
         email: String(values.email ?? "").trim() || null,
         position: String(values.position ?? "").trim() || null,
         userId: String(values.userId ?? "").trim() || null,
-        // Cờ kỹ thuật viên — backend chỉ cho phân công dòng dịch vụ cho thợ.
+        // Cờ kỹ thuật viên - backend chỉ cho phân công dòng dịch vụ cho thợ.
         isMechanic: values.isMechanic === true || values.isMechanic === "true",
       };
 
@@ -213,6 +214,11 @@ export default function AdminStaff() {
     },
     [t],
   );
+
+  // Phân trang phía client: 10 nhân viên/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(staff, {
+    resetKey: `${keyword}|${isActiveFilter}`,
+  });
 
   return (
     <div className="space-y-4">
@@ -350,29 +356,29 @@ export default function AdminStaff() {
                 </tr>
               </thead>
               <tbody>
-                {staff.map((s) => (
+                {paged.map((s) => (
                   <tr
                     key={s.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
                   >
                     <td className="px-4 py-3">
                       <div className="font-semibold text-ink line-clamp-1">
-                        {s.fullName ?? "—"}
+                        {s.fullName ?? "-"}
                       </div>
                       <div className="text-[11px] text-ink-muted font-mono">
-                        {s.employeeCode ?? "—"}
+                        {s.employeeCode ?? "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">
-                      {s.employeeCode ?? "—"}
+                      {s.employeeCode ?? "-"}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone="primary">{positionLabel(s.position)}</Badge>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-xs">
-                      <div className="line-clamp-1">{s.phone ?? "—"}</div>
+                      <div className="line-clamp-1">{s.phone ?? "-"}</div>
                       <div className="text-ink-muted line-clamp-1">
-                        {s.email ?? "—"}
+                        {s.email ?? "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-center">
@@ -441,9 +447,13 @@ export default function AdminStaff() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{staff.length}</strong> nhân viên
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="nhân viên"
+        />
       </Card>
 
       {/* ── Modal tạo / sửa hồ sơ ─────────────────────────────────────────── */}

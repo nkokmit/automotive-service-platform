@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   IconWrench,
   IconStar,
@@ -32,7 +32,7 @@ import ServiceCategoryManager, {
 import ServiceCategoryEditor from "./ServiceCategoryEditor";
 
 // =========================
-// AdminServices — quản lý dịch vụ
+// AdminServices - quản lý dịch vụ
 // Nguồn dữ liệu: GET/POST/PUT/DELETE /api/services (inventory-service)
 // Cần authority: SERVICE_READ (xem) / SERVICE_WRITE (ghi)
 // =========================
@@ -50,7 +50,7 @@ const columns: AdminTableColumn<CatalogService>[] = [
         />
         <div className="min-w-0">
           <Link
-            to={`/services/${s.slug}`}
+            to={`/admin/services/${s.id}`}
             className="font-semibold text-sm hover:text-primary line-clamp-1"
           >
             {s.name}
@@ -81,7 +81,7 @@ const columns: AdminTableColumn<CatalogService>[] = [
   },
   {
     key: "price",
-    label: "Giá",
+    label: "Giá mặc định",
     align: "right",
     render: (s) => (
       <div className="text-sm">
@@ -98,17 +98,17 @@ const columns: AdminTableColumn<CatalogService>[] = [
   },
   {
     key: "bom",
-    label: "Định mức",
+    label: "Cấu hình theo xe",
     align: "center",
     hideOnMobile: true,
     render: (s) => (
       <Link
-        to={`/admin/services/bom/${s.id}`}
+        to={`/admin/services/${s.id}?tab=pricings`}
         className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-        title="Quản lý định mức phụ tùng (BOM) của dịch vụ này"
+        title="Quản lý giá theo xe và định mức phụ tùng"
       >
         <IconPackage size={12} />
-        Phụ tùng
+        Giá & phụ tùng
       </Link>
     ),
   },
@@ -143,6 +143,7 @@ function generateCode(name: string): string {
 }
 
 export default function AdminServices() {
+  const navigate = useNavigate();
   const [services, setServices] = useState<CatalogService[]>([]);
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -223,10 +224,22 @@ export default function AdminServices() {
     void load();
   }, [load]);
 
-  /** Số dịch vụ của từng nhóm — để cảnh báo khi xoá nhóm còn dịch vụ. */
+  /**
+   * Dịch vụ đang hoạt động xếp trước, dịch vụ đã ẩn dồn xuống cuối bảng.
+   *
+   * <p>Giữ nguyên thứ tự tên trong từng nhóm (partition ổn định) để danh sách
+   * không nhảy lung tung mỗi lần bật/ẩn một dòng.
+   */
+  const sortedServices = useMemo(() => {
+    const active = services.filter((s) => s.isActive !== false);
+    const hidden = services.filter((s) => s.isActive === false);
+    return [...active, ...hidden];
+  }, [services]);
+
+  /** Số dịch vụ của từng nhóm - để cảnh báo khi xoá nhóm còn dịch vụ. */
   const serviceCountByCategoryId = useServiceCountByCategoryId(services);
 
-  /** Số dịch vụ đã ẩn của từng nhóm — để hiển thị "(+N ẩn)". */
+  /** Số dịch vụ đã ẩn của từng nhóm - để hiển thị "(+N ẩn)". */
   const hiddenServiceCountByCategoryId =
     useHiddenServiceCountByCategoryId(services);
 
@@ -274,7 +287,7 @@ export default function AdminServices() {
         },
         {
           key: "durationMin",
-          label: "Thời lượng (phút)",
+          label: "Thời lượng mặc định (phút)",
           type: "number",
           required: true,
           placeholder: "30",
@@ -288,7 +301,7 @@ export default function AdminServices() {
         },
         {
           key: "priceFrom",
-          label: "Giá công (VNĐ)",
+          label: "Giá công mặc định (VNĐ)",
           type: "number",
           required: true,
           placeholder: "200000",
@@ -326,14 +339,27 @@ export default function AdminServices() {
           );
         }
 
+        const duration = Number(values.durationMin);
+        const techs = Number(values.requiredTechs);
+        const price = Number(values.priceFrom);
+        if (!Number.isInteger(duration) || duration < 1) {
+          throw new Error("Thời lượng phải là số nguyên lớn hơn 0.");
+        }
+        if (!Number.isInteger(techs) || techs < 1) {
+          throw new Error("Số kỹ thuật viên phải là số nguyên lớn hơn 0.");
+        }
+        if (!Number.isFinite(price) || price < 0 || price > 9999999999.99 || Math.abs(price * 100 - Math.round(price * 100)) > 0.001) {
+          throw new Error("Giá mặc định phải không âm, tối đa 10 chữ số nguyên và 2 chữ số thập phân.");
+        }
+
         const payload = {
           categoryId,
           code: initial?.code || generateCode(name),
           name,
           description: String(values.description ?? "").trim() || null,
-          duration_minutes: Number(values.durationMin) || 30,
-          required_techs: Number(values.requiredTechs) || 1,
-          baseLaborPrice: Number(values.priceFrom) || 0,
+          duration_minutes: duration,
+          required_techs: techs,
+          baseLaborPrice: price,
           // Ô trạng thái chỉ có ở chế độ sửa → giữ nguyên giá trị cũ khi thêm.
           isActive:
             values.isActive === undefined
@@ -347,10 +373,11 @@ export default function AdminServices() {
 
         // Trả về bản ghi đã lưu → AdminTable dùng nó làm dòng mới / dòng đã
         // sửa (id do server sinh, không phải id tạm ở client).
+        if (!initial) navigate(`/admin/services/${saved.id}?tab=pricings`);
         return mapService(saved);
       },
     }),
-    [categories],
+    [categories, navigate],
   );
 
   const handleDelete = useCallback(
@@ -386,7 +413,7 @@ export default function AdminServices() {
   );
 
   /**
-   * Bật/ẩn dịch vụ ngay tại bảng — không cần mở form sửa.
+   * Bật/ẩn dịch vụ ngay tại bảng - không cần mở form sửa.
    *
    * <p>Backend `PUT /api/services/{id}` cần payload đầy đủ nên ta dựng lại từ
    * dòng hiện tại, chỉ đổi cờ `isActive`.
@@ -427,7 +454,7 @@ export default function AdminServices() {
             : `${services.length} dịch vụ đang được cung cấp`
         }
         icon={<IconWrench size={20} />}
-        data={services}
+        data={sortedServices}
         onRowsChange={setServices}
         columns={columns}
         searchKey="name"
@@ -439,6 +466,7 @@ export default function AdminServices() {
         }
         openAddSignal={addServiceSignal}
         form={form}
+        readOnly={!canWrite}
         onRefresh={() => void load()}
         refreshing={loading}
         onDelete={handleDelete}

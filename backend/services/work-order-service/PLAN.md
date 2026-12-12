@@ -2571,7 +2571,7 @@ CLOSED
 
 Để tránh phát triển tất cả cùng lúc, triển khai theo thứ tự:
 
-### Giai đoạn 1 — Foundation
+### Giai đoạn 1 - Foundation
 
 ```text
 Project
@@ -2582,7 +2582,7 @@ Repositories
 Flyway
 ```
 
-### Giai đoạn 2 — Core Work Order
+### Giai đoạn 2 - Core Work Order
 
 ```text
 Create Work Order
@@ -2592,7 +2592,7 @@ List
 State History
 ```
 
-### Giai đoạn 3 — Estimate
+### Giai đoạn 3 - Estimate
 
 ```text
 Create Estimate
@@ -2603,7 +2603,7 @@ Remove/Edit
 Submit
 ```
 
-### Giai đoạn 4 — Approval
+### Giai đoạn 4 - Approval
 
 ```text
 Partial Approval
@@ -2611,7 +2611,7 @@ Estimate Status
 Supplementary Estimate
 ```
 
-### Giai đoạn 5 — Execution
+### Giai đoạn 5 - Execution
 
 ```text
 Assign Mechanic
@@ -2621,7 +2621,7 @@ Complete Service
 Complete Work Order
 ```
 
-### Giai đoạn 6 — Kafka
+### Giai đoạn 6 - Kafka
 
 ```text
 VehicleCheckedIn
@@ -2633,7 +2633,7 @@ WorkOrderCompleted
 PaymentCompleted
 ```
 
-### Giai đoạn 7 — Testing & Integration
+### Giai đoạn 7 - Testing & Integration
 
 ```text
 Unit Tests

@@ -1,9 +1,9 @@
-/* Smoke test Section 5 — billing-service (hóa đơn & thanh toán).
+/* Smoke test Section 5 - billing-service (hóa đơn & thanh toán).
  *
  * Chạy: node scripts/section5-smoke.mjs
  *
  * Script dùng token đăng nhập thật trong `.tok` (do user-service cấp, `sub` =
- * "admin" — username KHÔNG phải UUID). Đây chính là token gây ra 2 lỗi backend
+ * "admin" - username KHÔNG phải UUID). Đây chính là token gây ra 2 lỗi backend
  * đã được sửa:
  *   1. billing-service đọc `jwt.getSubject()` (= username "admin") thay vì claim
  *      `userId` (UUID) → UUID.fromString("admin") ném IllegalArgumentException.
@@ -27,7 +27,7 @@ function b64url(input) {
   return Buffer.from(input).toString("base64url");
 }
 
-/** Token HS256 với `sub` = UUID — chỉ dùng khi không có token đăng nhập thật. */
+/** Token HS256 với `sub` = UUID - chỉ dùng khi không có token đăng nhập thật. */
 function mintToken() {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: "HS256", typ: "JWT" };
@@ -121,7 +121,7 @@ async function expectOk(label, method, path, body) {
   return r.json.result;
 }
 
-/** Endpoint phải bị backend từ chối (4xx) — không phải 500. */
+/** Endpoint phải bị backend từ chối (4xx) - không phải 500. */
 async function expectRejected(label, method, path, body) {
   const r = await call(method, path, body);
   if (r.status >= 400 && r.status < 500) {

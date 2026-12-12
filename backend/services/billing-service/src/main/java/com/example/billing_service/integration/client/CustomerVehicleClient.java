@@ -13,7 +13,7 @@ import java.util.UUID;
  * khách hàng.
  *
  * <p>Endpoint `/internal/**` chỉ dành cho service-to-service (token dịch vụ),
- * không route qua api-gateway — xem `InternalCustomerVehicleController` bên
+ * không route qua api-gateway - xem `InternalCustomerVehicleController` bên
  * customer-vehicle-service.
  */
 @FeignClient(

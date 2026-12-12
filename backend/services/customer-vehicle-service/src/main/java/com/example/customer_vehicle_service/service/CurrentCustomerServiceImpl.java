@@ -47,11 +47,11 @@ public class CurrentCustomerServiceImpl implements CurrentCustomerService {
      * Đọc claim {@code userId} từ JWT của SecurityContext.
      *
      * <p>Token cũ phát hành trước khi thêm claim này sẽ thiếu claim và bị từ
-     * chối ở đây — chấp nhận được: token hết hạn rồi mới cấp lại. Fail closed
+     * chối ở đây - chấp nhận được: token hết hạn rồi mới cấp lại. Fail closed
      * quan trọng hơn là suy đoán danh tính.
      *
      * <p>Cả ba nhánh từ chối đều ném {@link CustomerProfileUnresolvedException}
-     * vì không nhánh nào phản ánh thiếu quyền của caller — chỉ là chưa xác định
+     * vì không nhánh nào phản ánh thiếu quyền của caller - chỉ là chưa xác định
      * được hồ sơ là của ai. Xem javadoc của exception để hiểu vì sao vẫn là 403.
      */
     private UUID extractUserIdClaim() {

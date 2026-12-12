@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Client gửi {@code name} KHÔNG bao gồm prefix {@code ROLE_} — service sẽ tự thêm
+ * Client gửi {@code name} KHÔNG bao gồm prefix {@code ROLE_} - service sẽ tự thêm
  * (xem {@code RoleServiceImpl#normalizeRoleName}). Regex ràng buộc phần raw name
  * phải là UPPER_SNAKE_CASE để chuẩn hoá ra {@code ROLE_<NAME>} hợp lệ.
  */

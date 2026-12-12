@@ -1,5 +1,5 @@
 /**
- * AdminScheduleBoard — bảng lịch trình toàn xưởng + tra cứu nhân viên rảnh.
+ * AdminScheduleBoard - bảng lịch trình toàn xưởng + tra cứu nhân viên rảnh.
  *
  * Nguồn dữ liệu (staff-service):
  *  - GET /api/schedules?from&to                → lịch đã tổng hợp của cả xưởng
@@ -8,7 +8,7 @@
  * Cần authority: STAFF_SCHEDULE_READ.
  *
  * Lưu ý về múi giờ:
- *  - `/api/schedules` dùng **ngày** (`yyyy-MM-dd`) và trả về `Instant` — nên lúc
+ *  - `/api/schedules` dùng **ngày** (`yyyy-MM-dd`) và trả về `Instant` - nên lúc
  *    hiển thị phải quy đổi sang giờ địa phương của trình duyệt.
  *  - `/api/staff/availability` dùng **instant** (`2026-11-25T01:00:00Z`).
  */
@@ -330,10 +330,10 @@ export default function AdminScheduleBoard() {
                         className="block hover:text-primary"
                       >
                         <div className="font-semibold text-xs line-clamp-1">
-                          {staffMeta[id]?.name ?? "—"}
+                          {staffMeta[id]?.name ?? "-"}
                         </div>
                         <div className="text-[10px] text-ink-muted font-mono">
-                          {staffMeta[id]?.code ?? "—"}
+                          {staffMeta[id]?.code ?? "-"}
                         </div>
                       </Link>
                     </td>
@@ -347,7 +347,7 @@ export default function AdminScheduleBoard() {
                         >
                           {intervals.length === 0 ? (
                             <span className="text-[10px] text-ink-muted">
-                              —
+                              -
                             </span>
                           ) : (
                             <div className="space-y-1">
@@ -455,14 +455,14 @@ export default function AdminScheduleBoard() {
                           className="border-b border-ink/5"
                         >
                           <td className="px-3 py-2 font-mono text-xs">
-                            {a.employeeCode ?? "—"}
+                            {a.employeeCode ?? "-"}
                           </td>
                           <td className="px-3 py-2 text-xs">
                             <Link
                               to={`/admin/staff/${a.staffId}/schedule`}
                               className="hover:text-primary"
                             >
-                              {a.fullName ?? "—"}
+                              {a.fullName ?? "-"}
                             </Link>
                           </td>
                           <td className="px-3 py-2 text-xs text-ink-muted">

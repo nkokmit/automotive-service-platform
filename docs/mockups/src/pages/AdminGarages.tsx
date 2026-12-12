@@ -17,7 +17,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// AdminGarages — quản lý garage
+// AdminGarages - quản lý garage
 // =========================
 
 const columns: AdminTableColumn<Garage>[] = [
@@ -138,7 +138,7 @@ const form: AdminFormProps<Garage> = {
     { key: "description", label: "Mô tả", type: "textarea", rows: 3, placeholder: "Mô tả ngắn về garage..." },
   ],
   onSubmit: () => {
-    /* mock — không lưu */
+    /* mock - không lưu */
   },
 };
 

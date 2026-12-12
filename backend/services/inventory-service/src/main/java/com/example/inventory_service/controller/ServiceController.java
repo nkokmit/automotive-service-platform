@@ -51,7 +51,7 @@ public class ServiceController {
     @PreAuthorize("permitAll()")
     @Operation(summary = "Danh sách dịch vụ",
             description = "Phân trang và lọc theo keyword, nhóm dịch vụ hoặc trạng thái hoạt động. "
-                    + "Công khai — khách chưa đăng nhập vẫn xem được danh mục.")
+                    + "Công khai - khách chưa đăng nhập vẫn xem được danh mục.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về một trang kết quả dịch vụ.")
     public ApiResponse<PageResponse<ServiceResponse>> getServices(

@@ -87,7 +87,7 @@ class CustomerServiceHistoryByIdControllerTest {
     }
 
     /**
-     * Hồ sơ không có lịch sử trả 200 với mảng rỗng, không phải 404 — đây là kết
+     * Hồ sơ không có lịch sử trả 200 với mảng rỗng, không phải 404 - đây là kết
      * quả hợp lệ chứ không phải lỗi, khác hẳn {@code GET /api/vehicles/{id}}
      * cố ý trả 2101 cho id sai.
      */

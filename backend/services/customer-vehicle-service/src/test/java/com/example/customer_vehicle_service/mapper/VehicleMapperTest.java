@@ -14,7 +14,7 @@ class VehicleMapperTest {
     private final VehicleMapper mapper = Mappers.getMapper(VehicleMapper.class);
 
     /**
-     * Không có {@code customerId} trong DTO nữa — đây là phần assert quan trọng
+     * Không có {@code customerId} trong DTO nữa - đây là phần assert quan trọng
      * nhất của test, vì nó chặn cả MapStruct lẫn việc ai đó thêm lại
      * {@code customerId} vào {@code VehicleResponse} "cho tiện".
      */

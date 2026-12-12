@@ -62,6 +62,15 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
 
     Optional<Booking> findByIdAndCustomerId(UUID id, UUID customerId);
 
+    /**
+     * Lịch hẹn gắn với một Work Order.
+     *
+     * <p>{@code work_order_id} có UNIQUE KEY nên trả Optional thay vì List -
+     * dùng để tra ngược bookingId từ event của Work Order Service khi event
+     * không mang bookingId.
+     */
+    Optional<Booking> findByWorkOrderId(UUID workOrderId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id and b.customerId = :customerId")
     Optional<Booking> findByIdAndCustomerIdForUpdate(

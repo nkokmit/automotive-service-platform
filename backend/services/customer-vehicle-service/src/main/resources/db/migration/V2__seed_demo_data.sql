@@ -3,7 +3,7 @@
 -- LOCAL DEVELOPMENT ONLY. Dữ liệu giả lập cho môi trường dev/demo, không dùng
 -- cho production. Migration này KHÔNG thể tự động bỏ qua ở production vì
 -- application.yaml chỉ cấu hình một Flyway location
--- (classpath:db/migration) — cùng convention với V4__seed_data.sql của
+-- (classpath:db/migration) - cùng convention với V4__seed_data.sql của
 -- user-service. Nếu cần tách dữ liệu demo khỏi production, phải đổi sang
 -- location riêng cho profile dev ở cấu hình, không sửa file này.
 --
@@ -15,7 +15,7 @@
 --
 -- Dữ liệu mẫu cố ý bao phủ các trạng thái để có thể kiểm thử thủ công:
 --   - is_active = FALSE (xe/khách vẫn hiển thị) khác với soft delete;
---   - khách hàng đã xoá mềm (deleted_at) — mọi truy vấn JPA tự loại bỏ;
+--   - khách hàng đã xoá mềm (deleted_at) - mọi truy vấn JPA tự loại bỏ;
 --   - VIN NULL (xe chưa có VIN đăng ký);
 --   - CUSTOMER_REPORTED không có garage_name (khách tự kể, chưa xác minh);
 --   - customer.user_id NULL và một bản ghi trỏ tới tài khoản admin có thật

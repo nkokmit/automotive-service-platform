@@ -10,7 +10,7 @@ public enum NewsCommentSort {
     /** Mới nhất trước. */
     NEWEST("newest"),
 
-    /** Cũ nhất trước — mặc định, giữ đúng luồng hội thoại. */
+    /** Cũ nhất trước - mặc định, giữ đúng luồng hội thoại. */
     OLDEST("oldest"),
 
     /** Nhiều lượt thích nhất trước. */
@@ -28,7 +28,7 @@ public enum NewsCommentSort {
     }
 
     /**
-     * Chuyển chuỗi từ client thành enum — sai thì trả {@code null} để
+     * Chuyển chuỗi từ client thành enum - sai thì trả {@code null} để
      * service áp dụng mặc định.
      *
      * @param raw giá trị query param (không phân biệt hoa thường)

@@ -3,7 +3,7 @@
 -- GLOBAL_RULES §7: mỗi thay đổi tạo migration mới, không sửa migration đã dùng.
 --
 -- Bối cảnh: V5 cố ý KHÔNG cấp quyền nào cho CUSTOMER vì các API lúc đó chưa
--- lọc dữ liệu theo chủ sở hữu — cấp quyền đọc sẽ khiến khách hàng thấy dữ
+-- lọc dữ liệu theo chủ sở hữu - cấp quyền đọc sẽ khiến khách hàng thấy dữ
 -- liệu của khách hàng khác. Nay customer-vehicle-service đã có lớp lọc:
 --
 --   GET /api/customers/me            -> hồ sơ của chính người đăng nhập
@@ -13,7 +13,7 @@
 --                                       (không phải 403) với xe của người khác
 --
 -- CUSTOMER vẫn KHÔNG được cấp CUSTOMER_READ và VEHICLE_READ: hai quyền đó mở
--- danh sách toàn hệ thống. CUSTOMER cũng không có quyền ghi nào — việc nhập
+-- danh sách toàn hệ thống. CUSTOMER cũng không có quyền ghi nào - việc nhập
 -- lịch sử vẫn thuộc về nhân viên gara.
 --
 -- Chỉ SERVICE_HISTORY_READ được cấp, và endpoint này lọc theo chủ xe ở tầng

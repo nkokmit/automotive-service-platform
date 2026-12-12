@@ -24,7 +24,7 @@ public record ServiceRequest(
         @Size(max = 150, message = "Tên dịch vụ tối đa 150 ký tự")
         String name,
 
-        /** Mô tả dịch vụ — tuỳ chọn, hiển thị cho khách ở trang chi tiết. */
+        /** Mô tả dịch vụ - tuỳ chọn, hiển thị cho khách ở trang chi tiết. */
         @Size(max = 2000, message = "Mô tả dịch vụ tối đa 2000 ký tự")
         String description,
 

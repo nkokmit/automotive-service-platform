@@ -3,10 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { IconSearch } from "./icons";
 
 /**
- * Ô tìm kiếm dùng chung — submit sẽ điều hướng tới `/search?q=...`.
+ * Ô tìm kiếm dùng chung - submit sẽ điều hướng tới `/search?q=...`.
  *
  * `shortcut` bật phím tắt ⌘K / Ctrl+K để focus ngay khi bấm vào bất kỳ đâu
- * trên trang (mặc định false — chỉ bật cho ô trong admin topbar).
+ * trên trang (mặc định false - chỉ bật cho ô trong admin topbar).
  */
 export default function SearchBox({
   placeholder = "Tìm dịch vụ, phụ tùng...",
@@ -20,7 +20,7 @@ export default function SearchBox({
   inputClassName?: string;
   /** Bật phím tắt ⌘K / Ctrl+K để focus ô nhập. */
   shortcut?: boolean;
-  /** Gọi khi submit — mặc định điều hướng tới /search?q=... */
+  /** Gọi khi submit - mặc định điều hướng tới /search?q=... */
   onNavigate?: (query: string) => void;
 }) {
   const navigate = useNavigate();

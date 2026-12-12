@@ -114,7 +114,7 @@ export const customerVehicleApi = {
   },
 
   /**
-   * Chi tiết một khách hàng — `GET /api/customers/{id}`.
+   * Chi tiết một khách hàng - `GET /api/customers/{id}`.
    * Cần authority `CUSTOMER_READ` (khách hàng **không** có quyền này).
    *
    * <p>Không dùng fallback `/ai/customer-vehicles/` cho endpoint này: bridge AI
@@ -210,7 +210,7 @@ export const customerVehicleApi = {
   //
   // Lưu ý bảo mật quan trọng cho toàn bộ nhóm này:
   // bridge `/ai/customer-vehicles/service-history` KHÔNG có authentication và
-  // không lọc theo caller — gọi nó là đọc được TOÀN BỘ lịch sử bảo dưỡng của
+  // không lọc theo caller - gọi nó là đọc được TOÀN BỘ lịch sử bảo dưỡng của
   // mọi khách hàng. Trước đây code rơi về bridge khi API chính trả 403
   // (nghĩa là người dùng bị chặn quyền) → fail-open.
   //
@@ -235,7 +235,7 @@ export const customerVehicleApi = {
   },
 
   /**
-   * Lịch sử bảo dưỡng của MỘT khách hàng — chỉ nhân viên.
+   * Lịch sử bảo dưỡng của MỘT khách hàng - chỉ nhân viên.
    *
    * Backend chặn CUSTOMER bằng `@PreAuthorize`. Ở đây KHÔNG có fallback sang
    * bridge cho nhánh này: bridge trả về lịch sử của mọi khách hàng nếu không
@@ -253,7 +253,7 @@ export const customerVehicleApi = {
   },
 
   /**
-   * Lịch sử bảo dưỡng của MỘT xe — chỉ nhân viên.
+   * Lịch sử bảo dưỡng của MỘT xe - chỉ nhân viên.
    *
    * Không fallback sang bridge: bridge đọc thẳng bảng `vehicle_service_histories`
    * mà không kiểm tra vai trò, nên rơi về đó khi backend trả 403 là fail-open.
@@ -273,7 +273,7 @@ export const customerVehicleApi = {
    * Toàn bộ lịch sử bảo dưỡng của gara (góc nhìn quản trị).
    *
    * Backend chặn CUSTOMER bằng `@PreAuthorize`. Không có fallback bridge tương
-   * đương — bridge không có endpoint "tất cả" tương đương và cũng không kiểm
+   * đương - bridge không có endpoint "tất cả" tương đương và cũng không kiểm
    * tra vai trò.
    */
   getAllServiceHistory: async (

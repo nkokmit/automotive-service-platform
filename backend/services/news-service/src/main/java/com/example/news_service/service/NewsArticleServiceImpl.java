@@ -79,7 +79,7 @@ public class NewsArticleServiceImpl implements NewsArticleService {
         NewsArticle article = newsArticleRepository.findPublishedBySlug(slug)
                 .orElseThrow(() -> new NewsArticleNotFoundException(
                         "Không tìm thấy bài viết với đường dẫn: " + slug));
-        // Tăng lượt xem — dùng update query để không phụ thuộc dirty checking.
+        // Tăng lượt xem - dùng update query để không phụ thuộc dirty checking.
         //
         // LƯU Ý: method này KHÔNG được đánh dấu `readOnly = true` vì câu
         // UPDATE sẽ bị MySQL từ chối ("Connection is read-only"). Vì vậy
@@ -211,7 +211,7 @@ public class NewsArticleServiceImpl implements NewsArticleService {
         NewsArticle article = findArticle(id);
 
         // Thu ảnh nội bộ mà bài viết đang dùng trước khi xoá bản ghi.
-        // Chỉ xoá ảnh thuộc kho của news-service (`/api/news-images/...`) —
+        // Chỉ xoá ảnh thuộc kho của news-service (`/api/news-images/...`) -
         // ảnh từ nguồn ngoài (Unsplash…) không do service này quản lý.
         Set<String> imageUrls = new LinkedHashSet<>(
                 newsHtmlSanitizer.extractInternalImageUrls(article.getContent()));
@@ -304,14 +304,14 @@ public class NewsArticleServiceImpl implements NewsArticleService {
         return fromToken != null ? fromToken : "Ban biên tập";
     }
 
-    /** UUID người viết (thuộc user-service) — chỉ lưu UUID, không tạo FK. */
+    /** UUID người viết (thuộc user-service) - chỉ lưu UUID, không tạo FK. */
     private String resolveAuthorId() {
         UUID actorId = currentActorIdProvider.getCurrentUserId();
         return actorId != null ? actorId.toString() : null;
     }
 
     /**
-     * Đặt {@code publishedAt} theo trạng thái — chỉ ghi lại khi chuyển sang
+     * Đặt {@code publishedAt} theo trạng thái - chỉ ghi lại khi chuyển sang
      * PUBLISHED để giữ đúng thời điểm đăng đầu tiên.
      */
     private void applyPublishedAt(NewsArticle article, NewsArticleStatus status) {
@@ -324,7 +324,7 @@ public class NewsArticleServiceImpl implements NewsArticleService {
      * Chuẩn hoá URL ảnh đại diện.
      *
      * <p>Chỉ chấp nhận URL http/https hoặc đường dẫn nội bộ bắt đầu bằng
-     * {@code /} — chặn {@code javascript:}, {@code data:} và các scheme
+     * {@code /} - chặn {@code javascript:}, {@code data:} và các scheme
      * nguy hiểm khác (ảnh đại diện được render trong thẻ {@code <img>} nên
      * scheme nguy hiểm vẫn có thể gây XSS).
      */

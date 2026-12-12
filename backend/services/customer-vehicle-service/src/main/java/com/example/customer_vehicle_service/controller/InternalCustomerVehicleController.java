@@ -45,7 +45,7 @@ public class InternalCustomerVehicleController {
     /**
      * Lấy hồ sơ nhiều khách hàng theo id trong MỘT lần gọi.
      *
-     * <p>Dùng cho danh sách quản trị (mỗi trang có tới hàng chục khách) — gọi
+     * <p>Dùng cho danh sách quản trị (mỗi trang có tới hàng chục khách) - gọi
      * từng khách sẽ tạo N+1 request giữa các service. Khách hàng không tồn
      * tại (hoặc đã xoá mềm) đơn giản là không có trong kết quả.
      */
@@ -66,7 +66,7 @@ public class InternalCustomerVehicleController {
     /**
      * Lấy hồ sơ nhiều xe theo id trong MỘT lần gọi.
      *
-     * <p>Dùng cho danh sách quản trị (mỗi trang có tới hàng chục xe) — gọi từng
+     * <p>Dùng cho danh sách quản trị (mỗi trang có tới hàng chục xe) - gọi từng
      * xe sẽ tạo N+1 request giữa các service. Xe không tồn tại (hoặc đã xoá mềm)
      * đơn giản là không có trong kết quả.
      */

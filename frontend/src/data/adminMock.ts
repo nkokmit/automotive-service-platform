@@ -3,7 +3,7 @@
  * Bao gồm: stats tổng quan, doanh thu theo tháng, top dịch vụ,
  * recent activity, danh sách users (admin perspective).
  *
- * Pattern: giống mock.ts — tách riêng để dễ refactor khi có backend thật.
+ * Pattern: giống mock.ts - tách riêng để dễ refactor khi có backend thật.
  */
 
 import { mockParts, mockServices, mockUsers } from "./mock";
@@ -140,7 +140,7 @@ export const recentActivities: Activity[] = [
     id: "a1",
     kind: "service_booked",
     title: "Lịch hẹn mới #BK-2026-0247",
-    description: "Thay dấu động cơ — 03/10 10:30",
+    description: "Thay dấu động cơ - 03/10 10:30",
     actor: "Nguyễn Văn A",
     timestamp: "2026-10-03T10:32:00Z",
     tone: "primary",
@@ -149,7 +149,7 @@ export const recentActivities: Activity[] = [
     id: "a2",
     kind: "service_booked",
     title: "Đặt lịch thay dầu",
-    description: "AutoCare Workshop — 03/10 09:00",
+    description: "AutoCare Workshop - 03/10 09:00",
     actor: "Trần Thị B",
     timestamp: "2026-10-03T09:45:00Z",
     tone: "accent",
@@ -158,7 +158,7 @@ export const recentActivities: Activity[] = [
     id: "a3",
     kind: "low_stock",
     title: "Cảnh báo tồn kho thấp",
-    description: "Bộ lọc dầu Mahle OC195 — còn 12 sản phẩm",
+    description: "Bộ lọc dầu Mahle OC195 - còn 12 sản phẩm",
     actor: "Hệ thống",
     timestamp: "2026-10-03T08:15:00Z",
     tone: "warning",
@@ -167,7 +167,7 @@ export const recentActivities: Activity[] = [
     id: "a4",
     kind: "new_user",
     title: "Khách hàng đăng ký tại xưởng",
-    description: "Lê Văn C — Hà Nội — chờ duyệt hồ sơ",
+    description: "Lê Văn C - Hà Nội - chờ duyệt hồ sơ",
     actor: "Lê Văn C",
     timestamp: "2026-10-02T22:18:00Z",
     tone: "neutral",
@@ -176,7 +176,7 @@ export const recentActivities: Activity[] = [
     id: "a5",
     kind: "service_completed",
     title: "Hoàn tất phiếu sửa chửa #WO-2026-0239",
-    description: "Thay má phanh trước — 2,89tr",
+    description: "Thay má phanh trước - 2,89tr",
     actor: "Phạm Văn Sỹ",
     timestamp: "2026-10-02T18:42:00Z",
     tone: "success",
@@ -194,7 +194,7 @@ export const recentActivities: Activity[] = [
     id: "a7",
     kind: "new_user",
     title: "Khách hàng mới đăng ký",
-    description: "Đăng ký qua Google — Hà Nội",
+    description: "Đăng ký qua Google - Hà Nội",
     actor: "Đặng Văn E",
     timestamp: "2026-10-02T14:08:00Z",
     tone: "neutral",
@@ -258,7 +258,7 @@ export const adminUsers: AdminUser[] = [
   // Chủ xưởng AutoCare (web chỉ phục vụ một xưởng duy nhất)
   {
     id: "owner1",
-    name: "Trần Minh Quân — Chủ xưởng AutoCare",
+    name: "Trần Minh Quân - Chủ xưởng AutoCare",
     email: "owner@autocare.vn",
     phone: "024 3876 1234",
     role: "garage_owner",
@@ -336,7 +336,7 @@ export function relativeTime(iso: string): string {
 }
 
 // =========================
-// Re-exports — dùng cho admin pages
+// Re-exports - dùng cho admin pages
 // =========================
 
 export { mockParts, mockServices, mockUsers };

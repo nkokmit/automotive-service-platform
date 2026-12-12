@@ -16,7 +16,7 @@ export const userApi = {
   me: (): Promise<UserResponse> => client.request<UserResponse>("/api/users/me"),
 
   /**
-   * Cập nhật hồ sơ người dùng — `PUT /api/users/{id}`.
+   * Cập nhật hồ sơ người dùng - `PUT /api/users/{id}`.
    * Cần authority `USER_UPDATE` (hiện chỉ ADMIN/MANAGER có) → khách hàng
    * thường sẽ nhận 403, component cần có fallback cục bộ.
    */
@@ -61,7 +61,7 @@ export const adminUserApi = {
   },
 
   /**
-   * Chi tiết một người dùng — `GET /api/users/{id}`.
+   * Chi tiết một người dùng - `GET /api/users/{id}`.
    * Cần authority `USER_READ` (chỉ ADMIN/MANAGER).
    *
    * <p>Hữu ích khi cần xem thông tin đầy đủ của một user mà không mở danh
@@ -72,7 +72,7 @@ export const adminUserApi = {
   },
 
   /**
-   * Tạo người dùng mới — `POST /api/users`.
+   * Tạo người dùng mới - `POST /api/users`.
    * Cần authority `USER_CREATE` (chỉ ADMIN).
    *
    * <p>Body khớp `UserCreateRequest.java`: `username` / `password` / `email`

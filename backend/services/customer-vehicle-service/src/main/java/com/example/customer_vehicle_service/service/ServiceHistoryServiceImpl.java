@@ -59,7 +59,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
      * authority cho từng role của user-service.
      *
      * <p>Đây là điều kiện ở tầng service, tách khỏi {@code @PreAuthorize} của
-     * controller vì controller không biết xe nào thuộc về ai — quyết định đó
+     * controller vì controller không biết xe nào thuộc về ai - quyết định đó
      * cần đọc dữ liệu.
      */
     private static final String CUSTOMER_AUTHORITY = "ROLE_CUSTOMER";
@@ -74,7 +74,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
 
         // Lịch sử kỹ thuật của xe là dữ liệu vận hành của gara, chỉ nhân viên
         // được xem. Khách hàng đọc lịch sử của chính mình qua
-        // getServiceHistoryByCustomer — nhưng chỉ thấy đúng những lần MÌNH mang
+        // getServiceHistoryByCustomer - nhưng chỉ thấy đúng những lần MÌNH mang
         // xe đến, không phải toàn bộ lịch sử của mọi xe.
         requireCallerIsNotCustomer();
 
@@ -117,7 +117,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
         // là khóa ngoại tới customers.id.
         //
         // Cố ý KHÔNG chặn is_active = FALSE: trạng thái đó là "tạm ngừng sử
-        // dụng, xe đang gửi bảo dưỡng" — khách vẫn mang xe tới gara và ta vẫn
+        // dụng, xe đang gửi bảo dưỡng" - khách vẫn mang xe tới gara và ta vẫn
         // phải ghi được lần tiếp nhận đó. Chỉ khách đã xoá mềm mới không ghi được,
         // và @SQLRestriction của Customer đã khiến findById trả rỗng → 2001.
         UUID customerId = request.customerId() == null
@@ -165,7 +165,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
      * vào DTO.
      *
      * <p>Xe/khách hàng đã bị xoá mềm vẫn còn lịch sử trong DB (bảng lịch sử cố
-     * ý không có soft delete) — các trường hiển thị tương ứng sẽ null, đúng
+     * ý không có soft delete) - các trường hiển thị tương ứng sẽ null, đúng
      * như tinh thần "giữ dòng dữ liệu để audit".
      */
     private PageResponse<ServiceHistoryResponse> toPageResponse(
@@ -249,7 +249,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
 
     /**
      * Xe phải tồn tại và chưa bị xoá mềm. {@code findById} chịu
-     * {@code @SQLRestriction} nên xe đã xoá mềm không lấy được — dù xe đó vẫn còn
+     * {@code @SQLRestriction} nên xe đã xoá mềm không lấy được - dù xe đó vẫn còn
      * lịch sử trong DB.
      *
      * <p>Áp dụng cả khi đọc: bản ghi lịch sử được giữ nguyên để audit, nhưng API
@@ -265,7 +265,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
      * Chặn khách hàng đọc lịch sử kỹ thuật theo xe.
      *
      * <p>Sau khi bỏ quan hệ sở hữu, {@code /api/vehicles/{id}/service-history}
-     * không còn câu hỏi "xe này của ai" nữa — và đó chính là lý do phải chặn:
+     * không còn câu hỏi "xe này của ai" nữa - và đó chính là lý do phải chặn:
      * nếu vẫn mở cho CUSTOMER thì bất kỳ khách nào đăng nhập cũng đọc được
      * toàn bộ lịch sử của mọi xe trong hệ thống chỉ bằng cách đoán id. Khách
      * hàng xem lịch sử của chính mình qua {@code /api/service-history/me}.
@@ -276,7 +276,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
      * quyền {@code SERVICE_HISTORY_READ} trước khi tới đây.
      *
      * <p>Ném {@link AccessDeniedException} (403) chứ không phải 404: đây không còn
-     * là existence oracle nữa — id xe và việc xe tồn tại là công khai với nhân
+     * là existence oracle nữa - id xe và việc xe tồn tại là công khai với nhân
      * viên, còn câu hỏi duy nhất là "bạn có phải nhân viên không".
      */
     private void requireCallerIsNotCustomer() {
@@ -286,7 +286,7 @@ public class ServiceHistoryServiceImpl implements ServiceHistoryService {
                 .anyMatch(authority -> CUSTOMER_AUTHORITY.equals(authority.getAuthority()));
 
         if (isCustomer) {
-            log.warn("Từ chối khách hàng {} đọc lịch sử kỹ thuật của xe — "
+            log.warn("Từ chối khách hàng {} đọc lịch sử kỹ thuật của xe - "
                             + "dùng GET /api/service-history/me để xem lịch sử của chính mình",
                     authentication.getName());
             throw new AccessDeniedException("Bạn không có quyền xem lịch sử bảo dưỡng của xe");

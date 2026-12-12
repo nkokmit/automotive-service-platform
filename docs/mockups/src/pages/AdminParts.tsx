@@ -18,7 +18,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// AdminParts — quản lý phụ tùng (kho)
+// AdminParts - quản lý phụ tùng (kho)
 // =========================
 
 const columns: AdminTableColumn<Part>[] = [

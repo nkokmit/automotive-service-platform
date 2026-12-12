@@ -59,7 +59,7 @@ export default function Footer() {
       </div>
       <div className="border-t border-ink/8 py-4">
         <div className="container-page text-center text-xs text-ink-muted">
-          © 2026 AutoCare. Đồ án tốt nghiệp — Nhóm 3.
+          © 2026 AutoCare. 
         </div>
       </div>
     </footer>

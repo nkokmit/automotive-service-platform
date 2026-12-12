@@ -1,6 +1,6 @@
 /**
  * 3 trang tĩnh: Trung tâm trợ giúp, Điều khoản sử dụng, Chính sách bảo mật.
- * Nội dung là bản mẫu — cần cập nhật theo pháp lý thực tế của doanh nghiệp.
+ * Nội dung là bản mẫu - cần cập nhật theo pháp lý thực tế của doanh nghiệp.
  */
 import { Link } from "react-router-dom";
 import Card from "../../components/Card";

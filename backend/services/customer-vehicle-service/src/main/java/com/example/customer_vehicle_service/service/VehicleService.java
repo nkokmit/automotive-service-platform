@@ -16,7 +16,7 @@ import java.util.UUID;
  *
  * <p>Cố ý KHÔNG có khái niệm chủ sở hữu: xe không gắn với khách hàng nào
  * ({@code V3__decouple_customer_from_vehicle.sql}). Khách hàng và xe gặp nhau ở
- * từng lần tiếp nhận, dữ liệu đó thuộc về lịch sử bảo dưỡng — xem
+ * từng lần tiếp nhận, dữ liệu đó thuộc về lịch sử bảo dưỡng - xem
  * {@link ServiceHistoryService}.
  */
 public interface VehicleService {
@@ -58,7 +58,7 @@ public interface VehicleService {
     /**
      * Cập nhật một phần: field {@code null} trong request được giữ nguyên.
      *
-     * <p>Cố ý không có thao tác chuyển chủ sở hữu — quan hệ đó không còn tồn tại.
+     * <p>Cố ý không có thao tác chuyển chủ sở hữu - quan hệ đó không còn tồn tại.
      */
     VehicleResponse updateVehicle(UUID id, VehicleUpdateRequest request);
 

@@ -1,5 +1,5 @@
 /**
- * AdminNews — quản lý bài viết tin tức.
+ * AdminNews - quản lý bài viết tin tức.
  *
  * Nguồn dữ liệu (news-service):
  *  - GET    /api/news-articles/admin          → danh sách bài viết (mọi trạng thái)
@@ -42,6 +42,7 @@ import Card from "../../components/Card";
 import Input from "../../components/Input";
 import ImagePicker from "../../components/ImagePicker";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { newsApi } from "../../api/endpoints/news";
 import { resolveMediaUrl } from "../../api/media";
 import { hasTokenAuthority } from "../../api/session";
@@ -74,7 +75,7 @@ const COMMENT_SORT_OPTIONS: { value: NewsCommentSort; label: string }[] = [
  * Trình soạn thảo rich-text (TipTap) được lazy-load.
  *
  * Lý do: thư viện TipTap khá nặng (~700 KB) và chỉ cần cho màn hình quản lý
- * bài viết — không nên kéo vào bundle của trang tin tức công khai.
+ * bài viết - không nên kéo vào bundle của trang tin tức công khai.
  */
 const RichTextEditor = lazy(() => import("../../components/RichTextEditor"));
 
@@ -172,6 +173,11 @@ export default function AdminNews() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Phân trang phía client: 10 bài/trang, reset trang khi đổi bộ lọc.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(articles, {
+    resetKey: `${keyword}|${categoryFilter}|${statusFilter}`,
+  });
 
   const openCreate = useCallback(() => {
     setEditing(null);
@@ -415,7 +421,7 @@ export default function AdminNews() {
   );
 
   /**
-   * Cây bình luận dựng từ danh sách phẳng — dùng để render phân cấp trong
+   * Cây bình luận dựng từ danh sách phẳng - dùng để render phân cấp trong
    * modal kiểm duyệt (bình luận cha/con có thụt lền rõ ràng).
    */
   const commentTree = useMemo(
@@ -522,7 +528,7 @@ export default function AdminNews() {
                 </tr>
               </thead>
               <tbody>
-                {articles.map((a) => (
+                {paged.map((a) => (
                   <tr
                     key={a.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -566,7 +572,7 @@ export default function AdminNews() {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted">
-                      {a.authorName || "—"}
+                      {a.authorName || "-"}
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted">
                       <span className="inline-flex items-center gap-1">
@@ -577,7 +583,7 @@ export default function AdminNews() {
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">
                       {a.publishedAt
                         ? new Date(a.publishedAt).toLocaleDateString("vi-VN")
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
@@ -641,6 +647,13 @@ export default function AdminNews() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="bài viết"
+        />
       </Card>
 
       {/* ── Modal soạn / sửa bài viết ─────────────────────────────────────── */}
@@ -651,9 +664,9 @@ export default function AdminNews() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl w-full max-w-3xl my-8"
+            className="bg-white rounded-2xl w-full max-w-3xl flex flex-col max-h-[calc(100dvh-2rem)]"
           >
-            <div className="flex items-center justify-between p-5 border-b border-ink/8">
+            <div className="flex items-center justify-between p-5 border-b border-ink/8 shrink-0">
               <h3 className="font-bold text-base">
                 {editing ? "Sửa bài viết" : "Soạn bài viết mới"}
               </h3>
@@ -666,7 +679,7 @@ export default function AdminNews() {
               </button>
             </div>
 
-            <div className="p-5 space-y-3">
+            <div className="p-5 space-y-3 overflow-y-auto flex-1 min-h-0">
               {formError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                   {formError}
@@ -685,7 +698,7 @@ export default function AdminNews() {
                     }
                     className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
                   >
-                    <option value="">-- Chọn --</option>
+                    <option value="">Chọn</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -802,7 +815,7 @@ export default function AdminNews() {
                   />
                 </Suspense>
                 <span className="text-xs text-ink-muted">
-                  Soạn văn bản trực tiếp như Facebook — không cần biết HTML.
+                  Soạn văn bản trực tiếp như Facebook - không cần biết HTML.
                   Nội dung hiển thị trên trang đọc bài đúng như bạn thấy ở đây.
                 </span>
               </div>
@@ -820,7 +833,7 @@ export default function AdminNews() {
               </label>
             </div>
 
-            <div className="p-5 border-t border-ink/8 flex gap-2 justify-end">
+            <div className="p-5 border-t border-ink/8 flex gap-2 justify-end shrink-0">
               <Button variant="outline" onClick={closeEditor} disabled={saving}>
                 Huỷ
               </Button>

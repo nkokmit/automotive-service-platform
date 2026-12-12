@@ -20,7 +20,7 @@ import {
 import { useAuth } from "../data/authStore";
 
 // =========================
-// AdminLayout — shell chung cho /admin/*
+// AdminLayout - shell chung cho /admin/*
 // Gồm sidebar trái (240px) + topbar trên + content area.
 // =========================
 

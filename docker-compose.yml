@@ -403,6 +403,10 @@ services:
       JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
       WORK_ORDER_SERVICE_URL: http://work-order-service:8086
       INVENTORY_SERVICE_URL: http://inventory-service:8084
+      # Bắt buộc: billing-service dùng URL này để đổi userId -> customerId khi
+      # phục vụ /api/invoices/me. Thiếu biến thì nó rơi về localhost:8082
+      # (mặc định trong application.yaml) và mọi request khách hàng trả 503.
+      CUSTOMER_VEHICLE_SERVICE_URL: http://customer-vehicle-service:8082
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS_CONTAINER:-kafka:19092}
     ports:
       - "${BILLING_SERVICE_PORT:-8087}:8087"
@@ -418,6 +422,8 @@ services:
       work-order-service:
         condition: service_healthy
       inventory-service:
+        condition: service_healthy
+      customer-vehicle-service:
         condition: service_healthy
     networks:
       - platform
@@ -503,7 +509,7 @@ services:
     ports:
       - "${NEWS_SERVICE_PORT:-8089}:8089"
     volumes:
-      # Kho ảnh bài viết — volume riêng để ảnh còn tồn tại sau khi
+      # Kho ảnh bài viết - volume riêng để ảnh còn tồn tại sau khi
       # container news-service được rebuild/restart.
       - news-uploads:/app/uploads
     depends_on:

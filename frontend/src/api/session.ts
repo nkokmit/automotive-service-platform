@@ -2,7 +2,7 @@
  * Quản lý token phiên đăng nhập.
  *
  * Quyết định thiết kế: refresh token lưu localStorage (chấp nhận rủi ro XSS để
- * đổi lấy độ phức tạp thấp — phù hợp phạm vi đồ án). Nếu lên production nên
+ * đổi lấy độ phức tạp thấp - phù hợp phạm vi đồ án). Nếu lên production nên
  * chuyển refresh token sang httpOnly cookie phía server.
  */
 
@@ -25,7 +25,7 @@ function safeSet(key: string, value: string | null): void {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    /* private mode / storage bị chặn — bỏ qua, request sẽ 401 và xử lý ở tầng trên */
+    /* private mode / storage bị chặn - bỏ qua, request sẽ 401 và xử lý ở tầng trên */
   }
 }
 
@@ -43,11 +43,11 @@ export function setTokens(accessToken: string, refreshToken: string): void {
   // Bắn sự kiện để các hook đang đọc quyền từ token (useAdminAccess,
   // Header...) tính lại. Không có bước này thì sau khi đăng nhập lại, menu
   // "Admin Panel" vẫn dùng kết quả cache của token cũ (rỗng) → phải F5 mới
-  // thấy. Xem `clearTokens()` bên dưới — đối xứng với hàm này.
+  // thấy. Xem `clearTokens()` bên dưới - đối xứng với hàm này.
   window.dispatchEvent(new CustomEvent(TOKEN_EVENT));
 }
 
-/** Chỉ cập nhật access token sau khi refresh — giữ nguyên refresh token. */
+/** Chỉ cập nhật access token sau khi refresh - giữ nguyên refresh token. */
 export function setAccessToken(accessToken: string): void {
   safeSet(ACCESS_KEY, accessToken);
   // Access token mới có thể mang claim `authorities` khác (vd sau khi admin
@@ -78,7 +78,7 @@ export function getTokenExpiry(token: string | null): number | null {
   }
 }
 
-/** Token còn hợp lệ không — chừa 30s làm buffer để không hết hạn giữa chừng request. */
+/** Token còn hợp lệ không - chừa 30s làm buffer để không hết hạn giữa chừng request. */
 export function isAccessTokenValid(): boolean {
   const token = getAccessToken();
   if (!token) return false;

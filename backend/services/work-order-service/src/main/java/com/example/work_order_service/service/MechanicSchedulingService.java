@@ -27,21 +27,21 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Kiểm tra lịch trình khi phân công kỹ thuật viên — **ràng buộc cứng**.
+ * Kiểm tra lịch trình khi phân công kỹ thuật viên - **ràng buộc cứng**.
  *
  * <p>Ba quy tắc được áp dụng:
  *
  * <ol>
- *   <li><b>Nhân viên phải là kỹ thuật viên</b> — không phân công tư vấn viên /
+ *   <li><b>Nhân viên phải là kỹ thuật viên</b> - không phân công tư vấn viên /
  *       thu ngân làm việc sửa chữa.</li>
- *   <li><b>Nhân viên phải có ca làm việc phủ hết khung giờ của phiếu</b> — không
+ *   <li><b>Nhân viên phải có ca làm việc phủ hết khung giờ của phiếu</b> - không
  *       gán thợ đang nghỉ, đang nghỉ phép, hoặc ngoài ca.</li>
- *   <li><b>Nhân viên không được bận</b> — không gán trùng một thợ cho hai phiếu
+ *   <li><b>Nhân viên không được bận</b> - không gán trùng một thợ cho hai phiếu
  *       có khung giờ chồng lấn.</li>
  * </ol>
  *
  * <p>Quy tắc 1 và 2 là ràng buộc cứng (từ chối gán). Quy tắc 3 cũng cứng, nhưng
- * chỉ xét các dòng ở trạng thái {@code APPROVED}/{@code IN_PROGRESS} — dòng đã
+ * chỉ xét các dòng ở trạng thái {@code APPROVED}/{@code IN_PROGRESS} - dòng đã
  * {@code COMPLETED} không còn chiếm nhân lực.
  *
  * <p>Khung giờ của một dòng dịch vụ được tính như sau: bắt đầu tại
@@ -87,7 +87,7 @@ public class MechanicSchedulingService {
             }
             cursor = end;
         }
-        // Dòng không nằm trong danh sách (dữ liệu lệch) — dùng khung tối thiểu.
+        // Dòng không nằm trong danh sách (dữ liệu lệch) - dùng khung tối thiểu.
         return new PlannedWindow(bookingStart, bookingStart.plus(durationOf(target)));
     }
 

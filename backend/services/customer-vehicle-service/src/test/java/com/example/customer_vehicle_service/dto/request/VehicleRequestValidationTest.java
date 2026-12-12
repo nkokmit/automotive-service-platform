@@ -40,7 +40,7 @@ class VehicleRequestValidationTest {
         assertThat(validator.validate(request)).extracting(v -> v.getPropertyPath().toString())
                 .contains("licensePlate", "make", "model")
                 // Không có customerId trong DTO nữa, nên không thể có lỗi nào
-                // ở property đó — assert này chặn việc thêm lại field cho tiện.
+                // ở property đó - assert này chặn việc thêm lại field cho tiện.
                 .doesNotContain("customerId");
     }
 

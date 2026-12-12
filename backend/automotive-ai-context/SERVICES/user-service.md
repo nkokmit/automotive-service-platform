@@ -112,7 +112,7 @@ customer-vehicle-service permissions for `ADMIN` (all ten), `MANAGER` and
 `V6__grant_customer_self_service_reads.sql` grants `CUSTOMER` exactly one
 of them: `SERVICE_HISTORY_READ`. That is enough for the customer
 self-service endpoints in customer-vehicle-service, which filter by owner.
-`CUSTOMER_READ` and `VEHICLE_READ` stay ungranted on purpose — they expose
+`CUSTOMER_READ` and `VEHICLE_READ` stay ungranted on purpose - they expose
 garage-wide listings.
 
 `V14__seed_work_order_service_permissions.sql` adds the Work Order and Estimate

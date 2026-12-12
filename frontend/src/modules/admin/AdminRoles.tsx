@@ -17,12 +17,13 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { permissionApi, roleApi } from "../../api/endpoints/rbac";
 import type { PermissionResponse, RoleResponse } from "../../api/types";
 
 // =========================
-// AdminRoles — quản lý vai trò (role) và gán quyền cho vai trò
+// AdminRoles - quản lý vai trò (role) và gán quyền cho vai trò
 // Nguồn dữ liệu:
 //   GET/POST/PUT/DELETE /api/roles            (role-service → user-service)
 //   GET/POST/DELETE    /api/permissions       (user-service)
@@ -58,7 +59,7 @@ export default function AdminRoles() {
   const [deleteTarget, setDeleteTarget] = useState<RoleResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  /** Chi tiết vai trò — nạp qua GET /api/roles/{id}. */
+  /** Chi tiết vai trò - nạp qua GET /api/roles/{id}. */
   const [detail, setDetail] = useState<RoleResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -106,6 +107,11 @@ export default function AdminRoles() {
         (r.description ?? "").toLowerCase().includes(q),
     );
   }, [roles, search]);
+
+  // Phân trang phía client: 10 vai trò/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: search,
+  });
 
   const stats = useMemo(
     () => ({
@@ -213,7 +219,7 @@ export default function AdminRoles() {
     }
   };
 
-  /** Modal xem chi tiết role — nạp qua GET /api/roles/{id}. */
+  /** Modal xem chi tiết role - nạp qua GET /api/roles/{id}. */
   const openDetail = async (r: RoleResponse) => {
     setDetail(r);
     setDetailLoading(true);
@@ -372,7 +378,7 @@ export default function AdminRoles() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((r) => (
+                {paged.map((r) => (
                   <tr
                     key={r.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -388,7 +394,7 @@ export default function AdminRoles() {
                       )}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-muted">
-                      <div className="line-clamp-2">{r.description ?? "—"}</div>
+                      <div className="line-clamp-2">{r.description ?? "-"}</div>
                     </td>
                     <td className="px-4 py-3 text-center">
                       <Badge
@@ -443,20 +449,23 @@ export default function AdminRoles() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {roles.length} vai trò
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="vai trò"
+        />
       </div>
 
       <p className="text-xs text-ink-muted flex items-center gap-1">
         <IconWarning size={12} />
         Tên vai trò gửi lên không có tiền tố{" "}
-        <code className="bg-bgsoft px-1 py-0.5 rounded">ROLE_</code> — backend tự
+        <code className="bg-bgsoft px-1 py-0.5 rounded">ROLE_</code> - backend tự
         thêm khi dựng authority.
       </p>
 
-      {/* Form modal — tạo / sửa role */}
+      {/* Form modal - tạo / sửa role */}
       {form && (
         <div
           className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4"
@@ -469,7 +478,7 @@ export default function AdminRoles() {
           >
             <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
               <h3 className="font-bold text-base">
-                {form.id ? "✏️ Sửa vai trò" : "➕ Thêm vai trò"}
+                {form.id ? "Sửa vai trò" : "Thêm vai trò"}
               </h3>
               <button
                 type="button"
@@ -593,7 +602,7 @@ export default function AdminRoles() {
                 {selectedPerms.length > 0 && (
                 <div>
                   <div className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">
-                    Đang gán — bấm để gỡ ngay
+                    Đang gán - bấm để gỡ ngay
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedPerms.map((id) => {
@@ -728,7 +737,7 @@ export default function AdminRoles() {
                 <dt className="text-xs text-ink-muted uppercase tracking-wider">
                   Mô tả
                 </dt>
-                <dd className="text-ink mt-0.5">{detail.description ?? "—"}</dd>
+                <dd className="text-ink mt-0.5">{detail.description ?? "-"}</dd>
               </div>
               <div>
                 <dt className="text-xs text-ink-muted uppercase tracking-wider">

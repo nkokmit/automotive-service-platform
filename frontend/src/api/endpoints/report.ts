@@ -4,7 +4,7 @@
  * Yêu cầu authority: `REPORT_READ` cho TẤT CẢ endpoint (module chỉ đọc).
  *
  * Hợp đồng API:
- *  - Khoảng lọc luôn là **[from, to)** (nửa mở) — không truyền `to` nghĩa là
+ *  - Khoảng lọc luôn là **[from, to)** (nửa mở) - không truyền `to` nghĩa là
  *    "hết ngày mai" nên "tháng này" luôn bao gồm cả ngày đang chạy.
  *  - `from`/`to` là ISO-8601 instant (VD `2026-11-01T00:00:00Z`).
  *  - `granularity` mặc định `MONTH`; `itemType` bỏ trống = lấy cả dịch vụ
@@ -22,9 +22,9 @@ import type {
 } from "../types";
 
 export interface ReportRangeParams {
-  /** ISO-8601 instant — bắt đầu kỳ (bao gồm). */
+  /** ISO-8601 instant - bắt đầu kỳ (bao gồm). */
   from?: string;
-  /** ISO-8601 instant — kết thúc kỳ (không bao gồm). */
+  /** ISO-8601 instant - kết thúc kỳ (không bao gồm). */
   to?: string;
 }
 
@@ -56,7 +56,7 @@ export const reportApi = {
     );
   },
 
-  /** Chuỗi thời gian doanh thu — dùng để vẽ biểu đồ xu hướng. */
+  /** Chuỗi thời gian doanh thu - dùng để vẽ biểu đồ xu hướng. */
   revenueByPeriod: async (
     params: ReportRangeParams & { granularity?: ReportGranularity } = {},
   ) => {

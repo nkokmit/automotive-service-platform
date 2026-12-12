@@ -36,6 +36,8 @@ class ControllerAuthorizationTest {
             "ESTIMATE_DELETE",
             "ESTIMATE_SUBMIT",
             "ESTIMATE_DECISION_RECORD",
+            "ESTIMATE_READ_SELF",
+            "ESTIMATE_DECISION_SELF",
             "SERVICE_LINE_ASSIGN",
             "SERVICE_LINE_READ_ASSIGNED",
             "SERVICE_LINE_START",

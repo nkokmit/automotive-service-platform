@@ -43,7 +43,7 @@ class VehicleServiceHistoryControllerTest {
     private ServiceHistoryService serviceHistoryService;
     private MockMvc mvc;
     private static final UUID VEHICLE_ID = UUID.randomUUID();
-    /** Khách đã mang xe tới lần tiếp nhận — không phải chủ sở hữu. */
+    /** Khách đã mang xe tới lần tiếp nhận - không phải chủ sở hữu. */
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final Instant SERVICE_DATE = Instant.parse("2026-01-15T08:30:00Z");
 
@@ -150,7 +150,7 @@ class VehicleServiceHistoryControllerTest {
     }
 
     /**
-     * Giá trị enum không tồn tại là lỗi của client, không phải lỗi server — phải trả
+     * Giá trị enum không tồn tại là lỗi của client, không phải lỗi server - phải trả
      * 400 kèm {@code INVALID_REQUEST} thay vì rơi xuống handler chung và trả 500.
      */
     @Test

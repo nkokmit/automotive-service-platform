@@ -7,4 +7,10 @@ public interface CompletedServiceLineProjection {
     UUID getWorkOrderId();
 
     String getSnapshotName();
+
+    /** Chỉ có ở {@code findCompletedLinesByWorkOrderId} - null ở query theo nhiều phiếu. */
+    UUID getServiceLineId();
+
+    /** Chỉ có ở {@code findCompletedLinesByWorkOrderId} - null ở query theo nhiều phiếu. */
+    UUID getServiceId();
 }

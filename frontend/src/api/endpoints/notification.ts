@@ -1,16 +1,16 @@
 /**
- * Endpoint client cho `notification-service` — thông báo trong ứng dụng.
+ * Endpoint client cho `notification-service` - thông báo trong ứng dụng.
  *
  * Yêu cầu authority:
  *  - (không yêu cầu authority riêng) cho /api/notifications/me, /me/unread-count,
- *    /{id}/read, /me/read-all — mọi user đã đăng nhập đều dùng được.
+ *    /{id}/read, /me/read-all - mọi user đã đăng nhập đều dùng được.
  *  - `NOTIFICATION_SEND`           cho POST /api/notifications/send
  *  - `NOTIFICATION_TEMPLATE_READ`  cho GET  /api/notification-templates
  *  - `NOTIFICATION_TEMPLATE_WRITE` cho PUT  /api/notification-templates/{id}
  *
  * Lưu ý về hợp đồng API:
  *  - Phân trang của notification-service dùng shape `PageResponse` RIÊNG
- *    (`content` + `first`/`last`) — khác `PageResponse` chung trong `api/types.ts`
+ *    (`content` + `first`/`last`) - khác `PageResponse` chung trong `api/types.ts`
  *    (`items` + `hasNext`/`hasPrevious`).
  *  - `GET /api/notifications/stream` là SSE. `EventSource` của trình duyệt KHÔNG
  *    gửi được header `Authorization` → phải dùng `fetch` + `ReadableStream`
@@ -48,7 +48,7 @@ export const notificationApi = {
     });
   },
 
-  /** Số thông báo chưa đọc — dùng cho badge trên icon chuông. */
+  /** Số thông báo chưa đọc - dùng cho badge trên icon chuông. */
   getUnreadCount: async (): Promise<UnreadCountResponse> => {
     return client.request<UnreadCountResponse>("/api/notifications/me/unread-count");
   },
@@ -60,7 +60,7 @@ export const notificationApi = {
     });
   },
 
-  /** Đánh dấu toàn bộ thông báo đã đọc — trả về số thông báo được đánh dấu. */
+  /** Đánh dấu toàn bộ thông báo đã đọc - trả về số thông báo được đánh dấu. */
   markAllRead: async (): Promise<number> => {
     return client.request<number>("/api/notifications/me/read-all", {
       method: "PATCH",

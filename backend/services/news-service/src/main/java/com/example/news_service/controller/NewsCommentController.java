@@ -40,7 +40,7 @@ public class NewsCommentController {
     @Operation(summary = "Bình luận của một bài viết",
             description = "Trả về các bình luận đang hiển thị của bài viết. "
                     + "Dùng `sort` để chọn thứ tự: newest (mới nhất), "
-                    + "oldest (cũ nhất — mặc định), mostLiked (nhiều người thích nhất).")
+                    + "oldest (cũ nhất - mặc định), mostLiked (nhiều người thích nhất).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về danh sách bình luận.")
     public ApiResponse<List<NewsCommentResponse>> getCommentsByArticle(
@@ -53,8 +53,8 @@ public class NewsCommentController {
     @GetMapping("/articles/{articleId}/all")
     @PreAuthorize("hasAuthority('NEWS_COMMENT_MODERATE')")
     @Operation(summary = "Tất cả bình luận của một bài viết (quản lý)",
-            description = "Bao gồm cả bình luận đã bị ẩn — dùng cho quản lý. "
-                    + "Dùng `sort` để chọn thứ tự: newest (mới nhất — mặc định), "
+            description = "Bao gồm cả bình luận đã bị ẩn - dùng cho quản lý. "
+                    + "Dùng `sort` để chọn thứ tự: newest (mới nhất - mặc định), "
                     + "oldest (cũ nhất), mostLiked (nhiều người thích nhất).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về danh sách bình luận.")

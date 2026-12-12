@@ -5,7 +5,7 @@ WORKDIR /app
 RUN pip install uv
 
 # Embedding chạy CPU-only → dùng index PyPI của PyTorch để không kéo theo
-# các wheel CUDA (nvidia-*-cu13) — chúng rất nặng và làm build image chậm.
+# các wheel CUDA (nvidia-*-cu13) - chúng rất nặng và làm build image chậm.
 ENV UV_INDEX_STRATEGY=unsafe-best-match \
     UV_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu \
     UV_TORCH_BACKEND=cpu

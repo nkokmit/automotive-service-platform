@@ -457,7 +457,7 @@ export default function Cart() {
                           >
                             {p.code}
                           </button>
-                          <span className="text-ink-muted"> — {p.description}</span>
+                          <span className="text-ink-muted"> - {p.description}</span>
                         </li>
                       ))}
                     </ul>

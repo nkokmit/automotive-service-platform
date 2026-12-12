@@ -11,9 +11,9 @@ import java.util.UUID;
  * <p>Có hai cách gửi:
  *
  * <ul>
- *   <li>{@code mechanicIds} — danh sách kỹ thuật viên, dùng cho dịch vụ cần
+ *   <li>{@code mechanicIds} - danh sách kỹ thuật viên, dùng cho dịch vụ cần
  *       nhiều thợ ({@code required_techs > 1}).</li>
- *   <li>{@code mechanicId} — cách cũ, gán một thợ; tương đương
+ *   <li>{@code mechanicId} - cách cũ, gán một thợ; tương đương
  *       {@code mechanicIds = [mechanicId]}.</li>
  * </ul>
  *

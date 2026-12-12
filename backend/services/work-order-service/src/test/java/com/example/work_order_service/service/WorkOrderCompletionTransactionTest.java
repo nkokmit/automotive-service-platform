@@ -4,6 +4,8 @@ import com.example.work_order_service.entity.Estimate;
 import com.example.work_order_service.entity.WorkOrder;
 import com.example.work_order_service.entity.WorkOrderPartLine;
 import com.example.work_order_service.entity.WorkOrderServiceLine;
+import com.example.work_order_service.entity.WorkOrderServiceLineTechnician;
+import com.example.work_order_service.entity.WorkOrderServiceLineTechnicianId;
 import com.example.work_order_service.entity.WorkOrderStatusHistory;
 import com.example.work_order_service.enums.EstimateStatus;
 import com.example.work_order_service.enums.WorkOrderPartStatus;
@@ -16,6 +18,7 @@ import com.example.work_order_service.messaging.producer.WorkOrderCompletedEvent
 import com.example.work_order_service.repository.WorkOrderPartLineRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
 import com.example.work_order_service.repository.WorkOrderStatusHistoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -57,6 +61,8 @@ class WorkOrderCompletionTransactionTest {
     private WorkOrderPartTransaction partTransaction;
     @Mock
     private WorkOrderCompletedEventPublisher eventPublisher;
+    @Mock
+    private WorkOrderServiceLineTechnicianRepository technicianRepository;
 
     private WorkOrder workOrder;
     private WorkOrderCompletionTransaction transaction;
@@ -69,7 +75,8 @@ class WorkOrderCompletionTransactionTest {
                 partLineRepository,
                 historyRepository,
                 partTransaction,
-                eventPublisher);
+                eventPublisher,
+                technicianRepository);
         workOrder = WorkOrder.builder()
                 .id(workOrderId)
                 .code("WO-" + workOrderId)
@@ -109,21 +116,24 @@ class WorkOrderCompletionTransactionTest {
                 .build();
         when(serviceLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
                 .thenReturn(List.of(completedService, rejectedService));
+        // Dòng COMPLETED phải có thợ - nếu không, complete() từ chối chốt phiếu.
+        when(technicianRepository.findByServiceLineIds(List.of(completedService.getId())))
+                .thenReturn(List.of(technicianOn(completedService.getId())));
         when(partLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
                 .thenReturn(List.of(usedPart));
 
         transaction.complete(workOrderId, actorId);
 
         assertEquals(WorkOrderStatus.PENDING_PAYMENT, workOrder.getStatus());
-        verify(workOrderRepository, times(2)).saveAndFlush(workOrder);
+        verify(workOrderRepository, times(1)).saveAndFlush(workOrder);
         verify(partTransaction).releaseOutstandingParts(workOrderId, actorId);
 
         ArgumentCaptor<WorkOrderStatusHistory> historyCaptor =
                 ArgumentCaptor.forClass(WorkOrderStatusHistory.class);
-        verify(historyRepository, times(2)).save(historyCaptor.capture());
-        assertEquals(List.of("COMPLETED", "PENDING_PAYMENT"),
+        verify(historyRepository, times(1)).save(historyCaptor.capture());
+        assertEquals(List.of("PENDING_PAYMENT"),
                 historyCaptor.getAllValues().stream().map(WorkOrderStatusHistory::getStatusTo).toList());
-        assertEquals(List.of("IN_PROGRESS", "COMPLETED"),
+        assertEquals(List.of("IN_PROGRESS"),
                 historyCaptor.getAllValues().stream().map(WorkOrderStatusHistory::getStatusFrom).toList());
 
         ArgumentCaptor<WorkOrderCompletedEvent> eventCaptor =
@@ -164,8 +174,15 @@ class WorkOrderCompletionTransactionTest {
     void rejectsCompletionWhilePartDecisionOrReservationIsPending() {
         when(serviceLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
                 .thenReturn(List.of(WorkOrderServiceLine.builder()
+                        .id(UUID.randomUUID())
                         .status(WorkOrderServiceStatus.COMPLETED)
                         .build()));
+        when(technicianRepository.findByServiceLineIds(any()))
+                .thenAnswer(invocation -> {
+                    @SuppressWarnings("unchecked")
+                    List<UUID> ids = (List<UUID>) invocation.getArgument(0);
+                    return ids.stream().map(this::technicianOn).toList();
+                });
         when(partLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
                 .thenReturn(List.of(WorkOrderPartLine.builder()
                         .status(WorkOrderPartStatus.APPROVED)
@@ -181,8 +198,55 @@ class WorkOrderCompletionTransactionTest {
     }
 
     @Test
-    void rejectsCompletionOutsideInProgress() {
-        workOrder.setStatus(WorkOrderStatus.COMPLETED);
+    void rejectsCompletionWhenCompletedServiceLineHasNoTechnician() {
+        WorkOrderServiceLine unassigned = WorkOrderServiceLine.builder()
+                .id(UUID.randomUUID())
+                .snapshotName("Thay má phanh")
+                .status(WorkOrderServiceStatus.COMPLETED)
+                .build();
+        when(serviceLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
+                .thenReturn(List.of(unassigned));
+        when(technicianRepository.findByServiceLineIds(List.of(unassigned.getId())))
+                .thenReturn(List.of());
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> transaction.complete(workOrderId, actorId));
+
+        assertEquals(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION, exception.getErrorCode());
+        assertTrue(exception.getMessage().contains("Thay má phanh"));
+        assertEquals(WorkOrderStatus.IN_PROGRESS, workOrder.getStatus());
+        verify(partTransaction, never()).releaseOutstandingParts(any(), any());
+    }
+
+    @Test
+    void forceCompletionSkipsTechnicianCheck() {
+        WorkOrderServiceLine unassigned = WorkOrderServiceLine.builder()
+                .id(UUID.randomUUID())
+                .snapshotName("Thay má phanh")
+                .unitPrice(BigDecimal.valueOf(100))
+                .totalPrice(BigDecimal.valueOf(100))
+                .status(WorkOrderServiceStatus.APPROVED)
+                .build();
+        when(serviceLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
+                .thenReturn(List.of(unassigned));
+        when(partLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId))
+                .thenReturn(List.of());
+
+        transaction.completeForce(workOrderId, actorId);
+
+        assertEquals(WorkOrderStatus.PENDING_PAYMENT, workOrder.getStatus());
+        verify(technicianRepository, never()).findByServiceLineIds(any());
+    }
+
+    private WorkOrderServiceLineTechnician technicianOn(UUID serviceLineId) {
+        return WorkOrderServiceLineTechnician.builder()
+                .id(new WorkOrderServiceLineTechnicianId(serviceLineId, UUID.randomUUID()))
+                .isPrimary(true)
+                .build();
+    }
+
+    @Test
+    void rejectsCompletionOutsideInProgress() {        workOrder.setStatus(WorkOrderStatus.PENDING_PAYMENT);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> transaction.complete(workOrderId, actorId));

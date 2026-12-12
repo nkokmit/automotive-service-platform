@@ -1,11 +1,11 @@
 /**
- * Trang đặt lịch `/booking` — bước sau khi khách đã chọn dịch vụ trong giỏ.
+ * Trang đặt lịch `/booking` - bước sau khi khách đã chọn dịch vụ trong giỏ.
  *
  * <p>Luồng: giỏ ở header → bấm "Đặt lịch" → trang này → chọn ngày → chọn
  * khung giờ → nhập biển số → xác nhận.
  *
  * <p>Backend `POST /api/bookings` nhận `serviceIds: List<UUID>` và lưu mỗi
- * dịch vụ thành một dòng `booking_services` kèm `sequence_number` — đặt nhiều
+ * dịch vụ thành một dòng `booking_services` kèm `sequence_number` - đặt nhiều
  * dịch vụ trong một lịch hẹn là hoàn toàn được hỗ trợ. Khung giờ trống được
  * tính cho CẢ chuỗi dịch vụ (`CapacityCheckService` cộng dồn thời lượng), nên
  * trang này gọi `getAvailability` với toàn bộ id trong giỏ.
@@ -35,6 +35,7 @@ import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { bookingApi } from "../../api/endpoints/booking";
 import type { AvailabilitySlotResponse } from "../../api/types";
 import { isUuid } from "../../utils/uuid";
+import { normalizeLicensePlate } from "../../utils/vehicleData";
 
 const formatVND = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
@@ -97,7 +98,7 @@ export default function BookingPage() {
         const data = await bookingApi.getAvailability({
           from: date,
           to: date,
-          // Truyền TOÀN BỘ dịch vụ trong giỏ — backend tính sức chứa cho cả
+          // Truyền TOÀN BỘ dịch vụ trong giỏ - backend tính sức chứa cho cả
           // chuỗi dịch vụ (thời lượng cộng dồn), nên khung giờ trống phản ánh
           // đúng việc làm nhiều dịch vụ trong một lịch hẹn.
           serviceIds,
@@ -133,7 +134,7 @@ export default function BookingPage() {
         if (first?.licensePlate) setLicensePlate(first.licensePlate);
       })
       .catch(() => {
-        /* không có xe — để user nhập tay */
+        /* không có xe - để user nhập tay */
       });
     return () => {
       cancelled = true;
@@ -145,10 +146,10 @@ export default function BookingPage() {
     setSubmitting(true);
     try {
       await bookingApi.createBooking({
-        // Khách được lấy từ access token — không gửi customerId.
+        // Khách được lấy từ access token - không gửi customerId.
         serviceIds,
         startAt: selectedSlot,
-        licensePlate: licensePlate.trim(),
+        licensePlate: normalizeLicensePlate(licensePlate),
         customerNote: customerNote.trim() || undefined,
       });
       setShowConfirm(false);
@@ -355,7 +356,7 @@ export default function BookingPage() {
                   {totalDurationMin > 90 && (
                     <p className="mt-1">
                       Bộ {count} dịch vụ này cần khoảng {totalDurationMin} phút
-                      làm liên tiếp — vượt sức chứa kỹ thuật viên trong một ngày.
+                      làm liên tiếp - vượt sức chứa kỹ thuật viên trong một ngày.
                       Vui lòng chọn ngày khác hoặc bỏ bớt dịch vụ.
                     </p>
                   )}
@@ -401,9 +402,13 @@ export default function BookingPage() {
                     type="text"
                     value={licensePlate}
                     onChange={(e) => setLicensePlate(e.target.value)}
-                    placeholder="VD: 30A-123.45"
+                    onBlur={() => setLicensePlate((v) => normalizeLicensePlate(v))}
+                    placeholder="VD: 30A-12345 hoặc 30a12345"
                     className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
                   />
+                  <p className="text-xs text-ink-muted mt-1">
+                    Hệ thống tự chuẩn hoá về dạng 30A-12345
+                  </p>
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1.5 block">
@@ -526,14 +531,14 @@ export default function BookingPage() {
               <div className="font-semibold">
                 {count} dịch vụ · ~{totalDurationMin} phút
               </div>
-              {/* Liệt kê từng dịch vụ — backend lưu mỗi dịch vụ thành một dòng
+              {/* Liệt kê từng dịch vụ - backend lưu mỗi dịch vụ thành một dòng
                   riêng trong `booking_services` theo đúng thứ tự này. */}
               <ul className="space-y-0.5">
                 {items.map((s, i) => (
                   <li key={s.id} className="text-ink-light flex gap-1.5">
                     <span className="text-primary">•</span>
                     <span>
-                      {i + 1}. {s.name} — ~{s.durationMin} phút
+                      {i + 1}. {s.name} - ~{s.durationMin} phút
                     </span>
                   </li>
                 ))}

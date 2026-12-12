@@ -1,4 +1,4 @@
-# Booking Service — PLAN
+# Booking Service - PLAN
 
 ## 1. Mục tiêu và phạm vi
 
@@ -299,7 +299,7 @@ Tương tự, một dịch vụ kết thúc lúc 09:00 và dịch vụ tiếp th
 
 Mọi phép so sánh, truy vấn overlap và xử lý sự kiện phải tuân theo cùng quy ước này.
 
-### 5.3. Bước 1 — Xây dựng chuỗi dịch vụ của booking mới
+### 5.3. Bước 1 - Xây dựng chuỗi dịch vụ của booking mới
 
 Đầu vào:
 
@@ -342,7 +342,7 @@ Không lấy `max(requiredTechnicians) = 3` để coi cả 105 phút đều cầ
 
 Nếu danh sách dịch vụ rỗng, thời lượng không hợp lệ hoặc dữ liệu không thể xác minh, không tiếp tục tính sức chứa.
 
-### 5.4. Bước 2 — Lấy nguồn cung thực tế từ Staff Service
+### 5.4. Bước 2 - Lấy nguồn cung thực tế từ Staff Service
 
 Sweep Line cần biết nguồn cung tại từng đoạn thời gian, không chỉ tổng số thợ có thể làm việc liên tục trong toàn bộ booking.
 
@@ -375,7 +375,7 @@ Ví dụ, nếu một nhân viên có hai bản ghi `[08:00, 12:00)` và `[12:00
 
 Sau chuẩn hóa, mỗi khoảng làm việc đóng góp `+1` khi bắt đầu và `-1` khi kết thúc.
 
-### 5.5. Bước 3 — Lấy tải từ các booking hiện có
+### 5.5. Bước 3 - Lấy tải từ các booking hiện có
 
 Truy vấn các booking có khoảng thời gian giao với `[reqStart, reqEnd)` và thuộc trạng thái còn giữ sức chứa.
 
@@ -409,7 +409,7 @@ Không tính các booking đã hủy hoặc các trạng thái khác đã đư�
 
 Không cộng nhu cầu của Work Order vào tải booking nếu Work Order đó vẫn tương ứng với cùng booking và cùng thời gian đã được tính. Tránh tính một công việc hai lần.
 
-### 5.6. Bước 4 — Tạo danh sách sự kiện
+### 5.6. Bước 4 - Tạo danh sách sự kiện
 
 Tạo một danh sách sự kiện gồm hai nhóm: nguồn cung và nhu cầu.
 
@@ -433,7 +433,7 @@ Dùng các khoảng dịch vụ đã xây dựng tại bước 1, tạo sự ki�
 
 Booking mới được đưa vào phép tính như một booking giả định. Chỉ khi vượt qua toàn bộ kiểm tra mới được ghi nhận chính thức.
 
-### 5.7. Bước 5 — Sắp xếp và gộp sự kiện cùng thời điểm
+### 5.7. Bước 5 - Sắp xếp và gộp sự kiện cùng thời điểm
 
 Sắp xếp tất cả sự kiện theo thời gian tăng dần.
 
@@ -454,7 +454,7 @@ Tại timestamp `t`:
 
 Cách xử lý này nhất quán với khoảng nửa mở `[start, end)`. Một nhân viên kết thúc ca đúng lúc nhân viên khác bắt đầu ca sẽ không tạo ra lỗi giả do thứ tự xử lý sự kiện.
 
-### 5.8. Bước 6 — Quét Sweep Line và kiểm tra sức chứa
+### 5.8. Bước 6 - Quét Sweep Line và kiểm tra sức chứa
 
 Khởi tạo:
 
@@ -750,7 +750,7 @@ Tất cả endpoint nằm dưới `/api/staff/bookings`, yêu cầu `ROLE_STAFF`
 Quyết định cho booking offline:
 
 - Booking offline dùng đúng thuật toán sức chứa và khóa theo ngày như booking online; không có cơ chế ép đặt khi hết sức chứa (v1).
-- `POST` bắt buộc `customerId` của Customer đã tồn tại (booking-service chỉ xác minh còn hoạt động, không tạo Customer). Nếu khách chưa có hồ sơ, FE tìm/tạo Customer qua customer-vehicle-service trước rồi mới gọi API này — cùng nguyên tắc với `vehicleId` ở check-in.
+- `POST` bắt buộc `customerId` của Customer đã tồn tại (booking-service chỉ xác minh còn hoạt động, không tạo Customer). Nếu khách chưa có hồ sơ, FE tìm/tạo Customer qua customer-vehicle-service trước rồi mới gọi API này - cùng nguyên tắc với `vehicleId` ở check-in.
 - `PHONE` phải có `startAt` ở tương lai; `WALK_IN` cho phép lùi tối đa 15 phút.
 - Cột `bookings.source` (`ONLINE`/`PHONE`/`WALK_IN`) và `created_by` (staff user) phục vụ truy vết; lịch sử trạng thái ghi `changed_by` là nhân viên.
 - Check-in yêu cầu đúng ngày hẹn và xe đã được liên kết hoặc được xác minh qua `vehicleId`; lặp lại trên booking đã `CHECKED_IN` trả kết quả hiện tại. Gửi cùng `vehicleId` là idempotent, xe khác trả `409`.
@@ -775,7 +775,7 @@ Các endpoint tiếp nhận cần giữ idempotency, xác thực chuyển trạn
 
 ## 9. Thứ tự triển khai đề xuất
 
-### Giai đoạn 1 — Chốt hợp đồng tích hợp
+### Giai đoạn 1 - Chốt hợp đồng tích hợp
 
 - Xác nhận API Inventory Service cung cấp đủ dữ liệu dịch vụ.
 - Xác nhận hợp đồng Staff Service cung cấp các khoảng làm việc thực tế của từng nhân viên.
@@ -783,7 +783,7 @@ Các endpoint tiếp nhận cần giữ idempotency, xác thực chuyển trạn
 - Xác nhận quy trình tiếp nhận và tạo Work Order.
 - Chốt trạng thái booking và trạng thái nào giữ sức chứa.
 
-### Giai đoạn 2 — Thiết kế dữ liệu
+### Giai đoạn 2 - Thiết kế dữ liệu
 
 - Thiết kế `bookings`.
 - Thiết kế `booking_services` và thứ tự dịch vụ.
@@ -791,7 +791,7 @@ Các endpoint tiếp nhận cần giữ idempotency, xác thực chuyển trạn
 - Quyết định có cần `booking_status_histories` hay không.
 - Xác định quy tắc snapshot và tính tương thích khi Inventory Service thay đổi dữ liệu.
 
-### Giai đoạn 3 — Thuật toán sức chứa
+### Giai đoạn 3 - Thuật toán sức chứa
 
 - Dựng chuỗi dịch vụ nối tiếp.
 - Chuẩn hóa khoảng cung từ Staff Service.
@@ -800,27 +800,27 @@ Các endpoint tiếp nhận cần giữ idempotency, xác thực chuyển trạn
 - Kiểm tra sức chứa theo từng đoạn.
 - Kiểm thử ca tiếp giáp, nghỉ giữa ca, booking chồng lấn và booking qua ngày.
 
-### Giai đoạn 4 — API tìm slot và tạo booking
+### Giai đoạn 4 - API tìm slot và tạo booking
 
 - Triển khai API tìm slot.
 - Triển khai tạo booking ở trạng thái `CONFIRMED`.
 - Tích hợp kiểm tra sức chứa với cơ chế đồng bộ khi ghi booking.
 - Xử lý lỗi và retry khi các service phụ thuộc không khả dụng.
 
-### Giai đoạn 5 — Quản lý booking (API khách hàng đã triển khai)
+### Giai đoạn 5 - Quản lý booking (API khách hàng đã triển khai)
 - Danh sách và chi tiết booking theo Customer hiện tại.
 - Hủy booking `CONFIRMED` trước giờ hẹn, ghi lịch sử và giải phóng sức chứa idempotent.
 - Đổi lịch an toàn bằng khóa ngày, kiểm tra lại sức chứa và giữ nguyên lịch cũ nếu thất bại.
 - Chặn thao tác hủy/đổi sau giờ hẹn hoặc khi booking đã bước vào tiếp nhận.
 
-### Giai đoạn 6 — Tiếp nhận xe và Work Order
+### Giai đoạn 6 - Tiếp nhận xe và Work Order
 
 - Liên kết Vehicle chính thức.
 - Tích hợp quy trình tạo Work Order.
 - Xử lý idempotency và các tình huống retry.
 - Đồng bộ trạng thái booking theo hợp đồng đã thống nhất.
 
-### Giai đoạn 7 — Kiểm thử tích hợp
+### Giai đoạn 7 - Kiểm thử tích hợp
 
 Tập trung vào:
 

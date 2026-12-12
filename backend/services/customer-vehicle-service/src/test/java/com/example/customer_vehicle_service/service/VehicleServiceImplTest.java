@@ -38,7 +38,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
  *
  * <p>Cố ý KHÔNG mock {@code CustomerRepository}: {@link VehicleServiceImpl}
  * không còn phụ thuộc khách hàng nào nữa. Nếu sau này ai đó thêm lại, Mockito sẽ
- * inject {@code null} và test này ném {@code NullPointerException} ngay — đó là
+ * inject {@code null} và test này ném {@code NullPointerException} ngay - đó là
  * cách rẻ nhất để phát hiện quan hệ cũ quay lại.
  */
 @ExtendWith(MockitoExtension.class)
@@ -86,7 +86,7 @@ class VehicleServiceImplTest {
     /**
      * Xe không thuộc về khách hàng nào, nên không có đường nào để gắn owner khi
      * tạo. Nếu ai đó thêm lại {@code .customer(...)} vào builder, phần schema thì
-     * do V3 migration lo — test này chỉ chứng minh "không còn truy cập khách
+     * do V3 migration lo - test này chỉ chứng minh "không còn truy cập khách
      * hàng".
      */
     @Test
@@ -130,7 +130,7 @@ class VehicleServiceImplTest {
     /**
      * Không còn chuyển chủ sở hữu nữa, nên cũng không còn nhánh gọi tới
      * CustomerRepository. Test khoá hành vi: cập nhật xe không bao giờ chạm tới
-     * khách hàng — và vì {@code VehicleUpdateRequest} không còn có
+     * khách hàng - và vì {@code VehicleUpdateRequest} không còn có
      * {@code customerId}, client cũ gửi field đó cũng bị Jackson bỏ qua chứ
      * không tạo được đường nâng quyền.
      */
@@ -237,7 +237,7 @@ class VehicleServiceImplTest {
     /**
      * Ràng buộc cốt lõi của đợt tách chủ sở hữu: {@code getVehicles} xuất phát từ
      * XE, không từ khách hàng. Signature mới có đúng ba bộ lọc, nên test gọi với
-     * ba tham số — nếu ai đó vô tình thêm lại tham số lọc khách hàng vào đây thì
+     * ba tham số - nếu ai đó vô tình thêm lại tham số lọc khách hàng vào đây thì
      * test này sẽ không còn biên dịch nữa.
      */
     @Test

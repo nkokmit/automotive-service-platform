@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const token = readFileSync(".tok", "utf8").trim();
 const BASE = "http://localhost:8000";
-/** Hậu tố duy nhất — mã nhân viên / mã ca là UNIQUE trong DB. */
+/** Hậu tố duy nhất - mã nhân viên / mã ca là UNIQUE trong DB. */
 const RUN = Date.now().toString(36).toUpperCase().slice(-6);
 
 const H = {
@@ -177,7 +177,7 @@ log(
     `/api/staff/${staff.id}/schedule-exceptions/${exception.exceptionId}`,
     {
       shiftId: shift.id,
-      // 2026-12-06 là thứ Bảy — không có trong lịch định kỳ (MON/TUE) nên
+      // 2026-12-06 là thứ Bảy - không có trong lịch định kỳ (MON/TUE) nên
       // hợp lệ cho `ADD_SHIFT`.
       exceptionDate: "2026-12-06",
       exceptionType: "ADD_SHIFT",
@@ -232,7 +232,7 @@ log(
   await call("DELETE", `/api/staff/${staff.id}/absences/${absence.absenceId}`),
 );
 log("DELETE /api/staff/{id}", await call("DELETE", `/api/staff/${staff.id}`));
-// Ca đã dùng trong lịch thì backend không cho xoá cứng (3103) — phải tắt
+// Ca đã dùng trong lịch thì backend không cho xoá cứng (3103) - phải tắt
 // hoạt động bằng `isActive=false`.
 const delShift = await call("DELETE", `/api/work-shifts/${shift.id}`);
 console.log(

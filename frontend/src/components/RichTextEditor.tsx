@@ -1,5 +1,5 @@
 /**
- * RichTextEditor — trình soạn thảo rich-text cho nội dung bài viết.
+ * RichTextEditor - trình soạn thảo rich-text cho nội dung bài viết.
  *
  * Dùng TipTap (ProseMirror) nên trải nghiệm soạn văn bản giống Facebook:
  * không cần biết HTML, chỉ cần bôi đen rồi bấm nút định dạng.
@@ -13,7 +13,7 @@
  *  - Căn lề: trái, giữa, phải, đều
  *  - Bỏ định dạng (clear)
  *
- * Giá trị ra ngoài là HTML string — backend sanitize lại trước khi lưu
+ * Giá trị ra ngoài là HTML string - backend sanitize lại trước khi lưu
  * (xem `NewsHtmlSanitizer`), nên đây chỉ là lớp trình bày.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -80,7 +80,7 @@ export default function RichTextEditor({
   const t = useToast();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  /** Chỉ set HTML từ ngoài vào editor khi khác với nội dung hiện tại —
+  /** Chỉ set HTML từ ngoài vào editor khi khác với nội dung hiện tại -
    *  tránh reset con trỏ mỗi lần gõ. */
   const lastExternalValue = useRef(value);
 

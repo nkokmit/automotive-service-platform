@@ -17,10 +17,11 @@ import {
 import Card from "./Card";
 import Button from "./Button";
 import Input from "./Input";
+import Pagination, { paginateSlice } from "./Pagination";
 import { useToast } from "./Toast";
 
 // =========================
-// AdminTable — table CRUD dùng chung cho admin pages
+// AdminTable - table CRUD dùng chung cho admin pages
 // - Tìm kiếm + Filter chips
 // - Table với custom cell renderers
 // - Row actions: View / Edit / Delete
@@ -50,7 +51,7 @@ export interface AdminTableProps<T extends { id: string }> {
    * Nhiều trường cùng lúc được tìm (VD: ca làm việc tìm theo "mã" và "tên").
    *
    * <p>Khi có, `searchKey` bị bỏ qua. Tìm kiếm vẫn chạy ở client trên tập dữ
-   * liệu đã tải — hợp với các danh sách nhỏ (ca làm việc, nhóm danh mục).
+   * liệu đã tải - hợp với các danh sách nhỏ (ca làm việc, nhóm danh mục).
    */
   searchKeys?: (keyof T)[];
   /**
@@ -65,7 +66,7 @@ export interface AdminTableProps<T extends { id: string }> {
   filters?: AdminTableFilter<T>[];
   /**
    * Filter chip do page cha điều khiển (VD: lọc "Sắp hết hàng" ở **server**
-   * qua `?lowStockOnly=true` — không thể diễn bằng predicate client-side).
+   * qua `?lowStockOnly=true` - không thể diễn bằng predicate client-side).
    *
    * <p>Chip sẽ hiện bên cạnh các filter mặc định.
    */
@@ -82,15 +83,15 @@ export interface AdminTableProps<T extends { id: string }> {
    * Nút "Làm mới" ở góc phải header.
    *
    * <p>Các trang dùng `AdminTable` làm bảng duy nhất sẽ có nút làm mới đặt
-   * cạnh nút thêm — đồng nhất với các trang tự dựng bảng.
+   * cạnh nút thêm - đồng nhất với các trang tự dựng bảng.
    */
   onRefresh?: () => void;
-  /** Đang tải lại — quay spinner trên nút làm mới. */
+  /** Đang tải lại - quay spinner trên nút làm mới. */
   refreshing?: boolean;
   /**
    * Giá trị khởi tạo cho form khi bấm "Thêm mới".
    *
-   * <p>Dùng khi admin bấm "Thêm dịch vụ" từ trong một nhóm dịch vụ — nhóm đó
+   * <p>Dùng khi admin bấm "Thêm dịch vụ" từ trong một nhóm dịch vụ - nhóm đó
    * sẽ được chọn sẵn trong dropdown "Danh mục".
    */
   initialValues?: Record<string, string | number>;
@@ -121,14 +122,14 @@ export interface AdminTableProps<T extends { id: string }> {
    * <p>Dùng cho các bản ghi có cờ `isActive` (dịch vụ, phụ tùng, nhà cung cấp):
    * nút bật/tắt được vẽ ở cột "Hành động" để admin không phải mở form sửa.
    *
-   * <p>Chỉ cần truyền khi admin **được phép ghi** — nếu không thì nút hiện ra
+   * <p>Chỉ cần truyền khi admin **được phép ghi** - nếu không thì nút hiện ra
    * mà bấm xong không có tác dụng.
    */
   toggleActive?: {
     /** Trạng thái hiện tại của dòng (`true` = đang hiển thị). */
     isActive: (row: T) => boolean;
     /**
-     * Đổi trạng thái — nhận giá trị `next` cần đặt.
+     * Đổi trạng thái - nhận giá trị `next` cần đặt.
      *
      * <p>Nếu trả về bản ghi đã cập nhật thì dòng trong bảng được thay thế;
      * nếu trả về `void` thì AdminTable tự cập nhật cờ `isActive` nếu dòng có
@@ -158,16 +159,26 @@ export interface AdminTableProps<T extends { id: string }> {
   /** Empty state message */
   emptyMessage?: string;
   /**
-   * Chỉ đọc — ẩn toàn bộ nút thao tác ghi (Thêm / Sửa / Xoá / Nhân bản).
+   * Chỉ đọc - ẩn toàn bộ nút thao tác ghi (Thêm / Sửa / Xoá / Nhân bản).
    *
    * <p>Dùng khi người dùng chỉ có authority đọc (VD: `PART_READ` mà không
    * có `PART_WRITE`). Không dựa vào việc `form = null` vì nút "Thêm mới" và
-   * nút "Sửa" trong cột hành động vẫn hiện — người dùng bấm vào sẽ không có
+   * nút "Sửa" trong cột hành động vẫn hiện - người dùng bấm vào sẽ không có
    * gì xảy ra.
    */
   readOnly?: boolean;
   /** Được gọi mỗi khi danh sách rows nội bộ thay đổi (thêm/sửa/xoá). */
   onRowsChange?: (rows: T[]) => void;
+  /**
+   * Số dòng mỗi trang. Mặc định 10.
+   *
+   * <p>Bảng tự cắt danh sách sau khi tìm kiếm/lọc và vẽ dải phân trang
+   * (số trang + nút trước/sau) ở chân bảng thay vì để admin cuộn hàng trăm
+   * dòng. Truyền `0` để tắt phân trang và hiển thị toàn bộ.
+   */
+  pageSize?: number;
+  /** Nhãn đơn vị dòng ở chân bảng. Mặc định "bản ghi". */
+  itemLabel?: string;
 }
 
 export interface AdminTableFilter<T> {
@@ -202,9 +213,12 @@ export function AdminTable<T extends { id: string }>({
   emptyMessage = "Không có dữ liệu phù hợp.",
   readOnly = false,
   onRowsChange,
+  pageSize = 10,
+  itemLabel = "bản ghi",
 }: AdminTableProps<T>) {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
   const [activeRow, setActiveRow] = useState<T | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formMode, setFormMode] = useState<"add" | "edit">("add");
@@ -224,7 +238,7 @@ export function AdminTable<T extends { id: string }>({
     if (urlQuery) setSearch(urlQuery);
   }, [urlQuery]);
 
-  // Rows nội bộ — cho phép thêm/sửa/xoá thật sự thay vì chỉ toast "mock".
+  // Rows nội bộ - cho phép thêm/sửa/xoá thật sự thay vì chỉ toast "mock".
   // Đồng bộ lại khi prop `data` đổi (ví dụ catalog reload từ API).
   const [rows, setRows] = useState<T[]>(data);
   useEffect(() => {
@@ -242,7 +256,7 @@ export function AdminTable<T extends { id: string }>({
 
   // Filter + search
   const filtered = rows.filter((row) => {
-    // Search — theo một hoặc nhiều trường.
+    // Search - theo một hoặc nhiều trường.
     if (search) {
       const keys = searchKeys?.length
         ? searchKeys
@@ -264,6 +278,20 @@ export function AdminTable<T extends { id: string }>({
     }
     return true;
   });
+
+  // Phân trang phía client: mỗi trang `pageSize` dòng (0 = tắt phân trang).
+  const paged = pageSize > 0 ? paginateSlice(filtered, page, pageSize) : filtered;
+
+  // Đổi từ khoá tìm kiếm hoặc bộ lọc → quay về trang 1 để không bị "trống trang".
+  useEffect(() => {
+    setPage(1);
+  }, [search, activeFilter]);
+
+  // Xoá/lọc bớt dòng có thể làm trang hiện tại vượt quá tổng số trang.
+  const totalPages = Math.max(1, Math.ceil(filtered.length / Math.max(1, pageSize)));
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const handleAddClick = () => {
     if (onAdd) {
@@ -304,7 +332,7 @@ export function AdminTable<T extends { id: string }>({
 
   const handleDeleteClick = (row: T) => {
     if (onDelete) {
-      // Page cha xử lý việc gọi API — hiện modal xác nhận, chờ promise xong.
+      // Page cha xử lý việc gọi API - hiện modal xác nhận, chờ promise xong.
       // Phải bọc trong arrow function: nếu truyền thẳng `onDelete` vào
       // `setState`, React coi nó là updater function và gọi ngay với state
       // cũ (`null`), khiến handler bị chạy sai và lỗi "handler is not a function".
@@ -540,7 +568,7 @@ export function AdminTable<T extends { id: string }>({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {paged.map((row) => (
                   <tr
                     key={row.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -586,12 +614,22 @@ export function AdminTable<T extends { id: string }>({
             </table>
           </div>
         )}
-        {/* Footer count */}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted flex items-center justify-between">
-          <span>
-            Hiển thị <strong className="text-ink">{filtered.length}</strong> / {rows.length} bản ghi
-          </span>
-        </div>
+        {/* Footer count + phân trang */}
+        {pageSize > 0 ? (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+            itemLabel={itemLabel}
+          />
+        ) : (
+          <div className="flex items-center justify-between border-t border-ink/8 px-4 py-3 text-xs text-ink-muted">
+            <span>
+              Hiển thị <strong className="text-ink">{filtered.length}</strong> / {rows.length} bản ghi
+            </span>
+          </div>
+        )}
       </Card>
 
       {/* Add/Edit form modal */}
@@ -897,7 +935,7 @@ export interface AdminFormField {
    */
   modes?: ("add" | "edit")[];
   /**
-   * Trường chỉ đọc — dùng cho giá trị hệ thống tự sinh (VD: SKU, mã đơn).
+   * Trường chỉ đọc - dùng cho giá trị hệ thống tự sinh (VD: SKU, mã đơn).
    * Giá trị hiển thị lấy từ {@link derive} nếu có, không tính vào dữ liệu gửi.
    */
   readonly?: boolean;
@@ -1011,7 +1049,7 @@ function FormModal({
       >
         <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
           <h3 className="font-bold text-base">
-            {mode === "add" ? "➕ " : "✏️ "}
+            {mode === "add" ? "" : ""}
             {title}
           </h3>
           <button
@@ -1054,7 +1092,7 @@ function FormModal({
                       }
                       className="flex-1 min-w-0 h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none disabled:bg-bgsoft disabled:text-ink-muted"
                     >
-                      <option value="">-- Chọn --</option>
+                      <option value="">Chọn</option>
                       {(dynamicOptions[f.key] ?? f.options)?.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}

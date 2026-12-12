@@ -19,7 +19,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// Recommendation widget — hiển thị list parts gợi ý.
+// Recommendation widget - hiển thị list parts gợi ý.
 // Dùng được ở mọi page: Cart, Checkout, PartDetail, ServiceDetail.
 // =========================
 
@@ -30,13 +30,13 @@ export interface RecommendationWidgetProps {
   title?: string;
   /** Subtitle nhỏ dưới title */
   subtitle?: string;
-  /** Icon đầu title (mặc định: IconSparkles — gợi ý AI) */
+  /** Icon đầu title (mặc định: IconSparkles - gợi ý AI) */
   variant?: "default" | "compact";
   /** Có hiển thị nút "Thêm vào giỏ" trên mỗi card không (mặc định: true) */
   showAddToCart?: boolean;
   /** Có hiển thị rating không (mặc định: true) */
   showRating?: boolean;
-  /** "Xem tất cả" link — nếu có sẽ hiển thị */
+  /** "Xem tất cả" link - nếu có sẽ hiển thị */
   viewAllHref?: string;
   /** "Xem tất cả" label */
   viewAllLabel?: string;

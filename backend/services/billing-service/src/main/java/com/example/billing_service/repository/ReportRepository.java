@@ -13,14 +13,14 @@ import java.util.List;
 /**
  * Truy vấn tổng hợp cho module báo cáo & thống kê.
  *
- * <p>Tất cả dữ liệu đều nằm trong database {@code billing_service} — không cần
+ * <p>Tất cả dữ liệu đều nằm trong database {@code billing_service} - không cần
  * join chéo service khác, không vi phạm GLOBAL_RULES §1.
  *
  * <p>QUY ƯỚC VỀ THỜI GIAN:
  * <ul>
  *   <li>Doanh thu dùng {@code invoices.issued_at} (thời điểm phát hành).</li>
  *   <li>Dòng tiền dùng {@code payments.paid_at} (thời điểm thu tiền).</li>
- *   <li>Khoảng lọc luôn là <b>[from, to)</b> —半 mở, để các kỳ liền nhau không
+ *   <li>Khoảng lọc luôn là <b>[from, to)</b> -半 mở, để các kỳ liền nhau không
  *       cộng trùng bản ghi ở ranh giới.</li>
  * </ul>
  */
@@ -29,7 +29,7 @@ public interface ReportRepository extends JpaRepository<com.example.billing_serv
     /**
      * Tổng quan doanh thu theo hóa đơn phát hành trong kỳ.
      *
-     * <p>Tách VOID ra để đếm riêng — hóa đơn VOID không cộng vào doanh thu.
+     * <p>Tách VOID ra để đếm riêng - hóa đơn VOID không cộng vào doanh thu.
      */
     @Query("""
             SELECT
@@ -81,7 +81,7 @@ public interface ReportRepository extends JpaRepository<com.example.billing_serv
      * <p>Chỉ tính hóa đơn không VOID.
      *
      * <p>{@code netRevenue} phân bổ chiết khấu/thuế của hóa đơn cho từng dòng
-     * theo TỈ LỆ GIÁ TRỊ dòng đó — đảm bảo tổng net của mọi hạng mục khớp
+     * theo TỈ LỆ GIÁ TRỊ dòng đó - đảm bảo tổng net của mọi hạng mục khớp
      * đúng với tổng {@code grand_total} của các hóa đơn đã phát hành.
      */
     @Query("""
@@ -116,7 +116,7 @@ public interface ReportRepository extends JpaRepository<com.example.billing_serv
      * luôn dùng cùng một múi giờ (Asia/Ho_Chi_Minh theo cấu hình MySQL).
      *
      * <p>{@code periodExpression} là biểu thức định dạng do service chọn, KHÔNG
-     * nhận từ client — chặn SQL injection qua tham số này.
+     * nhận từ client - chặn SQL injection qua tham số này.
      */
     @Query(value = """
             SELECT
@@ -144,7 +144,7 @@ public interface ReportRepository extends JpaRepository<com.example.billing_serv
     /**
      * Thanh toán gom theo phương thức.
      *
-     * <p>Đếm giao dịch theo {@code paid_at} — cùng kỳ với dòng tiền thực.
+     * <p>Đếm giao dịch theo {@code paid_at} - cùng kỳ với dòng tiền thực.
      */
     @Query("""
             SELECT

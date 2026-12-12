@@ -1,5 +1,5 @@
 /**
- * AdminInventoryTransactions — sổ nhật ký biến động tồn kho.
+ * AdminInventoryTransactions - sổ nhật ký biến động tồn kho.
  *
  * Nguồn dữ liệu: GET /api/inventory-transactions (inventory-service)
  * Lọc theo: phụ tùng, loại giao dịch, loại tham chiếu, mã tham chiếu, khoảng
@@ -24,6 +24,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { inventoryApi } from "../../api/endpoints/inventory";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import type {
   InventoryReferenceType,
   InventoryTransactionResponse,
@@ -66,7 +67,7 @@ const REF_TYPE_LABEL: Record<InventoryReferenceType, string> = {
 /**
  * Giao dịch làm tồn TĂNG hay GIẢM.
  *
- * <p>`quantity` trong sổ kho luôn là số **dương** — dấu được suy ra từ loại giao
+ * <p>`quantity` trong sổ kho luôn là số **dương** - dấu được suy ra từ loại giao
  * dịch:
  *  - `IMPORT` / `RETURN`  → tăng tồn thực
  *  - `EXPORT`             → giảm tồn thực
@@ -172,6 +173,12 @@ export default function AdminInventoryTransactions() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Phân trang phía client: 10 giao dịch/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(
+    transactions,
+    { resetKey: `${partId}|${type}|${refType}|${fromDate}|${toDate}` },
+  );
 
   const resetFilters = useCallback(() => {
     setPartId("");
@@ -334,7 +341,7 @@ export default function AdminInventoryTransactions() {
                 </tr>
               </thead>
               <tbody>
-                {transactions.map((tx) => {
+                {paged.map((tx) => {
                   const up = isIncrease(tx);
                   return (
                     <tr
@@ -389,11 +396,11 @@ export default function AdminInventoryTransactions() {
                             )}
                           </div>
                         ) : (
-                          <span className="text-ink-muted">—</span>
+                          <span className="text-ink-muted">-</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink-muted max-w-[240px]">
-                        <span className="line-clamp-2">{tx.note || "—"}</span>
+                        <span className="line-clamp-2">{tx.note || "-"}</span>
                       </td>
                     </tr>
                   );
@@ -402,6 +409,13 @@ export default function AdminInventoryTransactions() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="giao dịch"
+        />
         <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted flex items-center gap-2">
           <IconWarning size={12} />
           Với giao dịch Giữ chỗ / Giải phóng, cột tồn là tồn giữ chỗ; các

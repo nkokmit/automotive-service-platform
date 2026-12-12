@@ -1,5 +1,5 @@
 /**
- * AuthStore mini — tạm thời dùng localStorage + custom event để mô phỏng auth.
+ * AuthStore mini - tạm thời dùng localStorage + custom event để mô phỏng auth.
  * Khi có backend thật, sẽ thay bằng React Query + JWT.
  *
  * Luật:
@@ -61,7 +61,7 @@ export function writeSession(session: Session | null) {
 // =========================
 
 /**
- * Đăng nhập bằng email (mock — không cần password).
+ * Đăng nhập bằng email (mock - không cần password).
  * Nếu email khớp với mockUsers → login, ngược lại tạo user tạm.
  */
 export function login(email: string): Session {

@@ -23,7 +23,7 @@ const navItems = [
   { to: "/news", label: "Tin tức" },
 ];
 
-/** Nhóm "AI" — gộp 2 trang vào dropdown cho gọn nav. */
+/** Nhóm "AI" - gộp 2 trang vào dropdown cho gọn nav. */
 const aiMenuItems = [
   {
     to: "/ai/damage",
@@ -90,7 +90,7 @@ export default function Header() {
             </NavLink>
           ))}
 
-          {/* AI dropdown — gộp 2 trang AI vào menu cho gọn */}
+          {/* AI dropdown - gộp 2 trang AI vào menu cho gọn */}
           <div ref={aiMenuRef} className="relative">
             <button
               onClick={() => setAiMenu((v) => !v)}

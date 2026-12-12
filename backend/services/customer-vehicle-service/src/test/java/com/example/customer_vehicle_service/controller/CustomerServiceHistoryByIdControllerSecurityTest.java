@@ -101,7 +101,7 @@ class CustomerServiceHistoryByIdControllerSecurityTest {
     /**
      * Đọc được hồ sơ người khác không cần quyền đọc DANH SÁCH khách hàng: đây là
      * lịch sử, không phải hồ sơ. Không vòng qua {@code CUSTOMER_READ} một cách
-     * không cần thiết — nếu sau này thu hồi {@code CUSTOMER_READ} của nhân viên
+     * không cần thiết - nếu sau này thu hồi {@code CUSTOMER_READ} của nhân viên
      * thì endpoint này vẫn phải dùng được.
      */
     @Test

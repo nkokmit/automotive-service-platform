@@ -53,6 +53,34 @@ public class EstimateController {
 
     private final EstimateService estimateService;
 
+    @GetMapping("/me")
+    @PreAuthorize("hasAuthority('ESTIMATE_READ_SELF')")
+    @Operation(summary = "Danh sách báo giá chờ khách duyệt")
+    public ApiResponse<java.util.List<com.example.work_order_service.dto.response.EstimateSummaryResponse>> getMyPending(
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success(estimateService.listCustomerPending(jwt));
+    }
+
+    @GetMapping("/me/{estimateId}")
+    @PreAuthorize("hasAuthority('ESTIMATE_READ_SELF')")
+    @Operation(summary = "Chi tiết báo giá của khách hàng đang đăng nhập")
+    public ApiResponse<EstimateResponse> getMy(
+            @PathVariable UUID estimateId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success(estimateService.getCustomerEstimate(estimateId, jwt));
+    }
+
+    @PatchMapping("/me/{estimateId}/decision")
+    @PreAuthorize("hasAuthority('ESTIMATE_DECISION_SELF')")
+    @Operation(summary = "Khách hàng duyệt báo giá")
+    public ApiResponse<EstimateResponse> decideMy(
+            @PathVariable UUID estimateId,
+            @Valid @RequestBody EstimateDecisionRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ApiResponse.success("Cập nhật quyết định báo giá thành công",
+                estimateService.decideCustomer(estimateId, request, jwt));
+    }
+
     @GetMapping("/{estimateId}")
     @PreAuthorize("hasAuthority('ESTIMATE_READ')")
     @Operation(summary = "Lấy chi tiết Estimate", description = "Quyền: ESTIMATE_READ. Lỗi: 404 (6101).")
@@ -125,7 +153,7 @@ public class EstimateController {
     @Operation(summary = "Xóa Estimate",
             description = "Xóa cả báo giá (kèm các dòng dịch vụ và phụ tùng bên trong). Chỉ xóa được "
                     + "Estimate ở DRAFT hoặc PENDING_APPROVAL (khách chưa quyết định). Báo giá ban đầu "
-                    + "đã dùng để sửa xe (Work Order IN_PROGRESS trở đi) không được xóa — chỉ xóa được báo "
+                    + "đã dùng để sửa xe (Work Order IN_PROGRESS trở đi) không được xóa - chỉ xóa được báo "
                     + "giá bổ sung hoặc báo giá chưa duyệt. Phụ tùng đang giữ chỗ sẽ được giải phóng. "
                     + "Quyền: ESTIMATE_DELETE. Lỗi: 404 (6101), 409 (6102).")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204", description = "Đã xóa")

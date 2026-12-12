@@ -108,7 +108,7 @@ public class StaffServiceImpl implements StaffService {
         StaffMember staffMember = staffMemberRepository.findByIdIncludingDeleted(id.toString())
                 .orElseThrow(() -> new StaffNotFoundException("Không tìm thấy nhân viên với id: " + id));
         if (staffMember.getDeletedAt() != null) {
-            log.info("Hồ sơ nhân viên {} đã được xóa mềm trước đó — bỏ qua", id);
+            log.info("Hồ sơ nhân viên {} đã được xóa mềm trước đó - bỏ qua", id);
             return;
         }
 

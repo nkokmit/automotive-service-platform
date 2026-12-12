@@ -27,15 +27,31 @@ class CreateWorkOrderFeedbackRequestValidationTest {
 
     @Test
     void acceptsRatingBoundsAndOptionalComment() {
-        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(1, null))).isEmpty();
-        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(5, "Tốt"))).isEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(1, null, null))).isEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(5, "Tốt", null))).isEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(5, "Tốt", java.util.List.of()))).isEmpty();
     }
 
     @Test
     void rejectsMissingOrOutOfRangeRatingAndOversizedComment() {
-        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(null, null))).isNotEmpty();
-        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(0, null))).isNotEmpty();
-        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(6, null))).isNotEmpty();
-        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(4, "a".repeat(1001)))).isNotEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(null, null, null))).isNotEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(0, null, null))).isNotEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(6, null, null))).isNotEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(4, "a".repeat(1001), null))).isNotEmpty();
+    }
+
+    @Test
+    void validatesEachServiceRating() {
+        var lineId = java.util.UUID.randomUUID();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(5, null,
+                java.util.List.of(new CreateWorkOrderFeedbackRequest.ServiceRating(lineId, 4)))))
+                .isEmpty();
+        // Điểm từng dịch vụ cũng phải 1..5 và dòng dịch vụ không được null.
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(5, null,
+                java.util.List.of(new CreateWorkOrderFeedbackRequest.ServiceRating(lineId, 0)))))
+                .isNotEmpty();
+        assertThat(validator.validate(new CreateWorkOrderFeedbackRequest(5, null,
+                java.util.List.of(new CreateWorkOrderFeedbackRequest.ServiceRating(null, 3)))))
+                .isNotEmpty();
     }
 }

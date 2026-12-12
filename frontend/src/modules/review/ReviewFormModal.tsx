@@ -3,8 +3,9 @@ import { IconClose, IconWrench } from "../../components/icons";
 import Button from "../../components/Button";
 import StarRating from "./StarRating";
 import { friendlyDocLabel } from "../../utils/docCode";
+import type { FeedbackEligibleService } from "../../api/types";
 
-/** Nhãn mô tả mức điểm — giúp khách hiểu mình đang chọn gì. */
+/** Nhãn mô tả mức điểm - giúp khách hiểu mình đang chọn gì. */
 const RATING_LABELS: Record<number, string> = {
   1: "Rất không hài lòng",
   2: "Không hài lòng",
@@ -19,8 +20,17 @@ const MAX_COMMENT_LENGTH = 1000;
 export interface ReviewFormTarget {
   workOrderId: string;
   workOrderCode: string;
-  /** ISO-8601 — ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
+  /** ISO-8601 - ngày tạo phiếu, dùng để hiển thị "Phiếu sửa chữa ngày ...". */
   workOrderCreatedAt?: string;
+  /** Các dòng dịch vụ đã hoàn thành - có thể chấm điểm riêng từng dòng. */
+  services?: FeedbackEligibleService[];
+}
+
+/** Payload gửi đánh giá: điểm tổng (bắt buộc) + điểm riêng từng dịch vụ. */
+export interface ReviewFormData {
+  rating: number;
+  comment: string | null;
+  serviceRatings: { serviceLineId: string; rating: number }[];
 }
 
 export default function ReviewFormModal({
@@ -34,12 +44,16 @@ export default function ReviewFormModal({
   submitting: boolean;
   error: string | null;
   onClose: () => void;
-  onSubmit: (data: { rating: number; comment: string | null }) => void;
+  onSubmit: (data: ReviewFormData) => void;
 }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
+  const [serviceRatings, setServiceRatings] = useState<Record<string, number>>(
+    {},
+  );
   const [touched, setTouched] = useState(false);
 
+  const services = target.services ?? [];
   const ratingError = touched && rating === 0 ? "Vui lòng chọn số sao" : null;
   const commentTooLong = comment.length > MAX_COMMENT_LENGTH;
 
@@ -50,6 +64,10 @@ export default function ReviewFormModal({
     onSubmit({
       rating,
       comment: comment.trim() ? comment.trim() : null,
+      // Chỉ gửi các dòng khách thực sự chấm - backend từ chối dòng không hợp lệ.
+      serviceRatings: Object.entries(serviceRatings)
+        .filter(([, value]) => value > 0)
+        .map(([serviceLineId, value]) => ({ serviceLineId, rating: value })),
     });
   };
 
@@ -85,7 +103,7 @@ export default function ReviewFormModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-5">
           <div>
             <label className="text-sm font-medium text-ink mb-2 block">
-              Bạn hài lòng với dịch vụ này?
+              Bạn hài lòng với trải nghiệm chung?
             </label>
             <div className="flex items-center gap-3 flex-wrap">
               <StarRating value={rating} onChange={setRating} size={34} />
@@ -99,6 +117,43 @@ export default function ReviewFormModal({
               <p className="text-xs text-red-500 mt-2">{ratingError}</p>
             )}
           </div>
+
+          {services.length > 0 && (
+            <div>
+              <label className="text-sm font-medium text-ink mb-1 block">
+                Chấm điểm từng dịch vụ{" "}
+                <span className="text-ink-muted font-normal">
+                  (không bắt buộc)
+                </span>
+              </label>
+              <p className="text-xs text-ink-muted mb-2">
+                Hài lòng dịch vụ này nhưng chưa hài lòng dịch vụ khác? Chấm
+                riêng ở đây.
+              </p>
+              <ul className="space-y-2">
+                {services.map((service) => (
+                  <li
+                    key={service.serviceLineId}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 px-3 py-2"
+                  >
+                    <span className="text-sm text-ink min-w-0 truncate">
+                      {service.serviceName}
+                    </span>
+                    <StarRating
+                      value={serviceRatings[service.serviceLineId] ?? 0}
+                      onChange={(value) =>
+                        setServiceRatings((previous) => ({
+                          ...previous,
+                          [service.serviceLineId]: value,
+                        }))
+                      }
+                      size={20}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div>
             <label

@@ -1,5 +1,6 @@
 package com.example.booking_service.service;
 
+import com.example.booking_service.common.LicensePlateNormalizer;
 import com.example.booking_service.dto.response.StaffBookingPageResponse;
 import com.example.booking_service.dto.response.StaffBookingResponse;
 import com.example.booking_service.entity.Booking;
@@ -73,8 +74,11 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
                 predicates.add(cb.equal(root.get("customerId"), customerId));
             }
             if (licensePlate != null && !licensePlate.isBlank()) {
-                predicates.add(cb.like(cb.upper(root.get("licensePlateSnapshot")),
-                        "%" + licensePlate.strip().toUpperCase() + "%"));
+                // Chuẩn hoá input theo quy ước 30A-12345 trước khi LIKE. Nhờ vậy
+                // gõ "30a123", "30a 123" hay "30A-123.4" đều khớp bản ghi đã lưu
+                // dạng "30A-12345" (so khớp tiền tố vẫn hoạt động vì LIKE có %).
+                String platePattern = "%" + LicensePlateNormalizer.normalize(licensePlate) + "%";
+                predicates.add(cb.like(cb.upper(root.get("licensePlateSnapshot")), platePattern));
             }
             if (from != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("startAt"), from));
@@ -179,7 +183,13 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
                 Instant.now(clock)));
     }
 
-    /** Chỉ cho phép NO_SHOW (CONFIRMED, đã quá giờ hẹn) và FULFILLED (CHECKED_IN). */
+    /**
+     * Chỉ cho phép NO_SHOW (CONFIRMED, đã quá giờ hẹn).
+     *
+     * <p>FULFILLED không còn đặt được từ đây: lịch hẹn chỉ đóng khi phiếu sửa
+     * chữa đã thanh toán xong (WorkOrderClosedEvent -> BookingFulfillmentService),
+     * nếu không thì nút "Hoàn thành" sẽ nhả sức chứa trong khi xe còn đang sửa.
+     */
     @Override
     @Transactional
     public StaffBookingResponse updateStatus(UUID bookingId, BookingStatus target, String reason, UUID staffUserId) {
@@ -199,11 +209,8 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
                             "Chỉ ghi nhận no-show sau thời điểm hẹn");
                 }
             }
-            case FULFILLED -> {
-                if (current != BookingStatus.CHECKED_IN) {
-                    throw invalid(current, target);
-                }
-            }
+            case FULFILLED -> throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
+                    "Lịch hẹn tự đóng khi phiếu sửa chữa hoàn tất thanh toán, không đặt trực tiếp");
             case CANCELLED -> throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
                     "Dùng endpoint hủy lịch hẹn để chuyển sang CANCELLED");
             default -> throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,

@@ -100,7 +100,7 @@ public class WorkShiftServiceImpl implements WorkShiftService {
         WorkShift workShift = workShiftRepository.findByIdIncludingDeleted(idValue)
                 .orElseThrow(() -> new WorkShiftNotFoundException("Không tìm thấy ca làm việc với id: " + id));
         if (workShift.getDeletedAt() != null) {
-            log.info("Ca làm việc {} đã được xóa mềm trước đó — bỏ qua", id);
+            log.info("Ca làm việc {} đã được xóa mềm trước đó - bỏ qua", id);
             return;
         }
         if (workShiftRepository.countScheduleReferences(idValue) > 0) {

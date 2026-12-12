@@ -1,6 +1,6 @@
 import type { CatalogPart, CatalogService } from "./catalogTypes";
 /**
- * Dữ liệu mẫu — chỉ dùng làm FALLBACK khi API thật lỗi, và cho các phần
+ * Dữ liệu mẫu - chỉ dùng làm FALLBACK khi API thật lỗi, và cho các phần
  * chưa có backend.
  *
  * KHÔNG dùng file này làm nguồn dữ liệu chính cho dịch vụ / phụ tùng:
@@ -262,7 +262,7 @@ export const mockServices: CatalogService[] = [
 ];
 
 // =========================
-// PARTS / ACCESSORIES (mock — dùng cho Commerce Service ở production)
+// PARTS / ACCESSORIES (mock - dùng cho Commerce Service ở production)
 // =========================
 // CATALOG FALLBACK (phụ tùng)
 // =========================

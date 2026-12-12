@@ -4,7 +4,7 @@
  * recent orders, recent activity, danh sách orders của admin view,
  * danh sách users (admin perspective).
  *
- * Pattern: giống mock.ts — tách riêng để dễ refactor khi có backend thật.
+ * Pattern: giống mock.ts - tách riêng để dễ refactor khi có backend thật.
  */
 
 import {
@@ -205,7 +205,7 @@ export const recentActivities: Activity[] = [
     id: "a1",
     kind: "order_created",
     title: "Đơn hàng mới #ORD-2026-0247",
-    description: "Lốp Michelin Primacy 4 × 4 — 9,8tr",
+    description: "Lốp Michelin Primacy 4 × 4 - 9,8tr",
     actor: "Nguyễn Văn A",
     timestamp: "2026-10-03T10:32:00Z",
     tone: "primary",
@@ -214,7 +214,7 @@ export const recentActivities: Activity[] = [
     id: "a2",
     kind: "service_booked",
     title: "Đặt lịch thay dầu",
-    description: "Garage Minh Anh — 03/10 09:00",
+    description: "Garage Minh Anh - 03/10 09:00",
     actor: "Trần Thị B",
     timestamp: "2026-10-03T09:45:00Z",
     tone: "accent",
@@ -223,7 +223,7 @@ export const recentActivities: Activity[] = [
     id: "a3",
     kind: "low_stock",
     title: "Cảnh báo tồn kho thấp",
-    description: "Bộ lọc dầu Mahle OC195 — còn 12 sản phẩm",
+    description: "Bộ lọc dầu Mahle OC195 - còn 12 sản phẩm",
     actor: "Hệ thống",
     timestamp: "2026-10-03T08:15:00Z",
     tone: "warning",
@@ -232,7 +232,7 @@ export const recentActivities: Activity[] = [
     id: "a4",
     kind: "new_garage",
     title: "Garage mới đăng ký",
-    description: "Garage Hoàng Long — Hà Nội — chờ duyệt",
+    description: "Garage Hoàng Long - Hà Nội - chờ duyệt",
     actor: "Lê Văn C",
     timestamp: "2026-10-02T22:18:00Z",
     tone: "neutral",
@@ -241,7 +241,7 @@ export const recentActivities: Activity[] = [
     id: "a5",
     kind: "order_completed",
     title: "Hoàn tất đơn #ORD-2026-0239",
-    description: "Bộ má phanh Brembo × 1 — 2,89tr",
+    description: "Bộ má phanh Brembo × 1 - 2,89tr",
     actor: "Phạm Văn Sỹ",
     timestamp: "2026-10-02T18:42:00Z",
     tone: "success",
@@ -259,7 +259,7 @@ export const recentActivities: Activity[] = [
     id: "a7",
     kind: "new_user",
     title: "Khách hàng mới đăng ký",
-    description: "Đăng ký qua Google — Hà Nội",
+    description: "Đăng ký qua Google - Hà Nội",
     actor: "Đặng Văn E",
     timestamp: "2026-10-02T14:08:00Z",
     tone: "neutral",
@@ -387,7 +387,7 @@ export const adminUsers: AdminUser[] = [
   // garage owners
   ...featuredGarages.map<AdminUser>((g) => ({
     id: g.id,
-    name: g.name + " — Chủ garage",
+    name: g.name + " - Chủ garage",
     email: `owner@${g.slug}.vn`,
     phone: g.phone,
     avatar: IMG(avatarSeeds[parseInt(g.id.replace("g", "")) % avatarSeeds.length]),
@@ -497,7 +497,7 @@ export function relativeTime(iso: string): string {
 }
 
 // =========================
-// Re-exports — dùng cho admin pages
+// Re-exports - dùng cho admin pages
 // =========================
 
 export { cars, parts, services, featuredGarages, mockUsers };

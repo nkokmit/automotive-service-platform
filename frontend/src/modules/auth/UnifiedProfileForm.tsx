@@ -11,28 +11,28 @@
  * Cả hai đều có tên / email / SĐT. Người dùng phải chọn "sửa ở đâu", và
  * tệ hơn: **cả hai đều không ghi được lên server** với tài khoản CUSTOMER,
  * vì `USER_UPDATE` và `CUSTOMER_UPDATE` đều chỉ cấp cho ADMIN. Cả hai form
- * rơi về fallback lưu localStorage — nghĩa là mọi chỉnh sửa mất khi đổi
+ * rơi về fallback lưu localStorage - nghĩa là mọi chỉnh sửa mất khi đổi
  * thiết bị.
  *
  * Form này gộp lại thành MỘT form, và chọn nguồn ghi theo thứ tự ưu tiên:
  *
- *   1. `PUT /api/customers/{id}` — hồ sơ khách hàng (đúng nơi nghiệp vụ nên
- *      lưu thông tin liên hệ). Cần quyền `CUSTOMER_UPDATE` — hiện chỉ ADMIN
+ *   1. `PUT /api/customers/{id}` - hồ sơ khách hàng (đúng nơi nghiệp vụ nên
+ *      lưu thông tin liên hệ). Cần quyền `CUSTOMER_UPDATE` - hiện chỉ ADMIN
  *      có, nên server trả 403 cho tài khoản CUSTOMER.
- *   2. `PUT /api/users/{id}` — tài khoản (fallback khi chưa có hồ sơ khách
+ *   2. `PUT /api/users/{id}` - tài khoản (fallback khi chưa có hồ sơ khách
  *      hàng liên kết, hoặc khi endpoint (1) không khả dụng).
  *
- * Khi cả hai đều bị từ chối, form báo rõ là chỉ lưu tạm trên thiết bị —
+ * Khi cả hai đều bị từ chối, form báo rõ là chỉ lưu tạm trên thiết bị -
  * không giả vờ đã lưu vào hệ thống.
  *
  * Về trường "Ghi chú": form này KHÔNG có ô ghi chú. Ghi chú trên hồ sơ
  * khách hàng (`customers.notes`) là dữ liệu của NHÂN VIÊN xưởng ghi vào để
- * chuẩn bị cho lần bảo dưỡng tới — khách hàng không nên tự sửa, và ghi đè
+ * chuẩn bị cho lần bảo dưỡng tới - khách hàng không nên tự sửa, và ghi đè
  * nó từ phía khách sẽ xoá mất ghi chú của xưởng. Ô ghi chú của nhân viên
  * vẫn còn ở màn quản trị (Admin → Hồ sơ Xe & Khách hàng).
  *
  * Ghi chú cho đội backend: nếu thêm endpoint `PUT /api/customers/me` với
- * quyền `CUSTOMER_UPDATE_SELF`, chỉ cần đổi đường (1) sang endpoint đó —
+ * quyền `CUSTOMER_UPDATE_SELF`, chỉ cần đổi đường (1) sang endpoint đó -
  * phần còn lại của form không phải sửa.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -75,7 +75,7 @@ export default function UnifiedProfileForm({
   userName: string;
   userEmail: string;
   userPhone?: string;
-  /** Hồ sơ khách hàng từ `GET /api/customers/me` — null nếu chưa liên kết. */
+  /** Hồ sơ khách hàng từ `GET /api/customers/me` - null nếu chưa liên kết. */
   customer: CustomerResponse | null;
   customerStatus: "unknown" | "linked" | "unlinked";
   /** Được gọi sau khi ghi hồ sơ khách hàng thành công để nạp lại từ server. */
@@ -100,7 +100,7 @@ export default function UnifiedProfileForm({
   /**
    * Nạp giá trị khởi tạo.
    *
-   * Ưu tiên hồ sơ khách hàng khi đã liên kết — vì đó là nơi nghiệp vụ lưu
+   * Ưu tiên hồ sơ khách hàng khi đã liên kết - vì đó là nơi nghiệp vụ lưu
    * thông tin liên hệ. Chỉ khi hồ sơ khách hàng chưa có (hoặc trống) mới
    * lấy từ tài khoản, để form không bao giờ hiển thị trống một cách vô lý.
    */
@@ -156,7 +156,7 @@ export default function UnifiedProfileForm({
 
     // ── Đường 1: hồ sơ khách hàng ──────────────────────────────────────
     // `PUT /api/customers/{id}` là nơi đúng để lưu thông tin liên hệ. Cần
-    // quyền `CUSTOMER_UPDATE` — hiện chỉ ADMIN có nên tài khoản CUSTOMER sẽ
+    // quyền `CUSTOMER_UPDATE` - hiện chỉ ADMIN có nên tài khoản CUSTOMER sẽ
     // nhận 403; khi đó rơi xuống đường 2.
     if (customerStatus === "linked" && customer) {
       try {
@@ -183,7 +183,7 @@ export default function UnifiedProfileForm({
     }
 
     // ── Đường 2: tài khoản ──────────────────────────────────────────────
-    // Cần quyền `USER_UPDATE` — cũng chỉ ADMIN có, nên với tài khoản
+    // Cần quyền `USER_UPDATE` - cũng chỉ ADMIN có, nên với tài khoản
     // CUSTOMER thường sẽ 403.
     try {
       const updated = await userApi.updateUser(userId, {
@@ -203,7 +203,7 @@ export default function UnifiedProfileForm({
       if (isAuthError(err)) {
         setSaving(false);
         t.info(
-          "Bạn không có quyền sửa hồ sơ trực tiếp trên máy chủ. Thay đổi đã được lưu tạm trên thiết bị này — vui lòng liên hệ " +
+          "Bạn không có quyền sửa hồ sơ trực tiếp trên máy chủ. Thay đổi đã được lưu tạm trên thiết bị này - vui lòng liên hệ " +
             GARAGE.name +
             " để đồng bộ.",
         );

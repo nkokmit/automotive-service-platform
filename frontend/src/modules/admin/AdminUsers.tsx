@@ -15,6 +15,7 @@ import Badge from "../../components/Badge";
 import Avatar from "../../components/Avatar";
 import Button from "../../components/Button";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { adminUserApi } from "../../api/endpoints/user";
 import { roleApi, userRoleApi } from "../../api/endpoints/rbac";
@@ -26,7 +27,7 @@ import {
 } from "../../data/adminMock";
 
 // =========================
-// AdminUsers — quản lý người dùng
+// AdminUsers - quản lý người dùng
 // Nguồn dữ liệu: GET /api/users (cần USER_READ)
 // Khoá / mở khoá: PUT /api/users/{id} (cần USER_UPDATE)
 // =========================
@@ -64,11 +65,11 @@ function mapUser(dto: UserResponse): AdminUser {
     id: dto.id,
     name,
     email: dto.email,
-    phone: dto.phone ?? "—",
+    phone: dto.phone ?? "-",
     role: mapRole(dto),
     roleNames,
-    city: "—",
-    joinedAt: "—",
+    city: "-",
+    joinedAt: "-",
     totalOrders: 0,
     totalSpentVND: 0,
     status: dto.isActive === false ? "suspended" : "active",
@@ -151,7 +152,7 @@ export default function AdminUsers() {
     };
   }, []);
 
-  /** Mở modal gán role — chọn sẵn các role user đang có. */
+  /** Mở modal gán role - chọn sẵn các role user đang có. */
   const openRoleEditor = useCallback((u: AdminUser) => {
     setRoleError(null);
     setRoleTarget(u);
@@ -164,7 +165,7 @@ export default function AdminUsers() {
     );
   };
 
-  /** Lưu tập role mới cho user — endpoint thay thế TOÀN BỘ role cũ. */
+  /** Lưu tập role mới cho user - endpoint thay thế TOÀN BỘ role cũ. */
   const saveRoles = async () => {
     if (!roleTarget || roleSaving) return;
     setRoleSaving(true);
@@ -230,6 +231,11 @@ export default function AdminUsers() {
       return true;
     });
   }, [activeRole, search, users]);
+
+  // Phân trang phía client: 10 dòng/trang, reset về trang 1 khi đổi bộ lọc.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeRole}|${search}`,
+  });
 
   // Stats
   const stats = useMemo(() => {
@@ -391,7 +397,7 @@ export default function AdminUsers() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((u) => (
+                {paged.map((u) => (
                   <tr
                     key={u.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -497,9 +503,13 @@ export default function AdminUsers() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> / {users.length} người dùng
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="người dùng"
+        />
       </div>
 
       {actionConfirm && (

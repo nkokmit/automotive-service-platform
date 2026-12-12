@@ -1,5 +1,5 @@
 /**
- * CategoryServiceList — hiển thị danh sách dịch vụ thuộc một nhóm dịch vụ.
+ * CategoryServiceList - hiển thị danh sách dịch vụ thuộc một nhóm dịch vụ.
  *
  * Mở ra khi admin bấm vào một nhóm trong panel quản lý nhóm
  * (`ServiceCategoryManager`). Mục đích: admin thấy ngay nhóm đang chứa
@@ -27,7 +27,7 @@ import { formatCompactVND as compactVND } from "../../utils/format";
 export interface CategoryServiceListProps {
   /** Id của nhóm dịch vụ cần xem. */
   categoryId: string;
-  /** Tên nhóm — hiển thị trên tiêu đề. */
+  /** Tên nhóm - hiển thị trên tiêu đề. */
   categoryName: string;
   /** Đóng danh sách (quay lại danh sách nhóm). */
   onClose: () => void;
@@ -170,7 +170,12 @@ export default function CategoryServiceList({
         </div>
       ) : (
         <div className="divide-y divide-ink/5 max-h-[420px] overflow-y-auto">
-          {services.map((s) => {
+          {[...services]
+            .sort(
+              (a, b) =>
+                Number(a.isActive === false) - Number(b.isActive === false),
+            )
+            .map((s) => {
             const isHidden = s.isActive === false;
             return (
               <div

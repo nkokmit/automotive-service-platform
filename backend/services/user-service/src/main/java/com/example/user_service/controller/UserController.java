@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * CRUD API cho User. Controller mỏng — chỉ validate request và gọi service.
+ * CRUD API cho User. Controller mỏng - chỉ validate request và gọi service.
  */
 @RestController
 @RequestMapping("/api/users")

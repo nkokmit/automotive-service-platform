@@ -34,8 +34,13 @@ export default function HomeReviewsSection() {
             key={`${review.createdAt}-${index}`}
             className="bg-white border border-ink/8 rounded-2xl shadow-card p-5 flex flex-col"
           >
-            <div className="flex items-center gap-1 mb-3">
-              <StarRating value={review.rating} size={16} />
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <p className="font-semibold text-ink">
+                {review.customerName?.trim() || "Khách hàng"}
+              </p>
+              <div className="flex items-center gap-1 shrink-0">
+                <StarRating value={review.rating} size={16} />
+              </div>
             </div>
 
             {review.comment ? (

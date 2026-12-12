@@ -27,11 +27,11 @@ import java.util.UUID;
  * chính news-service, KHÔNG đẩy ảnh lên dịch vụ bên thứ ba (Unsplash /
  * imgur...). Lý do:
  * <ul>
- *   <li>Không phụ thuộc API key / tài khoản bên ngoài — chạy được offline.</li>
+ *   <li>Không phụ thuộc API key / tài khoản bên ngoài - chạy được offline.</li>
  *   <li>Ảnh do người quản trị tải lên là tài sản riêng, không nên nằm trên
  *       dịch vụ của bên thứ ba.</li>
  *   <li>Giữ đúng mô hình "service sở hữu dữ liệu của mình" (GLOBAL_RULES §1)
- *       — ảnh là dữ liệu của news-service.</li>
+ *       - ảnh là dữ liệu của news-service.</li>
  * </ul>
  *
  * <p>Tên file được sinh lại bằng UUID để tránh trùng và tránh path traversal.
@@ -42,7 +42,7 @@ import java.util.UUID;
 public class NewsImageStorageService {
 
     /**
-     * Định dạng ảnh được phép — chỉ nhận ảnh thật, chặn SVG (SVG có thể chứa
+     * Định dạng ảnh được phép - chỉ nhận ảnh thật, chặn SVG (SVG có thể chứa
      * script → XSS khi render bằng {@code <img>}).
      */
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
@@ -181,7 +181,7 @@ public class NewsImageStorageService {
     }
 
     /**
-     * Sinh tên file duy nhất: {@code yyyyMMdd-HHmmss-uuid.ext} — giúp người
+     * Sinh tên file duy nhất: {@code yyyyMMdd-HHmmss-uuid.ext} - giúp người
      * quản trị dễ nhận biết trong volume, còn UUID đảm bảo không trùng.
      */
     private String buildFilename(String extension) {

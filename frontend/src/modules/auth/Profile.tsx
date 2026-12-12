@@ -16,6 +16,7 @@ import {
   IconSale,
   IconWarning,
   IconWrench,
+  IconCheck,
 } from "../../components/icons";
 import Card from "../../components/Card";
 import Avatar from "../../components/Avatar";
@@ -35,6 +36,7 @@ import type {
 } from "../../api/types";
 import { bookingApi } from "../../api/endpoints/booking";
 import { billingApi } from "../../api/endpoints/billing";
+import EstimateReviewTab from "./EstimateReviewTab";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import ReviewsTab from "../review/ReviewsTab";
 import { GARAGE } from "../../config/garage";
@@ -45,7 +47,7 @@ import { friendlyDocLabel, shortCode } from "../../utils/docCode";
 // =========================
 // Tab definitions
 // =========================
-type TabId = "info" | "bookings" | "history" | "reviews" | "invoices";
+type TabId = "info" | "bookings" | "history" | "reviews" | "invoices" | "estimates";
 
 const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "info", label: "Thông tin", icon: <IconUser size={18} /> },
@@ -53,6 +55,7 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "history", label: "Bảo dưỡng", icon: <IconWrench size={18} /> },
   { id: "reviews", label: "Đánh giá", icon: <IconStar size={18} /> },
   { id: "invoices", label: "Hóa đơn", icon: <IconCash size={18} /> },
+  { id: "estimates", label: "Báo giá", icon: <IconCheckCircle size={18} /> },
 ];
 
 /**
@@ -60,7 +63,7 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
  *
  * Khớp `ServiceRecordType.java` ở backend. `GARAGE_SERVICE` là bản ghi do
  * chính hệ thống ghi (hạng mục bảo dưỡng trong gara), còn hai loại còn lại là
- * bản ghi bên ngoài — phân biệt để khách hiểu nguồn gốc của thông tin.
+ * bản ghi bên ngoài - phân biệt để khách hiểu nguồn gốc của thông tin.
  */
 const RECORD_TYPE_META: Record<
   ServiceRecordType,
@@ -79,7 +82,7 @@ export default function Profile() {
   const [params, setParams] = useSearchParams();
   const t = useToast();
 
-  // Active tab — lấy từ URL hoặc mặc định "info"
+  // Active tab - lấy từ URL hoặc mặc định "info"
   const activeTab = (params.get("tab") as TabId) || "info";
 
   const setTab = (id: TabId) => {
@@ -93,7 +96,7 @@ export default function Profile() {
   // Số liệu tổng quan: lịch hẹn + tổng chi tiêu.
   const [bookingsCount, setBookingsCount] = useState(0);
   const [invoiceTotal, setInvoiceTotal] = useState(0);
-  // Số xe đã từng mang đến xưởng — dùng cho ô thống kê nhanh.
+  // Số xe đã từng mang đến xưởng - dùng cho ô thống kê nhanh.
   const [vehiclesCount, setVehiclesCount] = useState(0);
 
   useEffect(() => {
@@ -116,7 +119,7 @@ export default function Profile() {
         );
         setInvoiceTotal(total);
       } catch {
-        // Tương tự — không chặn render.
+        // Tương tự - không chặn render.
       }
       try {
         const page = await customerVehicleApi.getMyServiceHistory(0, 100);
@@ -253,6 +256,7 @@ export default function Profile() {
         {activeTab === "history" && <ServiceHistoryTab />}
         {activeTab === "reviews" && <ReviewsTab />}
         {activeTab === "invoices" && <InvoicesTab />}
+        {activeTab === "estimates" && <EstimateReviewTab />}
       </div>
     </div>
   );
@@ -308,7 +312,7 @@ function InfoTab() {
     <div className="grid lg:grid-cols-3 gap-6">
       {/* Cột trái: hồ sơ thống nhất + banner liên kết */}
       <div className="lg:col-span-2 space-y-6">
-        {/* Banner unlinked — backend trả 403 (CustomerProfileUnresolvedException) */}
+        {/* Banner unlinked - backend trả 403 (CustomerProfileUnresolvedException) */}
         {customerStatus === "unlinked" && (
           <Card>
             <div className="p-5 flex gap-3">
@@ -322,7 +326,7 @@ function InfoTab() {
                 <p className="text-sm text-ink-light mb-3">
                   Tài khoản của bạn đã đăng nhập thành công nhưng chưa được{" "}
                   {GARAGE.name} liên kết với hồ sơ khách hàng. Vui lòng liên hệ{" "}
-                  {GARAGE.name} để được hỗ trợ kích hoạt — sau khi liên kết, các
+                  {GARAGE.name} để được hỗ trợ kích hoạt - sau khi liên kết, các
                   dịch vụ đặt lịch và lịch sử bảo dưỡng sẽ được đồng bộ.
                 </p>
                 <div className="flex gap-2 flex-wrap">
@@ -364,7 +368,7 @@ function InfoTab() {
           onUserUpdated={(patch) => updateProfile(patch)}
         />
 
-        {/* Link về trang chủ — để cuối cột trái cho khỏi chen vào form. */}
+        {/* Link về trang chủ - để cuối cột trái cho khỏi chen vào form. */}
         <div className="text-center">
           <Link
             to="/"
@@ -402,7 +406,7 @@ function InfoTab() {
           </div>
         </Card>
 
-        {/* Trạng thái hồ sơ — phụ trợ bên sidebar để dễ theo dõi */}
+        {/* Trạng thái hồ sơ - phụ trợ bên sidebar để dễ theo dõi */}
         <Card>
           <div className="p-5">
             <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
@@ -664,7 +668,7 @@ function BookingCard({
                 <span>
                   {s.serviceNameSnapshot}
                   {s.estimatedDurationMinutes
-                    ? ` — ~${s.estimatedDurationMinutes} phút`
+                    ? ` - ~${s.estimatedDurationMinutes} phút`
                     : ""}
                 </span>
               </li>
@@ -965,7 +969,7 @@ function ServiceHistoryTab() {
                 </div>
               </div>
 
-              {/* Thông tin xe — backend trả kèm (licensePlate/make/model). */}
+              {/* Thông tin xe - backend trả kèm (licensePlate/make/model). */}
               {(h.vehicleMake || h.vehicleModel) && (
                 <p className="text-xs text-ink-light mb-2">
                   <IconCar size={12} className="inline mr-1 align-[-2px]" />

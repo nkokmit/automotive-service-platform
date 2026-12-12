@@ -17,6 +17,7 @@ import {
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { workOrderApi } from "../../api/endpoints/workOrder";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { hasTokenAuthority } from "../../api/session";
@@ -28,7 +29,7 @@ import type {
 } from "../../api/types";
 
 // =========================
-// AdminWorkOrders — Phiếu sửa chữa
+// AdminWorkOrders - Phiếu sửa chữa
 // Nguồn dữ liệu: GET /api/work-orders (cần authority WORK_ORDER_READ)
 // =========================
 
@@ -38,9 +39,8 @@ const STATUS_FILTERS: { id: "all" | WorkOrderStatus; label: string }[] = [
   { id: "DIAGNOSING", label: "Đang chẩn đoán" },
   { id: "PENDING_APPROVAL", label: "Chờ duyệt" },
   { id: "IN_PROGRESS", label: "Đang sửa" },
-  { id: "COMPLETED", label: "Hoàn thành" },
   { id: "PENDING_PAYMENT", label: "Chờ thanh toán" },
-  { id: "CLOSED", label: "Đã đóng" },
+  { id: "CLOSED", label: "Hoàn thành" },
   { id: "CANCELED", label: "Đã huỷ" },
 ];
 
@@ -59,9 +59,9 @@ const STATUS_TONE: Record<
   DIAGNOSING: "primary",
   PENDING_APPROVAL: "warning",
   IN_PROGRESS: "primary",
-  COMPLETED: "accent",
+  COMPLETED: "warning",
   PENDING_PAYMENT: "warning",
-  CLOSED: "default",
+  CLOSED: "accent",
   CANCELED: "default",
 };
 
@@ -70,14 +70,22 @@ const STATUS_LABEL: Record<WorkOrderStatus, string> = {
   DIAGNOSING: "Đang chẩn đoán",
   PENDING_APPROVAL: "Chờ duyệt",
   IN_PROGRESS: "Đang sửa",
-  COMPLETED: "Hoàn thành",
+  // COMPLETED là trạng thái CŨ: `WorkOrderCompletionTransaction` đã ghi thẳng
+  // IN_PROGRESS → PENDING_PAYMENT, nên từ khi đổi luồng không còn dòng mới nào
+  // mang COMPLETED. Dữ liệu cũ ở trạng thái này đúng nghĩa "sửa xong, chờ thu
+  // tiền" (backend `PaymentCompletedEventHandler` nhận cả COMPLETED để đóng
+  // phiếu), nên gộp nhãn về "Chờ thanh toán" thay vì hiện một "Hoàn thành"
+  // thứ hai khiến người dùng tưởng còn một bước nữa phải bấm.
+  COMPLETED: "Chờ thanh toán",
   PENDING_PAYMENT: "Chờ thanh toán",
-  CLOSED: "Đã đóng",
+  // CLOSED = khách đã trả tiền, phiếu khép lại. Đây là "hoàn thành" duy nhất
+  // mà người dùng cần thấy, nên nhãn ngắn gọn đúng một từ.
+  CLOSED: "Hoàn thành",
   CANCELED: "Đã huỷ",
 };
 
 function fmtTime(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Date(iso).toLocaleString("vi-VN", {
       day: "2-digit",
@@ -146,6 +154,11 @@ export default function AdminWorkOrders() {
         w.customerId?.toLowerCase().includes(s),
     );
   }, [items, search]);
+
+  // Phân trang phía client: 10 phiếu/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
+    resetKey: `${activeStatus}|${search}`,
+  });
 
   const canCreate = hasTokenAuthority("WORK_ORDER_CREATE");
   // Xoá phiếu: cần authority WORK_ORDER_DELETE và phiếu chưa bắt đầu sửa xe.
@@ -285,7 +298,7 @@ export default function AdminWorkOrders() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((w) => (
+                {paged.map((w) => (
                   <tr
                     key={w.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
@@ -306,17 +319,17 @@ export default function AdminWorkOrders() {
                     <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-light">
                       <div className="flex items-center gap-1">
                         <IconCar size={11} />
-                        {w.vehicleId ? w.vehicleId.slice(0, 8) : "—"}
+                        {w.vehicleId ? w.vehicleId.slice(0, 8) : "-"}
                       </div>
                       <div className="flex items-center gap-1 mt-0.5">
                         <IconUsers size={11} />
-                        {w.customerId ? w.customerId.slice(0, 8) : "—"}
+                        {w.customerId ? w.customerId.slice(0, 8) : "-"}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right text-xs whitespace-nowrap hidden lg:table-cell">
                       {w.odometerIn != null
                         ? `${w.odometerIn.toLocaleString("vi-VN")} km`
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-muted whitespace-nowrap">
                       <span className="flex items-center gap-1">
@@ -361,10 +374,13 @@ export default function AdminWorkOrders() {
             </table>
           </div>
         )}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted">
-          Hiển thị <strong className="text-ink">{filtered.length}</strong> /{" "}
-          {items.length} phiếu
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="phiếu"
+        />
       </div>
 
       {error && (
@@ -423,6 +439,16 @@ function CreateWorkOrderModal({
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * bookingId → phiếu sửa chữa đã tồn tại.
+   *
+   * <p>Không dùng được `StaffBookingResponse.workOrderId`: booking-service
+   * không bao giờ gán trường đó, nên luôn null. Đối chiếu ngược từ danh sách
+   * phiếu là nguồn sự thật thật sự.
+   */
+  const [existingWorkOrders, setExistingWorkOrders] = useState<
+    Record<string, { code: string; status: string }>
+  >({});
 
   useEffect(() => {
     staffBookingApi
@@ -436,6 +462,26 @@ function CreateWorkOrderModal({
         ),
       )
       .finally(() => setLoading(false));
+    // Tra ngược phiếu đã có cho từng lịch hẹn để chặn tạo trùng.
+    // API phân trang 100 phiếu/lần nên duyệt các trang, dừng khi hết trang
+    // (giới hạn số vòng để không quét vô hạn trên hệ thống lớn).
+    void (async () => {
+      const map: Record<string, { code: string; status: string }> = {};
+      try {
+        for (let page = 0; page < 10; page += 1) {
+          const res = await workOrderApi.listWorkOrders({ page, size: 100 });
+          for (const wo of res.items ?? []) {
+            if (wo.bookingId) {
+              map[wo.bookingId] = { code: wo.code, status: wo.status };
+            }
+          }
+          if (page + 1 >= (res.totalPages ?? 1)) break;
+        }
+      } catch {
+        // Không chặn được thì vẫn cho tạo - backend là nơi kiểm tra cuối cùng.
+      }
+      setExistingWorkOrders(map);
+    })();
   }, []);
 
   const submit = async () => {
@@ -479,7 +525,7 @@ function CreateWorkOrderModal({
           <div>
             <h3 className="font-bold text-lg">Tạo phiếu sửa chữa</h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Chọn lịch hẹn đã tiếp nhận xe — backend tạo phiếu ở trạng thái
+              Chọn lịch hẹn đã tiếp nhận xe - backend tạo phiếu ở trạng thái
               CREATED, idempotent theo booking.
             </p>
           </div>
@@ -508,14 +554,25 @@ function CreateWorkOrderModal({
                 trang <strong>Lịch hẹn xưởng</strong> để tiếp nhận xe trước.
               </p>
             ) : (
-              <div className="max-h-56 overflow-y-auto border border-ink/10 rounded-xl divide-y divide-ink/5">
-                {bookings.map((b) => (
+              <div className="max-h-56 overflow-y-auto border border-ink/10 rounded-xl divide-y divide-ink/5">                {bookings.map((b) => {
+                  // Lịch hẹn đã có phiếu (kể cả phiếu đã hủy) thì không tạo
+                  // thêm được - endpoint idempotent theo bookingId sẽ trả lại
+                  // phiếu cũ. Hiển thị rõ thay vì để người dùng bấm rồi không
+                  // thấy phiếu mới nào xuất hiện.
+                  const existing = existingWorkOrders[b.id];
+                  const hasWorkOrder = Boolean(existing);
+                  return (
                   <button
                     key={b.id}
+                    disabled={hasWorkOrder}
                     onClick={() => setSelected(b.id)}
                     className={[
                       "w-full text-left px-3 py-2.5 text-sm flex items-center justify-between gap-3",
-                      selected === b.id ? "bg-primary/5" : "hover:bg-bgsoft",
+                      hasWorkOrder
+                        ? "opacity-50 cursor-not-allowed"
+                        : selected === b.id
+                          ? "bg-primary/5"
+                          : "hover:bg-bgsoft",
                     ].join(" ")}
                   >
                     <span className="min-w-0">
@@ -525,6 +582,20 @@ function CreateWorkOrderModal({
                       <span className="text-[11px] text-ink-muted ml-2">
                         {b.startAt ? fmtTime(b.startAt) : ""}
                       </span>
+                      {existing && (
+                        <span className="text-[11px] text-ink-muted ml-2">
+                          · đã có phiếu {existing.code} (
+                          {STATUS_LABEL[existing.status as WorkOrderStatus] ??
+                            existing.status}
+                          )
+                        </span>
+                      )}
+                      {existing?.status === "CANCELED" && (
+                        <span className="block text-[11px] text-amber-700">
+                          Phiếu đã hủy nên không tạo lại được - lịch hẹn này cần
+                          được đóng lại ở trang Lịch hẹn xưởng.
+                        </span>
+                      )}
                       {b.customerNote && (
                         <span className="block text-[11px] text-ink-muted truncate">
                           {b.customerNote}
@@ -538,7 +609,8 @@ function CreateWorkOrderModal({
                       />
                     )}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

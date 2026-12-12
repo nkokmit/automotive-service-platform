@@ -1,5 +1,5 @@
 /**
- * AdminCategories — quản lý nhóm dịch vụ & nhóm phụ tùng.
+ * AdminCategories - quản lý nhóm dịch vụ & nhóm phụ tùng.
  *
  * Nguồn dữ liệu (inventory-service):
  *  - GET    /api/service-categories         → nhóm dịch vụ
@@ -14,7 +14,7 @@
  * Cần authority: SERVICE_READ/SERVICE_WRITE và PART_READ/PART_WRITE.
  *
  * Lưu ý: backend xoá cứng (không soft-delete) và không xoá được nếu nhóm đang
- * có dịch vụ / phụ tùng — API trả 400 kèm message tiếng Việt, hiển thị nguyên
+ * có dịch vụ / phụ tùng - API trả 400 kèm message tiếng Việt, hiển thị nguyên
  * message cho người dùng.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -33,6 +33,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
 import type { CategoryResponse } from "../../api/types";
@@ -198,6 +199,9 @@ export default function AdminCategories() {
     [canWritePart, canWriteService],
   );
 
+  // Phân trang phía client - nhóm ít nên giữ nguyên danh sách, chỉ cắt khi hiển thị.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(items);
+
   return (
     <div className="space-y-4">
       {error && (
@@ -271,7 +275,7 @@ export default function AdminCategories() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((c) => (
+                {paged.map((c) => (
                   <tr
                     key={c.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -281,7 +285,7 @@ export default function AdminCategories() {
                     </td>
                     <td className="px-4 py-3 font-medium">{c.name}</td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-[320px]">
-                      <span className="line-clamp-2">{c.description || "—"}</span>
+                      <span className="line-clamp-2">{c.description || "-"}</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">
                       {new Date(c.createdAt).toLocaleDateString("vi-VN")}
@@ -312,6 +316,13 @@ export default function AdminCategories() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="nhóm"
+        />
       </Card>
 
       {/* Modal tạo / sửa nhóm */}

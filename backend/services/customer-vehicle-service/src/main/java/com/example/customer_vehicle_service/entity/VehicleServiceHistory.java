@@ -29,9 +29,9 @@ import java.util.UUID;
  *
  * <p>Bản ghi đến từ hai nguồn: nhập bởi nhân viên (gara bên ngoài / thông tin
  * khách hàng cung cấp) hoặc tự động tạo khi nhận sự kiện Work Order hoàn
- * thành — nguồn được phân biệt bằng {@link ServiceRecordType}.
+ * thành - nguồn được phân biệt bằng {@link ServiceRecordType}.
  *
- * <p>{@link #getCustomerId()} là khách hàng ĐÃ MANG XE ĐẾN lần tiếp nhận này —
+ * <p>{@link #getCustomerId()} là khách hàng ĐÃ MANG XE ĐẾN lần tiếp nhận này -
  * không phải chủ sở hữu xe. Mô hình đã bỏ quan hệ sở hữu
  * ({@code V3__decouple_customer_from_vehicle.sql}), nên cùng một xe có thể xuất
  * hiện trong lịch sử của nhiều khách hàng khác nhau: mỗi lần mang xe đến là
@@ -73,12 +73,12 @@ public class VehicleServiceHistory {
      *
      * <p>Không dùng {@code @ManyToOne Customer} dù có foreign key trong DB:
      * {@link Customer} có {@code @SQLRestriction("deleted_at IS NULL")}, và
-     * {@code @ManyToOne} sẽ kéo restriction đó vào mọi truy vấn lịch sử —
+     * {@code @ManyToOne} sẽ kéo restriction đó vào mọi truy vấn lịch sử -
      * khiến lịch sử biến mất chỉ vì khách hàng đã bị xoá mềm. Bảng lịch sử
      * cố ý giữ dòng dữ liệu để audit, nên ở đây chỉ lưu UUID thuần, giống
      * {@link #workOrderId}.
      *
-     * <p>Cột là {@code VARCHAR(36)} nên phải khai báo {@code @JdbcTypeCode} —
+     * <p>Cột là {@code VARCHAR(36)} nên phải khai báo {@code @JdbcTypeCode} -
      * nếu không Hibernate 7 sẽ mặc định map UUID thành {@code binary(36)} và
      * validate fail.
      */
@@ -89,7 +89,7 @@ public class VehicleServiceHistory {
     /**
      * ID Work Order sinh ra bản ghi này. NULL với bản ghi nhập từ bên ngoài.
      * Unique ở DB để xử lý idempotency khi event bị gửi lại. Cột là
-     * {@code VARCHAR(36)} nên phải khai báo {@code @JdbcTypeCode} — nếu không
+     * {@code VARCHAR(36)} nên phải khai báo {@code @JdbcTypeCode} - nếu không
      * Hibernate 7 sẽ mặc định map UUID thành {@code binary(36)} và validate fail.
      */
     @JdbcTypeCode(SqlTypes.VARCHAR)

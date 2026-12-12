@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 /**
- * Payload tạo bình luận — khớp {@code NewsCommentRequest.java}.
+ * Payload tạo bình luận - khớp {@code NewsCommentRequest.java}.
  */
 public record NewsCommentRequest(
         @NotBlank(message = "Nội dung bình luận không được để trống")
@@ -14,7 +14,7 @@ public record NewsCommentRequest(
         String content,
 
         /**
-         * Bình luận cha (trả lời) — tuỳ chọn.
+         * Bình luận cha (trả lời) - tuỳ chọn.
          */
         UUID parentId
 ) {

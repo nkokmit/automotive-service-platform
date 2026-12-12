@@ -1,5 +1,5 @@
 /**
- * AdminReviews — quản lý đánh giá sửa chữa của khách hàng.
+ * AdminReviews - quản lý đánh giá sửa chữa của khách hàng.
  *
  * Nguồn dữ liệu (work-order-service):
  *  - GET    /api/admin/work-order-feedbacks          → danh sách đánh giá có phân trang
@@ -10,7 +10,7 @@
  *  - `WORK_ORDER_FEEDBACK_DELETE` → xoá đánh giá
  *
  * Lưu ý: điểm trung bình và phân bố sao luôn tính trên TOÀN BỘ đánh giá,
- * không phụ thuộc bộ lọc/trang đang xem — admin cần bức tranh toàn cửa hàng.
+ * không phụ thuộc bộ lọc/trang đang xem - admin cần bức tranh toàn cửa hàng.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -29,14 +29,15 @@ import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
 import { ConfirmModal } from "../../components/AdminTable";
+import Pagination from "../../components/Pagination";
 import { adminWorkOrderFeedbackApi } from "../../api/endpoints/workOrder";
 import { hasTokenAuthority } from "../../api/session";
 import type { AdminFeedbackResponse } from "../../api/types";
 
 /** Số bản ghi mỗi trang. */
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
-/** Mức sao cao nhất — dùng để ánh xạ mức sao sang index của `ratingCounts`. */
+/** Mức sao cao nhất - dùng để ánh xạ mức sao sang index của `ratingCounts`. */
 const MAX_RATING = 5;
 
 /** Nhãn mức sao cho bộ lọc. */
@@ -54,7 +55,6 @@ export default function AdminReviews() {
 
   const [items, setItems] = useState<AdminFeedbackResponse[]>([]);
   const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [averageRating, setAverageRating] = useState(0);
   const [ratingCounts, setRatingCounts] = useState<number[]>([0, 0, 0, 0, 0]);
@@ -81,7 +81,6 @@ export default function AdminReviews() {
         size: PAGE_SIZE,
       });
       setItems(result.items ?? []);
-      setTotalPages(result.totalPages ?? 0);
       setTotalElements(result.totalElements ?? 0);
       setAverageRating(result.averageRating ?? 0);
       setRatingCounts(
@@ -119,7 +118,7 @@ export default function AdminReviews() {
       setItems((prev) => prev.filter((x) => x.id !== pendingDelete.id));
       setTotalElements((prev) => Math.max(0, prev - 1));
 
-      // Cập nhật luôn phân bố sao và điểm trung bình — nếu chỉ giảm
+      // Cập nhật luôn phân bố sao và điểm trung bình - nếu chỉ giảm
       // totalElements thì thẻ thống kê sẽ hiện số cũ, mâu thuẫn với header.
       setRatingCounts((prev) => {
         const next = [...prev];
@@ -322,7 +321,7 @@ export default function AdminReviews() {
                         {item.customerName ?? "Không rõ"}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        {item.licensePlate ?? "—"}
+                        {item.licensePlate ?? "-"}
                         {item.customerPhone ? ` · ${item.customerPhone}` : ""}
                       </div>
                     </td>
@@ -407,32 +406,14 @@ export default function AdminReviews() {
           </div>
         )}
 
-        {/* Phân trang */}
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted flex items-center justify-between flex-wrap gap-2">
-          <span>
-            Trang <strong className="text-ink">{page + 1}</strong> /{" "}
-            <strong className="text-ink">{Math.max(totalPages, 1)}</strong> ·{" "}
-            {totalElements} đánh giá
-          </span>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={page === 0 || loading}
-            >
-              Trước
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage((p) => p + 1)}
-              disabled={page + 1 >= totalPages || loading}
-            >
-              Sau
-            </Button>
-          </div>
-        </div>
+        {/* Phân trang (server-side) */}
+        <Pagination
+          page={page + 1}
+          pageSize={PAGE_SIZE}
+          totalItems={totalElements}
+          onPageChange={(p) => setPage(p - 1)}
+          itemLabel="đánh giá"
+        />
       </Card>
 
       {/* Modal xác nhận xoá */}
@@ -462,7 +443,7 @@ export default function AdminReviews() {
       {!canDelete && (
         <p className="text-xs text-ink-muted flex items-center gap-1">
           <IconCheckCircle size={12} />
-          Bạn chỉ có quyền xem — cần authority WORK_ORDER_FEEDBACK_DELETE để
+          Bạn chỉ có quyền xem - cần authority WORK_ORDER_FEEDBACK_DELETE để
           xoá đánh giá.
         </p>
       )}

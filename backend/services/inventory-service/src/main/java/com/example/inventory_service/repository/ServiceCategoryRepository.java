@@ -33,7 +33,7 @@ public interface ServiceCategoryRepository extends JpaRepository<ServiceCategory
      * Đếm số dịch vụ thuộc nhóm - dùng để chặn xóa nhóm khi còn dịch vụ.
      *
      * <p>Đếm TẤT CẢ dịch vụ, kể cả dịch vụ đã ẩn ({@code is_active = false}).
-     * Lý do: dịch vụ bị "xoá" đi thực tế là soft-delete — dòng vẫn còn trong
+     * Lý do: dịch vụ bị "xoá" đi thực tế là soft-delete - dòng vẫn còn trong
      * bảng {@code services}, và FK {@code fk_services_category} là
      * {@code ON DELETE RESTRICT} nên MySQL vẫn chặn xoá nhóm. Đếm cả dịch vụ
      * đã ẩn giúp backend chặn sớm với thông báo rõ ràng, thay vì để lỗi
@@ -43,14 +43,14 @@ public interface ServiceCategoryRepository extends JpaRepository<ServiceCategory
     long countServicesByCategoryId(@Param("categoryId") UUID categoryId);
 
     /**
-     * Đếm số dịch vụ ĐANG HOẠT ĐỘNG thuộc nhóm — chỉ dùng để soạn thông báo
+     * Đếm số dịch vụ ĐANG HOẠT ĐỘNG thuộc nhóm - chỉ dùng để soạn thông báo
      * lỗi thân thiện cho admin (dịch vụ đang hiển thị vs dịch vụ đã ẩn).
      */
     @Query("SELECT COUNT(s) FROM Service s WHERE s.category.id = :categoryId AND s.isActive = true")
     long countActiveServicesByCategoryId(@Param("categoryId") UUID categoryId);
 
     /**
-     * Liệt kê các dịch vụ thuộc nhóm — dùng cho admin xem nhanh nhóm đang có
+     * Liệt kê các dịch vụ thuộc nhóm - dùng cho admin xem nhanh nhóm đang có
      * những dịch vụ nào trước khi xoá nhóm.
      */
     @Query("""

@@ -188,7 +188,7 @@ def format_damage_report_text(data: dict[str, Any]) -> str:
 
     lines = [
         "🔍 **BÁO CÁO PHÂN TÍCH DIỆN TÍCH HƯ HỎNG & ĐỊNH GIÁ THEO DÒNG XE**",
-        f"- **Dòng xe áp dụng**: **{vehicle_info}** — *{segment_label_vi}* (Hệ số đơn giá: **{price_multiplier:.2g}x**)",
+        f"- **Dòng xe áp dụng**: **{vehicle_info}** - *{segment_label_vi}* (Hệ số đơn giá: **{price_multiplier:.2g}x**)",
         f"- **Mức độ hư hỏng tổng thể**: {severity_vi} ({num} vùng hư hỏng, ảnh {img_w}×{img_h} px)",
         f"- **Tổng diện tích bị hư hỏng thực tế**: **~{total_area_cm2} cm²** (Chiếm **{total_area_ratio:.2%}** ảnh | **{total_mask_px:,} pixel**)",
     ]

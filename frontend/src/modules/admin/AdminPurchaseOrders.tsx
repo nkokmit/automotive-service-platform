@@ -1,5 +1,5 @@
 /**
- * AdminPurchaseOrders — quản lý đơn nhập hàng (Purchase Order) của kho.
+ * AdminPurchaseOrders - quản lý đơn nhập hàng (Purchase Order) của kho.
  *
  * Nguồn dữ liệu (inventory-service):
  *  - GET  /api/purchase-orders          → danh sách đơn (lọc keyword/status/supplier)
@@ -28,6 +28,7 @@ import Button from "../../components/Button";
 import Card from "../../components/Card";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import {
   ConfirmModal,
   type AdminTableColumn,
@@ -157,7 +158,7 @@ const STATUS_BY_FILTER_ID: Record<string, PurchaseOrderStatus> = {
 /**
  * Lọc server-side cho danh sách đơn nhập hàng.
  *
- * <p>`GET /api/purchase-orders` hỗ trợ `keyword` và `status` — cả hai đều lọc
+ * <p>`GET /api/purchase-orders` hỗ trợ `keyword` và `status` - cả hai đều lọc
  * ở server nên danh sách không bị cắt bởi `size=100`.
  */
 
@@ -196,7 +197,7 @@ export default function AdminPurchaseOrders() {
   const [cancelTarget, setCancelTarget] = useState<PurchaseOrderResponse | null>(
     null,
   );
-  /** Ô tìm kiếm (chưa áp dụng) — chỉ gửi lên server khi bấm "Tìm" / Enter. */
+  /** Ô tìm kiếm (chưa áp dụng) - chỉ gửi lên server khi bấm "Tìm" / Enter. */
   const [keywordInput, setKeywordInput] = useState("");
   /** Từ khoá đã áp dụng (`keyword` của `/api/purchase-orders`). */
   const [keyword, setKeyword] = useState("");
@@ -208,7 +209,7 @@ export default function AdminPurchaseOrders() {
    * Số đơn theo từng trạng thái, tính từ một lần gọi **không lọc**.
    *
    * <p>Giữ riêng khỏi `orders` vì `orders` đã bị lọc theo `statusFilter` /
-   * `keyword` ở server — đếm trên `orders` sẽ cho số 0 cho mọi trạng thái
+   * `keyword` ở server - đếm trên `orders` sẽ cho số 0 cho mọi trạng thái
    * không khớp bộ lọc hiện tại.
    */
   const [allCounts, setAllCounts] = useState<Record<string, number>>({});
@@ -228,7 +229,7 @@ export default function AdminPurchaseOrders() {
         }),
         inventoryApi.listSuppliers({ isActive: true, size: 100 }),
         inventoryApi.listParts({ isActive: true, size: 100 }),
-        // Lần gọi không lọc — chỉ dùng để đếm số đơn theo trạng thái.
+        // Lần gọi không lọc - chỉ dùng để đếm số đơn theo trạng thái.
         inventoryApi.listPurchaseOrders({ size: 100 }),
       ]);
       setOrders(poRes.items ?? []);
@@ -261,6 +262,11 @@ export default function AdminPurchaseOrders() {
     void load();
   }, [load]);
 
+  // Phân trang phía client: 10 đơn/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(orders, {
+    resetKey: `${keyword}|${statusFilter}`,
+  });
+
   /** Tải lại chi tiết một đơn (dùng sau khi duyệt / nhập kho / huỷ). */
   const refreshDetail = useCallback(async (id: string) => {
     try {
@@ -289,7 +295,7 @@ export default function AdminPurchaseOrders() {
    *
    * <p>`GET /api/purchase-orders` trả DTO rút gọn với `items = []` (backend
    * dùng `toSummary`), nên phải gọi thêm endpoint chi tiết để lấy dòng hàng
-   * trước khi cho sửa — nếu không, người dùng sẽ sửa một đơn không có mặt
+   * trước khi cho sửa - nếu không, người dùng sẽ sửa một đơn không có mặt
    * hàng và ghi đè mất dòng cũ.
    */
   const openEditor = useCallback(
@@ -312,7 +318,7 @@ export default function AdminPurchaseOrders() {
       setBusy(true);
       try {
         const updated = await inventoryApi.approvePurchaseOrder(po.id);
-        // Chỉ cập nhật modal nếu nó đang mở cho đơn này — bấm nút ở bảng
+        // Chỉ cập nhật modal nếu nó đang mở cho đơn này - bấm nút ở bảng
         // không nên làm bật modal chi tiết lên.
         setDetail((prev) =>
           prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
@@ -409,7 +415,7 @@ export default function AdminPurchaseOrders() {
         )}
       </div>
 
-      {/* Bộ lọc trạng thái + tìm kiếm — lọc ở server (`status` / `keyword`) */}
+      {/* Bộ lọc trạng thái + tìm kiếm - lọc ở server (`status` / `keyword`) */}
       <Card hover={false}>
         <div className="p-3 flex items-center gap-1.5 flex-wrap">
           <button
@@ -426,8 +432,8 @@ export default function AdminPurchaseOrders() {
           {filters.map((f) => {
             const status = STATUS_BY_FILTER_ID[f.id];
             const active = statusFilter === status;
-            // Đếm trên tập đã lọc — nếu đang lọc theo trạng thái khác thì số
-            // của trạng thái này không còn ý nghĩa, hiển thị "—".
+            // Đếm trên tập đã lọc - nếu đang lọc theo trạng thái khác thì số
+            // của trạng thái này không còn ý nghĩa, hiển thị "-".
             const count = statusFilter && !active ? null : allCounts[f.id] ?? 0;
             return (
               <button
@@ -440,7 +446,7 @@ export default function AdminPurchaseOrders() {
                     : "bg-bgsoft text-ink-muted hover:bg-ink/10",
                 ].join(" ")}
               >
-                {f.label} ({count ?? "—"})
+                {f.label} ({count ?? "-"})
               </button>
             );
           })}
@@ -509,7 +515,7 @@ export default function AdminPurchaseOrders() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((po) => (
+                {paged.map((po) => (
                   <tr
                     key={po.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -584,6 +590,13 @@ export default function AdminPurchaseOrders() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="đơn nhập"
+        />
       </Card>
 
       {/* Modal chi tiết đơn */}

@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * cần DB hay JWT secret.
  *
  * <p>Endpoint này dùng {@code isAuthenticated()} chứ không phải
- * {@code hasAuthority('SERVICE_HISTORY_READ')} — quyền đọc lịch sử của chính mình
+ * {@code hasAuthority('SERVICE_HISTORY_READ')} - quyền đọc lịch sử của chính mình
  * không cần được cấp riêng, và nhờ vậy việc thu hồi quyền đọc lịch sử của MỌI xe
  * ở CUSTOMER không vô tình chặn luôn khả năng xem dữ liệu của chính mình.
  */
@@ -79,7 +79,7 @@ class CustomerServiceHistoryControllerSecurityTest {
 
     /**
      * CUSTOMER đã bị thu hồi quyền đọc lịch sử của mọi xe nhưng vẫn giữ được
-     * endpoint này — đây là hành vi cố ý, test khoá lại để không ai vô tình đổi
+     * endpoint này - đây là hành vi cố ý, test khoá lại để không ai vô tình đổi
      * annotation thành {@code hasAuthority} và chặn oan.
      */
     @Test
@@ -104,7 +104,7 @@ class CustomerServiceHistoryControllerSecurityTest {
     /**
      * Đã đăng nhập nhưng không xác định được hồ sơ khách hàng (thiếu claim
      * {@code userId}, hồ sơ đã xoá mềm...) thì fail closed, không đọc được lịch
-     * sử của ai cả — kể cả của chính mình.
+     * sử của ai cả - kể cả của chính mình.
      */
     @Test
     void authenticatedButUnresolvedProfileNeverReadsAnyHistory() {

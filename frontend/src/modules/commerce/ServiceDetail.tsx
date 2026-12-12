@@ -28,48 +28,17 @@ import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import type {
   AvailabilitySlotResponse,
-  ServiceBomResponse,
+  ServiceQuoteResponse,
 } from "../../api/types";
 import { useAuth } from "../../data/authStore";
 import { useBookingCart } from "../../data/bookingCart";
 import { isUuid } from "../../utils/uuid";
+import { normalizeLicensePlate } from "../../utils/vehicleData";
+import { workOrderFeedbackApi } from "../../api/endpoints/workOrder";
+import type { HomepageReviewSummaryResponse } from "../../api/types";
 
 const formatVND = (n: number) =>
   new Intl.NumberFormat("vi-VN").format(n) + "đ";
-
-// Mock reviews cho từng dịch vụ
-const mockReviews = [
-  {
-    id: "rv1",
-    author: "Nguyễn Văn A",
-    avatar:
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=70",
-    rating: 5,
-    date: "12/09/2026",
-    content:
-      "Dịch vụ tốt, nhân viên nhiệt tình. Làm nhanh, đúng giờ. Sẽ quay lại.",
-  },
-  {
-    id: "rv2",
-    author: "Trần Thị B",
-    avatar:
-      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=200&q=70",
-    rating: 4,
-    date: "05/09/2026",
-    content:
-      "Giá hơi cao một chút nhưng chất lượng ổn. Xưởng sạch sẽ, có phòng chờ máy lạnh.",
-  },
-  {
-    id: "rv3",
-    author: "Lê Văn C",
-    avatar:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=70",
-    rating: 5,
-    date: "28/08/2026",
-    content:
-      "Đặt lịch online tiện lợi, xưởng xác nhận nhanh. Kỹ thuật viên tay nghề cao.",
-  },
-];
 
 type TabId = "description" | "includes" | "policy" | "reviews";
 
@@ -79,7 +48,7 @@ const AVAILABILITY_WINDOW_DAYS = 7;
 /**
  * Kiểm tra chuỗi có phải UUID hợp lệ hay không.
  *
- * Backend `booking-service` nhận `@RequestParam("serviceIds") List<UUID>` —
+ * Backend `booking-service` nhận `@RequestParam("serviceIds") List<UUID>` -
  * nếu gửi chuỗi không phải UUID (như `id` của dữ liệu mẫu: `"sv1"`), Spring
  * không bind được và trả 400 "Tham số 'serviceIds' phải là List".
  *
@@ -112,13 +81,34 @@ export default function ServiceDetail() {
    * Tìm dịch vụ theo slug trong URL.
    *
    * <p>Dùng `findServiceBySlug` để chịu được việc slug mẫu (khi chưa đăng
-   * nhập) khác slug thật (sau khi đăng nhập) — xem giải thích trong
+   * nhập) khác slug thật (sau khi đăng nhập) - xem giải thích trong
    * `data/catalogTypes.ts`.
    */
   const service = useMemo(
     () => (slug ? findServiceBySlug(services, slug) : null),
     [services, slug],
   );
+
+  const [reviews, setReviews] = useState<HomepageReviewSummaryResponse | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState(false);
+  const [reviewsReload, setReviewsReload] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setReviews(null);
+    setReviewsError(false);
+    if (!service || !isUuid(service.id)) {
+      setReviewsLoading(false);
+      return;
+    }
+    setReviewsLoading(true);
+    workOrderFeedbackApi.getServiceSummary(service.id, 10)
+      .then((data) => { if (!cancelled) setReviews(data); })
+      .catch(() => { if (!cancelled) setReviewsError(true); })
+      .finally(() => { if (!cancelled) setReviewsLoading(false); });
+    return () => { cancelled = true; };
+  }, [service?.id, reviewsReload]);
 
   const [tab, setTab] = useState<TabId>("description");
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -129,7 +119,7 @@ export default function ServiceDetail() {
   const [submitting, setSubmitting] = useState(false);
 
   /**
-   * Dịch vụ khách đang xem. Trang này giữ form đặt lịch gốc (1 dịch vụ) —
+   * Dịch vụ khách đang xem. Trang này giữ form đặt lịch gốc (1 dịch vụ) -
    * khách muốn nhiều dịch vụ thì bấm "Thêm vào giỏ" rồi đặt từ `/booking`.
    */
   const selectedServiceIds = useMemo(
@@ -138,10 +128,10 @@ export default function ServiceDetail() {
   );
 
   /**
-   * Giỏ dịch vụ — dùng chung với icon giỏ ở header.
+   * Giỏ dịch vụ - dùng chung với icon giỏ ở header.
    *
    * <p>Backend `POST /api/bookings` nhận `serviceIds: List<UUID>` và lưu mỗi
-   * dịch vụ thành một dòng `booking_services` (kèm `sequence_number`) — tức là
+   * dịch vụ thành một dòng `booking_services` (kèm `sequence_number`) - tức là
    * đặt nhiều dịch vụ trong một lịch hẹn là hoàn toàn được hỗ trợ. Phía khách
    * trước đây chỉ gửi `[service.id]` nên giao diện bị giới hạn còn 1 dịch
    * vụ; đây là phần bù lại cho phía UI.
@@ -153,7 +143,7 @@ export default function ServiceDetail() {
   const inCart = cartItems.some((i) => i.id === service?.id);
 
   /**
-   * Dịch vụ khác (không tính dịch vụ của trang này) — chỉ dùng để biết có
+   * Dịch vụ khác (không tính dịch vụ của trang này) - chỉ dùng để biết có
    * nên hiện nút "Thêm vào giỏ" hay không.
    */
   const hasOtherServices = useMemo(
@@ -169,39 +159,53 @@ export default function ServiceDetail() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
 
-  // BOM — định mức phụ tùng đi kèm dịch vụ (`GET /api/services/{id}/bom`).
-  const [bom, setBom] = useState<ServiceBomResponse[]>([]);
-  const [bomLoading, setBomLoading] = useState(false);
-  const [bomError, setBomError] = useState<string | null>(null);
+  // Quote - giá/duration/BOM theo xe (GET /api/services/{id}/quote). Mặc định
+  // không chọn xe → brand/model rỗng → quote base.
+  const [brandInput, setBrandInput] = useState("");
+  const [modelInput, setModelInput] = useState("");
+  const [quoteBrand, setQuoteBrand] = useState("");
+  const [quoteModel, setQuoteModel] = useState("");
+  const [quote, setQuote] = useState<ServiceQuoteResponse | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteReload, setQuoteReload] = useState(0);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Catalog rơi về dữ liệu mẫu → id không phải UUID thật, gọi API vô nghĩa.
-    if (!service || usingFallback) return;
+    if (!service || !isUuid(service.id)) {
+      setQuote(null);
+      setQuoteLoading(false);
+      return;
+    }
+    if (!user) {
+      setQuote(null);
+      setQuoteLoading(false);
+      setQuoteError(null);
+      return;
+    }
     let cancelled = false;
-    setBomLoading(true);
-    setBomError(null);
+    setQuote(null);
+    setQuoteLoading(true);
+    setQuoteError(null);
     inventoryApi
-      .getServiceBom(service.id)
+      .getServiceQuote(service.id, { brand: quoteBrand || null, model: quoteModel || null })
       .then((data) => {
         if (cancelled) return;
-        setBom(Array.isArray(data) ? data : []);
+        setQuote(data);
       })
       .catch((err) => {
         if (cancelled) return;
-        setBom([]);
-        setBomError(
-          err instanceof Error
-            ? err.message
-            : "Không tải được định mức phụ tùng",
+        setQuote(null);
+        setQuoteError(
+          err instanceof Error ? err.message : "Không tải được báo giá dịch vụ",
         );
       })
       .finally(() => {
-        if (!cancelled) setBomLoading(false);
+        if (!cancelled) setQuoteLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [service, usingFallback]);
+  }, [service, quoteBrand, quoteModel, user, quoteReload]);
 
   // Chọn ngày đầu tiên khi có dịch vụ
   useEffect(() => {
@@ -224,10 +228,10 @@ export default function ServiceDetail() {
       }
       // Mọi id dịch vụ được chọn phải là UUID mới gọi được API: backend nhận
       // `@RequestParam("serviceIds") List<UUID>`, và khi catalog rơi về dữ liệu
-      // mẫu thì `service.id` là chuỗi kiểu "sv1" — Spring không bind được và
+      // mẫu thì `service.id` là chuỗi kiểu "sv1" - Spring không bind được và
       // trả 400 "Tham số 'serviceIds' phải là List" (lỗi kỹ thuật lộ ra
       // nguyên văn cho người dùng). Kiểm tra `isUuid` chính xác hơn cờ
-      // `usingFallback` — cờ đó còn bật khi chỉ phụ tùng rơi về dữ liệu mẫu,
+      // `usingFallback` - cờ đó còn bật khi chỉ phụ tùng rơi về dữ liệu mẫu,
       // trong khi dịch vụ vẫn thật và đặt lịch vẫn hợp lệ.
       if (!selectedServiceIds.every((id) => isUuid(id))) {
         setSlots([]);
@@ -241,7 +245,7 @@ export default function ServiceDetail() {
         const data = await bookingApi.getAvailability({
           from: date,
           to: date,
-          // Truyền TOÀN BỘ dịch vụ đang chọn — backend tính sức chứa cho cả
+          // Truyền TOÀN BỘ dịch vụ đang chọn - backend tính sức chứa cho cả
           // chuỗi dịch vụ (thời lượng cộng dồn), nên khung giờ trống phản ánh
           // đúng việc làm nhiều dịch vụ trong một lịch hẹn.
           serviceIds: selectedServiceIds,
@@ -279,7 +283,7 @@ export default function ServiceDetail() {
         if (first?.licensePlate) setLicensePlate(first.licensePlate);
       })
       .catch(() => {
-        /* không có xe — để user nhập tay */
+        /* không có xe - để user nhập tay */
       });
     return () => {
       cancelled = true;
@@ -290,7 +294,7 @@ export default function ServiceDetail() {
     { id: "description", label: "Mô tả" },
     { id: "includes", label: "Bao gồm" },
     { id: "policy", label: "Chính sách" },
-    { id: "reviews", label: `Đánh giá (${mockReviews.length})` },
+    { id: "reviews", label: reviews ? `Đánh giá (${reviews.reviewCount})` : "Đánh giá" },
   ];
 
   // =========================
@@ -304,7 +308,7 @@ export default function ServiceDetail() {
             <IconWrench size={32} className="text-ink-muted" />
           </div>
           <p className="text-xs uppercase tracking-wider text-primary font-semibold mb-2">
-            404 — Không tìm thấy dịch vụ
+            404 - Không tìm thấy dịch vụ
           </p>
           <h1 className="text-xl font-bold mb-2">
             Dịch vụ không tồn tại hoặc đã ngừng cung cấp
@@ -344,7 +348,7 @@ export default function ServiceDetail() {
       return;
     }
     // Mọi id dịch vụ phải là UUID mới đặt lịch được (backend nhận
-    // `List<UUID>`). Khi catalog rơi về dữ liệu mẫu thì id là "sv1" — chặn
+    // `List<UUID>`). Khi catalog rơi về dữ liệu mẫu thì id là "sv1" - chặn
     // ở đây để không gửi request chắc chắn thất bại.
     if (!selectedServiceIds.every((id) => isUuid(id))) {
       t.error(
@@ -365,9 +369,9 @@ export default function ServiceDetail() {
     try {
       await bookingApi.createBooking({
         startAt: selectedSlot,
-        // Trang này đặt 1 dịch vụ — giỏ nhiều dịch vụ dùng trang `/booking`.
+        // Trang này đặt 1 dịch vụ - giỏ nhiều dịch vụ dùng trang `/booking`.
         serviceIds: selectedServiceIds,
-        licensePlate: licensePlate.trim(),
+        licensePlate: normalizeLicensePlate(licensePlate),
         customerNote: customerNote.trim() || undefined,
       });
       setShowConfirm(false);
@@ -402,7 +406,7 @@ export default function ServiceDetail() {
       {usingFallback && (
         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {isUuid(service.id)
-            ? "Máy chủ chưa có dữ liệu phụ tùng — đang hiển thị dữ liệu mẫu."
+            ? "Máy chủ chưa có dữ liệu phụ tùng - đang hiển thị dữ liệu mẫu."
             : "Đang hiển thị dịch vụ mẫu. Đặt lịch sẽ được ghi nhận khi hệ thống kết nối được máy chủ."}
         </div>
       )}
@@ -434,27 +438,15 @@ export default function ServiceDetail() {
                   {service.name}
                 </h1>
 
-                <div className="flex items-center gap-1 mb-3">
+                <div className="flex items-center gap-1 mb-3" aria-label="Đánh giá dịch vụ">
                   {[1, 2, 3, 4, 5].map((s) => (
-                    <IconStar
-                      key={s}
-                      size={16}
-                      className={
-                        s <= Math.round(service.rating)
-                          ? "text-accent-hover"
-                          : "text-ink/15"
-                      }
-                    />
+                    <IconStar key={s} size={16} className={s <= Math.round(reviews?.averageRating ?? 0) ? "text-accent-hover" : "text-ink/15"} />
                   ))}
-                  <span className="font-semibold ml-1">{service.rating}</span>
-                  {service.bookingsCount > 0 && (
-                    <span className="text-ink-muted text-sm">
-                      ({service.bookingsCount} lượt đặt)
-                    </span>
-                  )}
+                  <span className="font-semibold ml-1">{reviewsLoading ? "Đang tải đánh giá..." : reviewsError ? "Chưa tải được đánh giá" : reviews?.reviewCount ? reviews.averageRating.toFixed(1) : "Chưa có đánh giá"}</span>
+                  {Boolean(reviews?.reviewCount) && <span className="text-ink-muted text-sm">({reviews?.reviewCount} đánh giá)</span>}
                 </div>
 
-                {/* Thông tin xưởng — dùng chung hồ sơ GARAGE */}
+                {/* Thông tin xưởng - dùng chung hồ sơ GARAGE */}
                 <div className="bg-bgsoft rounded-xl p-3 space-y-1.5 text-sm">
                   <div className="font-medium text-ink">
                     Thực hiện tại{" "}
@@ -465,13 +457,6 @@ export default function ServiceDetail() {
                     {GARAGE.address}, {GARAGE.district}, {GARAGE.city}
                   </div>
                   <div className="flex items-center gap-3 text-xs">
-                    <div className="flex items-center gap-1 text-ink-light">
-                      <IconStar size={12} className="text-accent-hover" />
-                      <span className="font-medium">{GARAGE.rating}</span>
-                      <span className="text-ink-muted">
-                        ({GARAGE.reviewsCount})
-                      </span>
-                    </div>
                     <div className="flex items-center gap-1 text-ink-muted">
                       <IconClock size={12} />~{service.durationMin} phút
                     </div>
@@ -540,7 +525,7 @@ export default function ServiceDetail() {
                 </p>
               )}
 
-              {/* Định mức phụ tùng thật — GET /api/services/{id}/bom */}
+              {/* Định mức phụ tùng thật - GET /api/services/{id}/bom */}
               <div className="mt-6">
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-semibold text-sm flex items-center gap-1.5">
@@ -549,35 +534,39 @@ export default function ServiceDetail() {
                   </h4>
                 </div>
 
-                {bomLoading ? (
+                {quoteLoading ? (
                   <div className="space-y-2">
                     {[1, 2, 3].map((i) => (
                       <div key={i} className="h-11 bg-bgsoft rounded-xl animate-pulse" />
                     ))}
                   </div>
-                ) : bomError ? (
+                ) : quoteError ? (
                   <div className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg flex items-start gap-2">
                     <IconWarning size={14} className="shrink-0 mt-0.5" />
                     <span>
                       Không tải được định mức phụ tùng từ máy chủ.
                       <button
-                        onClick={() => setBomError(null)}
+                        onClick={() => setQuoteReload((x) => x + 1)}
                         className="ml-2 text-primary hover:underline inline-flex items-center gap-1"
                       >
-                        <IconRefresh size={12} /> Bỏ qua
+                        <IconRefresh size={12} /> Thử lại
                       </button>
                     </span>
                   </div>
-                ) : bom.length === 0 ? (
+                ) : !user ? (
                   <p className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg">
-                    Dịch vụ này không có định mức phụ tùng cố định — xưởng sẽ
+                    Đăng nhập để xem định mức phụ tùng theo xe.
+                  </p>
+                ) : !quote || quote.bomParts.length === 0 ? (
+                  <p className="text-sm text-ink-muted p-3 bg-bgsoft rounded-lg">
+                    Dịch vụ này không có định mức phụ tùng cố định - xưởng sẽ
                     tư vấn linh kiện phù hợp khi tiếp nhận xe.
                   </p>
                 ) : (
                   <div className="border border-ink/8 rounded-xl divide-y divide-ink/5 overflow-hidden">
-                    {bom.map((b) => (
+                    {quote.bomParts.map((b) => (
                       <div
-                        key={b.id}
+                        key={b.partId}
                         className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
                       >
                         <div className="min-w-0">
@@ -586,11 +575,10 @@ export default function ServiceDetail() {
                           </div>
                           <div className="text-[11px] text-ink-muted font-mono">
                             {b.partSku}
-                            {b.note ? ` · ${b.note}` : ""}
                           </div>
                         </div>
                         <div className="text-xs text-ink-muted shrink-0">
-                          {b.default_quantity} {b.partUnit}
+                          {b.quantity} {b.partUnit} · {formatVND(b.unitPrice)}
                         </div>
                       </div>
                     ))}
@@ -643,37 +631,35 @@ export default function ServiceDetail() {
 
           {tab === "reviews" && (
             <div className="space-y-4">
-              {mockReviews.map((r) => (
-                <Card key={r.id} hover={false}>
-                  <div className="p-4 flex gap-3">
-                    <img
-                      src={r.avatar}
-                      alt={r.author}
-                      className="w-10 h-10 rounded-full object-cover"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium">{r.author}</span>
-                        <span className="text-xs text-ink-muted">{r.date}</span>
+              <p className="text-sm text-ink-muted">Đánh giá trải nghiệm từ các phiếu sửa chữa có dịch vụ này đã hoàn thành. Một phiếu có thể bao gồm nhiều dịch vụ.</p>
+              {reviewsLoading ? (
+                <p className="text-sm text-ink-muted py-6 text-center">Đang tải đánh giá...</p>
+              ) : reviewsError ? (
+                <div className="text-sm text-ink-muted py-6 text-center">
+                  <p>Không tải được đánh giá từ máy chủ.</p>
+                  <button onClick={() => setReviewsReload((n) => n + 1)} className="text-primary hover:underline mt-2">Thử lại</button>
+                </div>
+              ) : !isUuid(service.id) ? (
+                <p className="text-sm text-ink-muted py-6 text-center">Đánh giá thật sẽ hiển thị khi dịch vụ được tải từ máy chủ.</p>
+              ) : !reviews || reviews.reviewCount === 0 ? (
+                <p className="text-sm text-ink-muted py-6 text-center">Chưa có khách hàng đánh giá dịch vụ này.</p>
+              ) : (
+                reviews.recentReviews.map((review, index) => (
+                  <Card key={`${review.createdAt}-${index}`} hover={false}>
+                    <div className="p-4">
+                      <p className="font-semibold text-ink mb-2">{review.customerName?.trim() || "Khách hàng"}</p>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((star) => <IconStar key={star} size={14} className={star <= review.rating ? "text-accent-hover" : "text-ink/15"} />)}
+                          <span className="font-medium ml-1">{review.rating}/5</span>
+                        </div>
+                        <span className="text-xs text-ink-muted">{new Date(review.createdAt).toLocaleDateString("vi-VN")}</span>
                       </div>
-                      <div className="flex items-center gap-1 mb-2">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <IconStar
-                            key={s}
-                            size={14}
-                            className={
-                              s <= r.rating
-                                ? "text-accent-hover"
-                                : "text-ink/15"
-                            }
-                          />
-                        ))}
-                      </div>
-                      <p className="text-sm text-ink-light">{r.content}</p>
+                      <p className="text-sm text-ink-light">{review.comment || "Khách hàng không để lại nhận xét"}</p>
                     </div>
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                ))
+              )}
             </div>
           )}
         </div>
@@ -683,7 +669,7 @@ export default function ServiceDetail() {
           <Card>
             <div className="p-5">
               <div className="flex items-baseline justify-between mb-1">
-                <span className="text-sm text-ink-muted">Giá từ</span>
+                <span className="text-sm text-ink-muted">Giá tham khảo</span>
                 {service.priceTo > service.priceFrom && (
                   <span className="text-xs text-ink-muted">
                     đến {formatVND(service.priceTo)}
@@ -691,10 +677,15 @@ export default function ServiceDetail() {
                 )}
               </div>
               <div className="text-2xl font-bold text-primary mb-4">
-                {formatVND(service.priceFrom)}
+                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)}
               </div>
+              <p className="text-xs text-ink-muted mb-4">
+                {quote
+                  ? `${quoteBrand || quoteModel ? `Xe ${quote.brand} ${quote.model}` : "Cấu hình mặc định"} · ${quote.durationMinutes} phút · Giá ${quote.pricingSource} · BOM ${quote.bomSource}`
+                  : "Giá công mặc định (chưa chọn xe)"}
+              </p>
 
-              {/* Thêm vào giỏ — khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
+              {/* Thêm vào giỏ - khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
                   đặt lịch 1 lần từ trang `/booking`. */}
               <div className="mb-4">
                 {inCart ? (
@@ -768,7 +759,7 @@ export default function ServiceDetail() {
                 </div>
               </div>
 
-              {/* Slot picker — dữ liệu thật từ booking-service */}
+              {/* Slot picker - dữ liệu thật từ booking-service */}
               <div className="mb-4">
                 <label className="text-sm font-medium mb-2 block flex items-center gap-1">
                   <IconClock size={14} />
@@ -850,13 +841,52 @@ export default function ServiceDetail() {
                 )}
               </div>
 
-              {/* Optional fields */}
+              <div className="space-y-2 mb-4">
+                <input
+                  type="text"
+                  value={brandInput}
+                  onChange={(e) => setBrandInput(e.target.value)}
+                  placeholder="Hãng xe (VD: Toyota)"
+                  className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                />
+                <input
+                  type="text"
+                  value={modelInput}
+                  onChange={(e) => setModelInput(e.target.value)}
+                  placeholder="Dòng xe (VD: Vios)"
+                  className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                />
+                <Button
+                  fullWidth
+                  variant="outline"
+                  onClick={() => {
+                    if (!user) {
+                      t.info("Vui lòng đăng nhập để xem báo giá theo xe");
+                      navigate("/login", { state: { from: `/services/${slug}` } });
+                      return;
+                    }
+                    if (modelInput.trim() && modelInput.trim().toUpperCase() !== "ALL" && (!brandInput.trim() || brandInput.trim().toUpperCase() === "ALL")) {
+                      t.info("Vui lòng nhập hãng xe khi chọn dòng xe");
+                      return;
+                    }
+                    setQuote(null);
+                    setQuoteBrand(brandInput.trim());
+                    setQuoteModel(modelInput.trim());
+                    setQuoteReload((x) => x + 1);
+                  }}
+                >
+                  Xem báo giá
+                </Button>
+              </div>
               <div className="space-y-2 mb-4">
                 <input
                   type="text"
                   value={licensePlate}
                   onChange={(e) => setLicensePlate(e.target.value)}
-                  placeholder="Biển số xe (VD: 30A-123.45)"
+                  onBlur={() =>
+                    setLicensePlate((v) => normalizeLicensePlate(v))
+                  }
+                  placeholder="Biển số xe (VD: 30A-12345 hoặc 30a12345)"
                   className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
                 />
                 <input
@@ -937,11 +967,11 @@ export default function ServiceDetail() {
                 🚗 Biển số: {licensePlate || "(chưa nhập)"}
               </div>
               <div className="text-primary font-bold">
-                {formatVND(service.priceFrom)}
+                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)} (công lao động, chưa gồm phụ tùng)
               </div>
             </div>
             <p className="text-sm text-ink-light text-center mb-6">
-              Bạn có thể hủy miễn phí trong vòng 24h trước giờ hẹn.
+              Giá công lao động tham khảo, chưa gồm phụ tùng, không ràng buộc khi đặt lịch.
             </p>
             <div className="space-y-2">
               <Button

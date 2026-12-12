@@ -62,7 +62,7 @@ spring:
                 - Path=/api/work-orders,/api/work-orders/**
 
             # API quản trị đánh giá sửa chữa.
-            # Phải khai báo TRƯỚC route work-orders? Không cần — path này khác
+            # Phải khai báo TRƯỚC route work-orders? Không cần - path này khác
             # hoàn toàn, nhưng đặt cạnh để dễ đọc.
             - id: work-order-service-admin-feedbacks
               uri: lb://work-order-service

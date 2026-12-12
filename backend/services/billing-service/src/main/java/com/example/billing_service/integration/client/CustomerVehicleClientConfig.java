@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Cấu hình token dịch vụ cho các lệnh gọi customer-vehicle-service.
  *
- * <p>Token ký bằng `jwt.secret` (HS256) — cùng khoá mà user-service dùng —
+ * <p>Token ký bằng `jwt.secret` (HS256) - cùng khoá mà user-service dùng -
  * và mang claim `authorities` chứa đúng các quyền nội bộ cần thiết.
  */
 public class CustomerVehicleClientConfig {

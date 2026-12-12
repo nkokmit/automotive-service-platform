@@ -28,7 +28,7 @@ import {
 import { formatCompactVND as compactVND } from "../../utils/format";
 
 // =========================
-// Dashboard — trang tổng quan cho admin
+// Dashboard - trang tổng quan cho admin
 // Nguồn: billing-service (hóa đơn) + work-order-service + booking-service
 //         + user-service. Không có endpoint "dashboard" nên phải tổng hợp.
 // =========================
@@ -69,7 +69,7 @@ export default function AdminDashboard() {
   const canReadCatalog = hasTokenAuthority("SERVICE_READ");
   const canReadInventory = hasTokenAuthority("PART_READ");
   const canReadNews = hasTokenAuthority("NEWS_ARTICLE_READ");
-  /** Xem báo cáo & thống kê — cần cho link "Xem tất cả" sang /admin/reports. */
+  /** Xem báo cáo & thống kê - cần cho link "Xem tất cả" sang /admin/reports. */
   const canReadReports = hasTokenAuthority("REPORT_READ");
 
   // Biểu đồ doanh thu hiển thị khi có quyền đọc hóa đơn HOẶC quyền xem báo cáo.
@@ -687,7 +687,7 @@ function QuickLink({
 /** Thời gian tương đối so với hiện tại. */
 function relativeTime(iso: string): string {
   const t = new Date(iso).getTime();
-  if (Number.isNaN(t)) return "—";
+  if (Number.isNaN(t)) return "-";
   const diff = Date.now() - t;
   const minutes = Math.floor(diff / 60000);
   if (minutes < 1) return "vừa xong";

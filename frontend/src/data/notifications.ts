@@ -2,12 +2,12 @@
  * Hook dùng chung cho hệ thống thông báo.
  *
  * Cung cấp:
- *  - `unreadCount`   — số thông báo chưa đọc (badge trên icon chuông)
- *  - `items`         — danh sách thông báo gần đây
+ *  - `unreadCount`   - số thông báo chưa đọc (badge trên icon chuông)
+ *  - `items`         - danh sách thông báo gần đây
  *  - `loading` / `error`
- *  - `refresh()`     — tải lại danh sách + số chưa đọc
- *  - `markRead(id)`  — đánh dấu 1 thông báo đã đọc
- *  - `markAllRead()` — đánh dấu tất cả đã đọc
+ *  - `refresh()`     - tải lại danh sách + số chưa đọc
+ *  - `markRead(id)`  - đánh dấu 1 thông báo đã đọc
+ *  - `markAllRead()` - đánh dấu tất cả đã đọc
  *
  * Nguồn dữ liệu:
  *  - `GET /api/notifications/me` + `GET /api/notifications/me/unread-count`
@@ -28,7 +28,7 @@ import { isAuthError } from "../api/client";
 import { TOKEN_EVENT, getAccessToken } from "../api/session";
 import type { NotificationResponse } from "../api/types";
 
-/** Chu kỳ polling fallback (ms) — chỉ dùng khi SSE không mở được. */
+/** Chu kỳ polling fallback (ms) - chỉ dùng khi SSE không mở được. */
 const POLL_INTERVAL_MS = 30_000;
 /** Thời gian chờ trước khi thử mở lại SSE sau khi stream bị lỗi. */
 const STREAM_RETRY_DELAY_MS = 60_000;
@@ -171,7 +171,7 @@ export function useNotifications(
 
   const markRead = useCallback(async (id: string) => {
     // Cập nhật optimistically để UI phản hồi tức thì.
-    // CHỈ giảm badge khi thông báo thực sự chưa đọc — nếu đã đọc rồi thì
+    // CHỈ giảm badge khi thông báo thực sự chưa đọc - nếu đã đọc rồi thì
     // badge không đổi, tránh đếm sai.
     let wasUnread = false;
     setItems((prev) =>

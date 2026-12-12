@@ -1,8 +1,8 @@
 // Kiểm chứng runtime 3 endpoint đánh giá sửa chữa (work-order-service).
 //
 // Chạy: node scripts/review-smoke.mjs
-//   REVIEW_USER / REVIEW_PASS  — đăng nhập bằng tài khoản thật (mặc định demo01)
-//   REVIEW_USER_ID            — bỏ qua login, mint token trực tiếp cho userId này
+//   REVIEW_USER / REVIEW_PASS  - đăng nhập bằng tài khoản thật (mặc định demo01)
+//   REVIEW_USER_ID            - bỏ qua login, mint token trực tiếp cho userId này
 const BASE = "http://localhost:8000";
 
 const USER = process.env.REVIEW_USER ?? "demo01";
@@ -27,7 +27,7 @@ async function mintToken(userId) {
 }
 
 async function main() {
-  // 1. Public summary — KHÔNG token (đúng thiết kế permitAll)
+  // 1. Public summary - KHÔNG token (đúng thiết kế permitAll)
   const anon = await fetch(
     `${BASE}/api/work-orders/reviews/summary?limit=5`,
   ).then((r) => r.json().catch(() => null));
@@ -77,7 +77,7 @@ async function main() {
   // 4. Gửi đánh giá cho phiếu đầu tiên
   const first = eligible.result?.items?.[0];
   if (!first) {
-    console.log("[4] khong co phieu nao de danh gia — bo qua");
+    console.log("[4] khong co phieu nao de danh gia - bo qua");
     return;
   }
   const submit = await fetch(

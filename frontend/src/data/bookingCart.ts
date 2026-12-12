@@ -1,5 +1,5 @@
 /**
- * Giỏ dịch vụ của khách — dùng chung cho header (icon giỏ), trang chi tiết
+ * Giỏ dịch vụ của khách - dùng chung cho header (icon giỏ), trang chi tiết
  * dịch vụ và trang đặt lịch (`/booking`).
  *
  * <p>Vì sao cần store riêng:
@@ -7,16 +7,16 @@
  *    → thêm tiếp. Lựa chọn phải sống qua việc điều hướng (React state cục bộ
  *    sẽ mất khi unmount).
  *  - Icon giỏ ở header cần đọc được số dịch vụ + tổng tiền ở MỌI trang.
- *  - Backend không có endpoint "cart" — đây chỉ là trạng thái tạm của giao
+ *  - Backend không có endpoint "cart" - đây chỉ là trạng thái tạm của giao
  *    diện, không phải dữ liệu nghiệp vụ.
  *
- * <p>Giỏ là giỏ THẬT — khách chọn dịch vụ ở trang này rồi đi xem trang khác,
+ * <p>Giỏ là giỏ THẬT - khách chọn dịch vụ ở trang này rồi đi xem trang khác,
  * giỏ vẫn còn nguyên (giống giỏ hàng của mọi trang thương mại điện tử). Giỏ
  * chỉ trống khi khách bấm "Xoá hết" hoặc đặt lịch thành công.
  *
  * <p>Cài bằng `useSyncExternalStore` thay vì `useState` + side-effect trong
  * updater: nhiều lần bấm "Thêm vào giỏ" liên tiếp trong cùng một lần render
- * sẽ được React gộp (batch) — ghi `localStorage` bên trong updater khiến giá
+ * sẽ được React gộp (batch) - ghi `localStorage` bên trong updater khiến giá
  * trị ghi ra bị stale và mất các lựa chọn bấm trước đó. Ở đây mọi thao tác đều
  * là tính toán trên state hiện tại rồi ghi một lần, không có race.
  */
@@ -37,7 +37,7 @@ export interface CartState {
 /**
  * Một dịch vụ trong giỏ.
  *
- * <p>Chỉ giữ các trường cần hiển thị giỏ + tính tổng — không nhét cả object
+ * <p>Chỉ giữ các trường cần hiển thị giỏ + tính tổng - không nhét cả object
  * `CatalogService` vì nó chứa mảng `includes`/`requirements` dài, làm
  * `localStorage` phình to mà không mang thêm giá trị cho giỏ.
  */
@@ -109,7 +109,7 @@ function setState(next: CartState): void {
       JSON.stringify(next),
     );
   } catch {
-    /* storage bị chặn (private mode) — bỏ qua, giỏ chỉ sống trong RAM */
+    /* storage bị chặn (private mode) - bỏ qua, giỏ chỉ sống trong RAM */
   }
   emit();
 }
@@ -137,7 +137,7 @@ function getSnapshot(): CartState {
 /**
  * Hook dùng chung cho giỏ dịch vụ.
  *
- * <p>Không cần tham số `originSlug` nữa: giỏ là giỏ THẬT — khách chọn dịch vụ
+ * <p>Không cần tham số `originSlug` nữa: giỏ là giỏ THẬT - khách chọn dịch vụ
  * ở trang này rồi đi xem trang khác, giỏ vẫn phải còn nguyên (giống giỏ
  * hàng của mọi trang thương mại điện tử). Chỉ khi khách bấm "Xoá hết" hoặc
  * đặt lịch thành công thì giỏ mới trống.
@@ -154,14 +154,14 @@ export function useBookingCart() {
   );
 
   /**
-   * Thêm dịch vụ vào giỏ. Không thêm trùng — mỗi dịch vụ xuất hiện đúng
+   * Thêm dịch vụ vào giỏ. Không thêm trùng - mỗi dịch vụ xuất hiện đúng
    * một lần trong giỏ (backend cũng từ chối `serviceIds` có id lặp, xem
    * `ServiceSelectionValidator.validateUnique`).
    */
   const add = useCallback((service: CatalogService) => {
     if (current.items.some((i) => i.id === service.id)) return;
     if (current.items.length >= MAX_ITEMS) return;
-    // Chỉ lưu các trường cần cho giỏ — không nhét cả object `CatalogService`.
+    // Chỉ lưu các trường cần cho giỏ - không nhét cả object `CatalogService`.
     setState({ ...current, items: [...current.items, toCartItem(service)] });
   }, []);
 
@@ -194,7 +194,7 @@ export function useBookingCart() {
   };
 }
 
-/** Xoá toàn bộ giỏ — gọi sau khi đặt lịch thành công. */
+/** Xoá toàn bộ giỏ - gọi sau khi đặt lịch thành công. */
 export function clearBookingCart(): void {
   setState(emptyState());
 }

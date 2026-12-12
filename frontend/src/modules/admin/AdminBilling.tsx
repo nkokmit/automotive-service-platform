@@ -29,7 +29,7 @@ import {
 } from "./billingModals";
 
 /**
- * AdminBilling — Quản lý hóa đơn & thanh toán tại quầy.
+ * AdminBilling - Quản lý hóa đơn & thanh toán tại quầy.
  *
  * Nguồn dữ liệu:
  *  - GET   /api/invoices                (INVOICE_READ)
@@ -72,7 +72,7 @@ export default function AdminBilling() {
     try {
       const page = await billingApi.listInvoices({
         status: activeStatus === "all" ? undefined : activeStatus,
-        size: 50,
+        size: 100,
       });
       setInvoices(page.items ?? []);
     } catch (err) {
@@ -165,6 +165,7 @@ export default function AdminBilling() {
         filtered={filtered}
         onOpen={(i) => void openDetail(i)}
         onRetry={() => void load()}
+        resetKey={`${activeStatus}|${search}`}
       />
 
       {error && (

@@ -29,7 +29,7 @@ import java.util.Map;
  * {@code GET /api/news-images/{filename}}.
  *
  * <p>Việc đọc ảnh (GET) là public vì ảnh xuất hiện trong bài viết mà khách
- * chưa đăng nhập vẫn xem được — nếu chặn GET thì ảnh trong bài sẽ vỡ.
+ * chưa đăng nhập vẫn xem được - nếu chặn GET thì ảnh trong bài sẽ vỡ.
  */
 @RestController
 @RequestMapping("/api/news-images")
@@ -76,7 +76,7 @@ public class NewsImageController {
                 .body(content);
     }
 
-    /** Suy ra MediaType từ extension — không dùng mảng tĩnh dễ quên cập nhật. */
+    /** Suy ra MediaType từ extension - không dùng mảng tĩnh dễ quên cập nhật. */
     private MediaType resolveMediaType(String filename) {
         String lower = filename.toLowerCase();
         if (lower.endsWith(".png")) {

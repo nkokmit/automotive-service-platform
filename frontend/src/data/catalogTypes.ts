@@ -2,13 +2,13 @@
  * Shape của dịch vụ / phụ tùng sau khi map từ DTO backend về UI.
  *
  * Tách riêng khỏi `catalog.tsx` để `mock.ts` (fallback) và `catalog.tsx`
- * (nguồn thật) dùng chung một khai báo — không tạo vòng import.
+ * (nguồn thật) dùng chung một khai báo - không tạo vòng import.
  */
 
 /** Một dịch vụ trong catalog, đã chuẩn hoá cho UI. */
 export interface CatalogService {
   id: string;
-  /** Slug dùng cho URL `/services/:slug` — backend không có, ta tự sinh. */
+  /** Slug dùng cho URL `/services/:slug` - backend không có, ta tự sinh. */
   slug: string;
   code: string;
   name: string;
@@ -33,14 +33,14 @@ export interface CatalogService {
   rating: number;
   reviewsCount: number;
   bookingsCount: number;
-  /** Backend có cờ `is_active` — dịch vụ đã bị vô hiệu hóa thì không hiện nữa. */
+  /** Backend có cờ `is_active` - dịch vụ đã bị vô hiệu hóa thì không hiện nữa. */
   isActive?: boolean;
 }
 
 /** Một phụ tùng trong catalog, đã chuẩn hoá cho UI. */
 export interface CatalogPart {
   id: string;
-  /** Slug dùng cho URL `/parts/:slug` — backend không có, ta tự sinh. */
+  /** Slug dùng cho URL `/parts/:slug` - backend không có, ta tự sinh. */
   slug: string;
   sku: string;
   name: string;
@@ -53,7 +53,7 @@ export interface CatalogPart {
   originalPriceVND?: number;
   /** Tồn khả dụng = onHandStock - reservedStock. */
   stockQty: number;
-  /** Mức tồn tối thiểu — dùng để cảnh báo sắp hết hàng. */
+  /** Mức tồn tối thiểu - dùng để cảnh báo sắp hết hàng. */
   minStockLevel?: number;
   image: string;
   shortDescription: string;
@@ -62,7 +62,7 @@ export interface CatalogPart {
   reviewsCount: number;
   isFeatured: boolean;
   isBestSeller: boolean;
-  /** Backend có cờ `is_active` — phụ tùng đã bị vô hiệu hóa. */
+  /** Backend có cờ `is_active` - phụ tùng đã bị vô hiệu hóa. */
   isActive?: boolean;
 }
 
@@ -80,7 +80,7 @@ export function makeSlug(name: string, id: string): string {
 }
 
 /**
- * Mô tả dựng sẵn theo nhóm dịch vụ — dùng khi admin CHƯA nhập mô tả.
+ * Mô tả dựng sẵn theo nhóm dịch vụ - dùng khi admin CHƯA nhập mô tả.
  *
  * <p>Đặt ở đây (thay vì `catalog.tsx`) vì `search.ts` cũng dùng và phải tránh
  * import vòng.
@@ -123,7 +123,7 @@ function slugBase(slug: string): string {
 }
 
 /**
- * Tìm dịch vụ theo slug trong URL — chịu được việc slug mẫu ≠ slug thật.
+ * Tìm dịch vụ theo slug trong URL - chịu được việc slug mẫu ≠ slug thật.
  *
  * <p>Slug thật do backend sinh: `{tên-slug}-{6 ký tự đầu id}`. Slug trong dữ
  * liệu mẫu (`data/mock.ts`) thì trần, không có hậu tố, và TÊN KHÁC (dữ liệu mẫu
@@ -133,7 +133,7 @@ function slugBase(slug: string): string {
  * khi đăng nhập, catalog đổi sang dữ liệu thật → URL đó không còn khớp
  * chính xác. Vì vậy cần khớp "mềm": so slug gốc, và nếu một slug là tiền tố
  * của slug kia thì coi như cùng một dịch vụ (slug mẫu thường DÀI hơn vì
- * tên đầy đủ hơn — VD `thay-dau-dong-co` vs `thay-dau-dong-c4dfea`).
+ * tên đầy đủ hơn - VD `thay-dau-dong-co` vs `thay-dau-dong-c4dfea`).
  *
  * @param services danh sách dịch vụ hiện có (thật hoặc mẫu)
  * @param slug slug lấy từ URL

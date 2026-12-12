@@ -37,6 +37,13 @@ public class WorkOrderCancellationTransaction {
         WorkOrder workOrder = workOrderRepository.findByIdForUpdate(workOrderId)
                 .orElseThrow(() -> new ApiException(ErrorCode.WORK_ORDER_NOT_FOUND));
         WorkOrderStatus status = workOrder.getStatus();
+        if (status == WorkOrderStatus.CANCELED) {
+            // Thông báo riêng: "không thể hủy ở trạng thái X" gây hiểu nhầm là
+            // phiếu còn sống, trong khi nó đã hủy từ trước (thường là do khách
+            // từ chối báo giá ban đầu).
+            throw new ApiException(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION,
+                    "Phiếu sửa chữa này đã được hủy trước đó");
+        }
         if (status != WorkOrderStatus.CREATED
                 && status != WorkOrderStatus.DIAGNOSING
                 && status != WorkOrderStatus.PENDING_APPROVAL) {
@@ -54,7 +61,8 @@ public class WorkOrderCancellationTransaction {
                 .note("Work Order canceled")
                 .build());
         canceledEventPublisher.publish(new WorkOrderCanceledEvent(
-                UUID.randomUUID(), workOrderId, java.time.Instant.now(), "Work Order canceled"));
+                UUID.randomUUID(), workOrderId, java.time.Instant.now(), "Work Order canceled",
+                workOrder.getBookingId()));
 
         List<PartReservationItem> reservedParts =
                 partLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId).stream()

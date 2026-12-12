@@ -225,7 +225,7 @@ let cachedMessages: Msg[] | null = null;
 const DEFAULT_IMAGE_QUESTION =
   "Kiểm tra tình trạng xe trong ảnh này giúp tôi: có hư hỏng gì không, mức độ ra sao và chi phí sửa chữa dự kiến.";
 
-/** Các nhóm năng lực chính của trợ lý — hiển thị ở màn hình chào. */
+/** Các nhóm năng lực chính của trợ lý - hiển thị ở màn hình chào. */
 const CAPABILITIES: Array<{ icon: React.ReactNode; title: string; desc: string; ask: string }> = [
   {
     icon: <IconWrench size={16} />,
@@ -360,7 +360,7 @@ export default function ChatAssistant({
     }
   }, [isWidget]);
 
-  // Chỉ cuộn BÊN TRONG khung tin nhắn — tuyệt đối không dùng scrollIntoView()
+  // Chỉ cuộn BÊN TRONG khung tin nhắn - tuyệt đối không dùng scrollIntoView()
   // để tránh kéo cả trang web xuống dưới mỗi lần mở tab chat.
   useEffect(() => {
     const container = messagesContainerRef.current;
@@ -705,7 +705,7 @@ export default function ChatAssistant({
                         </span>
                       </div>
                       <p className="text-xs text-primary font-medium mt-0.5">
-                        Ảnh đã sẵn sàng — chọn dòng xe (tuỳ chọn) để ước tính chi phí sát hơn
+                        Ảnh đã sẵn sàng - chọn dòng xe (tuỳ chọn) để ước tính chi phí sát hơn
                       </p>
                     </div>
                   </div>
@@ -1132,7 +1132,7 @@ function MessageBubble({
                         <strong className="text-ink">
                           {report.vehicle_info}
                         </strong>{" "}
-                        — {report.segment_label_vi}
+                        - {report.segment_label_vi}
                       </span>
                     </div>
                   )}

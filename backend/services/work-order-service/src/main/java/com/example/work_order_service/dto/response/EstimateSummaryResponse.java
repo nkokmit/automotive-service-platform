@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * Tóm tắt một Estimate (dùng cho danh sách báo giá của một Work Order).
  *
- * @param createdAt thời điểm tạo báo giá — frontend dùng để sắp xếp khi
+ * @param createdAt thời điểm tạo báo giá - frontend dùng để sắp xếp khi
  *                 server trả về danh sách chưa được sắp xếp.
  */
 public record EstimateSummaryResponse(

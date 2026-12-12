@@ -1,5 +1,5 @@
 /**
- * Endpoint client cho `billing-service` — hóa đơn & thanh toán.
+ * Endpoint client cho `billing-service` - hóa đơn & thanh toán.
  *
  * Yêu cầu authority:
  *  - `INVOICE_READ`  → GET hóa đơn
@@ -8,11 +8,11 @@
  *  - `PAYMENT_REFUND`→ hoàn tiền
  *
  * Lưu ý về hợp đồng API:
- *  - `InvoicePageResponse` khác `PageResponse` của Spring Data — không có
+ *  - `InvoicePageResponse` khác `PageResponse` của Spring Data - không có
  *    `hasNext`/`hasPrevious`, dùng type riêng trong `api/types.ts`.
  *  - Mọi tiền đều là `BigDecimal` → frontend nhận `number`.
  *  - `POST /api/payments` là **idempotent** theo `idempotencyKey` (UUID bắt buộc).
- *  - `POST /api/invoices/{id}/void` nhận body **optional** — không gửi body cũng hợp lệ.
+ *  - `POST /api/invoices/{id}/void` nhận body **optional** - không gửi body cũng hợp lệ.
  */
 import client, { isApiError } from "../client";
 import type {
@@ -68,13 +68,13 @@ export const billingApi = {
    *
    * <p>Dùng endpoint `/api/invoices/me/{id}` (quyền `INVOICE_READ_SELF`) chứ
    * không phải `/api/invoices/{id}` (quyền `INVOICE_READ` dành cho nhân viên)
-   * — backend tự kiểm tra hóa đơn có thuộc hồ sơ của người gọi hay không.
+   * - backend tự kiểm tra hóa đơn có thuộc hồ sơ của người gọi hay không.
    */
   getMyInvoice: async (id: string): Promise<InvoiceResponse> => {
     return client.request<InvoiceResponse>(`/api/invoices/me/${id}`);
   },
 
-  /** Chi tiết hóa đơn (kèm dòng hàng và lịch sử thanh toán) — dành cho staff/admin. */
+  /** Chi tiết hóa đơn (kèm dòng hàng và lịch sử thanh toán) - dành cho staff/admin. */
   getInvoice: async (id: string): Promise<InvoiceResponse> => {
     return client.request<InvoiceResponse>(`/api/invoices/${id}`);
   },
@@ -122,7 +122,7 @@ export const billingApi = {
    * Huỷ hóa đơn.
    *
    * <p>Chỉ huỷ được khi hóa đơn **chưa có thanh toán** (`paidAmount == 0`).
-   * Huỷ hóa đơn đã có thanh toán sẽ bị backend từ chối — phải hoàn tiền trước.
+   * Huỷ hóa đơn đã có thanh toán sẽ bị backend từ chối - phải hoàn tiền trước.
    */
   voidInvoice: async (
     id: string,
@@ -141,7 +141,7 @@ export const billingApi = {
 
 export interface PaymentCreateRequest {
   invoiceId: string;
-  /** UUID bắt buộc — backend dùng làm khoá idempotency. */
+  /** UUID bắt buộc - backend dùng làm khoá idempotency. */
   idempotencyKey: string;
   paymentMethod: PaymentMethod;
   /** Số tiền > 0, không được vượt quá số dư còn lại của hóa đơn. */
@@ -155,7 +155,7 @@ export const paymentApi = {
   /**
    * Ghi nhận thanh toán.
    *
-   * <p>Idempotent theo `idempotencyKey` — gọi lại với cùng key sẽ trả về đúng
+   * <p>Idempotent theo `idempotencyKey` - gọi lại với cùng key sẽ trả về đúng
    * giao dịch cũ, không tạo thanh toán mới.
    *
    * <p>Backend tự cập nhật trạng thái hóa đơn:
@@ -194,7 +194,7 @@ export const paymentApi = {
  *
  * Lưu ý: 2 lỗi backend đã được sửa (đọc sai claim JWT và ghi `outbox_events`),
  * nên 500 không còn là trạng thái thường gặp ở các luồng ghi. Nếu vẫn gặp 500 thì
- * đây là sự cố chưa xử lý — hiển thị thông báo chung chứ không đổ lỗi cho người dùng.
+ * đây là sự cố chưa xử lý - hiển thị thông báo chung chứ không đổ lỗi cho người dùng.
  */
 export function describeBillingError(err: unknown): string {
   if (isApiError(err) && err.status === 500) {

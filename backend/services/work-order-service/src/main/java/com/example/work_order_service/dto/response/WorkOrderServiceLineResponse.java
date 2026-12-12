@@ -19,7 +19,7 @@ public record WorkOrderServiceLineResponse(
         UUID assignedTechId,
         /**
          * Toàn bộ kỹ thuật viên được phân công cho dòng dịch vụ này.
-         * Phần tử đầu tiên là thợ chính — cũng là {@code assignedTechId}.
+         * Phần tử đầu tiên là thợ chính - cũng là {@code assignedTechId}.
          */
         List<UUID> assignedTechIds,
         /** Khung giờ dự kiến bắt đầu mà dòng dịch vụ chiếm của thợ. */

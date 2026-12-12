@@ -19,21 +19,21 @@ import java.util.regex.Pattern;
  * rich-text và được frontend render bằng {@code dangerouslySetInnerHTML}.
  * Nếu lưu nguyên HTML không lọc, một tài khoản có quyền
  * {@code NEWS_ARTICLE_WRITE} có thể chèn {@code <script>} / {@code onerror=}
- * để tấn công mọi người đọc bài — đây là lỗ hổng XSS lưu trữ (stored XSS).
+ * để tấn công mọi người đọc bài - đây là lỗ hổng XSS lưu trữ (stored XSS).
  *
  * <p>Cơ chế: Jsoup {@link Safelist} cho phép đúng danh sách thẻ/attribute
  * an toàn tương ứng với những gì trình soạn thảo sinh ra. Mọi thứ ngoài
  * danh sách bị loại bỏ (không phải escape) để nội dung hiển thị sạch.
  *
  * <p>LƯU Ý: đây là lớp phòng thủ phía server. Frontend cũng nên escape khi
- * hiển thị — nhưng theo nguyên tắc "defence in depth", không được tin hoàn
+ * hiển thị - nhưng theo nguyên tắc "defence in depth", không được tin hoàn
  * toàn vào client.
  */
 @Service
 public class NewsHtmlSanitizer {
 
     /**
-     * Thẻ được phép — bám sát những gì trình soạn thảo rich-text sinh ra
+     * Thẻ được phép - bám sát những gì trình soạn thảo rich-text sinh ra
      * (tiêu đề, đoạn văn, danh sách, trích dẫn, ảnh, liên kết, bảng).
      */
     private static final Safelist SAFELIST = Safelist.relaxed()
@@ -55,22 +55,22 @@ public class NewsHtmlSanitizer {
             .addAttributes("div", "style")
             .addAttributes("h2", "style")
             .addAttributes("h3", "style")
-            // Chỉ cho phép style an toàn (màu, cỡ chữ, canh lề) — chặn
+            // Chỉ cho phép style an toàn (màu, cỡ chữ, canh lề) - chặn
             // `position:fixed`, `expression(...)` và các kiểu nguy hiểm khác.
             .addAttributes(":all", "style")
             .addProtocols("a", "href", "http", "https", "mailto", "tel")
             .addProtocols("img", "src", "http", "https")
-            // Giữ bảng, trích dẫn, pre/code — cần cho bài viết kỹ thuật.
+            // Giữ bảng, trích dẫn, pre/code - cần cho bài viết kỹ thuật.
             //
             // LƯU Ý: bật `preserveRelativeLinks` để giữ đường dẫn ảnh nội bộ
             // dạng `/api/news-images/...` (ảnh do người dùng tải lên kho của
             // news-service). Sau đó ta tự kiểm tra lại từng `src`/`href` bằng
-            // `isSafeImageSource` / `isSafeLink` để chặn scheme nguy hiểm —
+            // `isSafeImageSource` / `isSafeLink` để chặn scheme nguy hiểm -
             // không phụ thuộc mặc định của Jsoup.
             .preserveRelativeLinks(true);
 
     /**
-     * Style bị chặn — dùng để lọc thủ công các thuộc tính style nguy hiểm
+     * Style bị chặn - dùng để lọc thủ công các thuộc tính style nguy hiểm
      * mà {@link Safelist} chưa chặn (vd: {@code position:fixed} để che UI,
      * {@code z-index} khổng lồ để chồng lấp).
      */
@@ -92,7 +92,7 @@ public class NewsHtmlSanitizer {
             return null;
         }
 
-        // `Jsoup.clean` trả về String đã lọc — parse lại thành Document để
+        // `Jsoup.clean` trả về String đã lọc - parse lại thành Document để
         // dọn thuộc tính `style` nguy hiểm mà Safelist chưa chặn.
         Document cleaned = Jsoup.parseBodyFragment(Jsoup.clean(html, SAFELIST));
         cleanDangerousStyles(cleaned);
@@ -106,7 +106,7 @@ public class NewsHtmlSanitizer {
      * Loại bỏ các thuộc tính {@code style} chứa CSS nguy hiểm.
      *
      * <p>Jsoup đã chặn {@code <script>}, {@code onerror=}, {@code javascript:}
-     * — nhưng {@code style} vẫn có thể dùng để che UI hoặc chồng lấp nội
+     * - nhưng {@code style} vẫn có thể dùng để che UI hoặc chồng lấp nội
      * dung. Ở đây chỉ giữ lại style sạch, bỏ style có mẫu nguy hiểm.
      */
     private void cleanDangerousStyles(Document document) {
@@ -178,7 +178,7 @@ public class NewsHtmlSanitizer {
      * Kiểm tra ảnh có trỏ tới kho ảnh nội bộ hay không.
      *
      * <p>Dùng để nhận diện ảnh do quản trị tải lên (URL bắt đầu bằng
-     * {@code /api/news-images/}) — phục vụ cho việc dọn ảnh mồ côi khi xoá bài.
+     * {@code /api/news-images/}) - phục vụ cho việc dọn ảnh mồ côi khi xoá bài.
      *
      * @param url đường dẫn ảnh trong nội dung bài viết
      */

@@ -12,6 +12,7 @@ import com.example.work_order_service.repository.CompletedServiceLineProjection;
 import com.example.work_order_service.repository.FeedbackAggregateProjection;
 import com.example.work_order_service.repository.WorkOrderFeedbackRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
+import com.example.work_order_service.repository.WorkOrderServiceFeedbackRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,8 @@ class WorkOrderFeedbackServiceImplTest {
     @Mock
     private WorkOrderServiceLineRepository serviceLineRepository;
     @Mock
+    private WorkOrderServiceFeedbackRepository serviceFeedbackRepository;
+    @Mock
     private WorkOrderIntegrationService integrationService;
 
     private WorkOrderFeedbackServiceImpl service;
@@ -58,7 +61,8 @@ class WorkOrderFeedbackServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new WorkOrderFeedbackServiceImpl(
-                workOrderRepository, feedbackRepository, serviceLineRepository, integrationService);
+                workOrderRepository, feedbackRepository, serviceFeedbackRepository,
+                serviceLineRepository, integrationService);
         lenient().when(integrationService.getCustomerByUserId(USER_ID))
                 .thenReturn(new CustomerIdentityContract(CUSTOMER_ID, true));
     }
@@ -88,7 +92,7 @@ class WorkOrderFeedbackServiceImplTest {
             return saved;
         });
 
-        var result = service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(5, "  Great service  "), jwt());
+        var result = service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(5, "  Great service  ", null), jwt());
 
         ArgumentCaptor<WorkOrderFeedback> feedback =
                 ArgumentCaptor.forClass(WorkOrderFeedback.class);
@@ -106,7 +110,7 @@ class WorkOrderFeedbackServiceImplTest {
         when(workOrderRepository.findByIdForUpdate(WORK_ORDER_ID)).thenReturn(Optional.of(workOrder));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(4, null), jwt()));
+                () -> service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(4, null, null), jwt()));
 
         assertEquals(ErrorCode.UNAUTHORIZED, exception.getErrorCode());
         verify(feedbackRepository, never()).saveAndFlush(any());
@@ -118,7 +122,7 @@ class WorkOrderFeedbackServiceImplTest {
                 .thenReturn(Optional.of(workOrder(WorkOrderStatus.PENDING_PAYMENT)));
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(4, null), jwt()));
+                () -> service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(4, null, null), jwt()));
 
         assertEquals(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION, exception.getErrorCode());
         verify(feedbackRepository, never()).saveAndFlush(any());
@@ -131,7 +135,7 @@ class WorkOrderFeedbackServiceImplTest {
         when(feedbackRepository.existsByWorkOrder_Id(WORK_ORDER_ID)).thenReturn(true);
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(4, null), jwt()));
+                () -> service.submit(WORK_ORDER_ID, new CreateWorkOrderFeedbackRequest(4, null, null), jwt()));
 
         assertEquals(ErrorCode.WORK_ORDER_FEEDBACK_ALREADY_EXISTS, exception.getErrorCode());
         verify(feedbackRepository, never()).saveAndFlush(any());
@@ -155,6 +159,7 @@ class WorkOrderFeedbackServiceImplTest {
         WorkOrderFeedback feedback = WorkOrderFeedback.builder()
                 .id(UUID.randomUUID())
                 .workOrder(workOrder(WorkOrderStatus.CLOSED))
+                .customerId(CUSTOMER_ID)
                 .rating(5)
                 .comment("Great")
                 .createdAt(createdAt)
@@ -183,6 +188,16 @@ class WorkOrderFeedbackServiceImplTest {
                     @Override
                     public String getSnapshotName() {
                         return "Brake repair";
+                    }
+
+                    @Override
+                    public UUID getServiceLineId() {
+                        return null;
+                    }
+
+                    @Override
+                    public UUID getServiceId() {
+                        return null;
                     }
                 }));
 

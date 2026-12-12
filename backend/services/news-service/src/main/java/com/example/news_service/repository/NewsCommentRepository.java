@@ -15,7 +15,7 @@ import java.util.UUID;
 public interface NewsCommentRepository extends JpaRepository<NewsComment, UUID> {
 
     /**
-     * Bình luận đang hiển thị của một bài viết — sắp xếp cũ nhất trước.
+     * Bình luận đang hiển thị của một bài viết - sắp xếp cũ nhất trước.
      */
     @Query("""
             SELECT c FROM NewsComment c
@@ -58,7 +58,7 @@ public interface NewsCommentRepository extends JpaRepository<NewsComment, UUID> 
     List<NewsComment> findActiveByArticleIdOrderByCreatedAtDesc(@Param("articleId") UUID articleId);
 
     /**
-     * Tất cả bình luận (kể cả đã ẩn) của một bài viết — dùng cho admin duyệt/ẩn.
+     * Tất cả bình luận (kể cả đã ẩn) của một bài viết - dùng cho admin duyệt/ẩn.
      */
     @Query("""
             SELECT c FROM NewsComment c
@@ -97,7 +97,7 @@ public interface NewsCommentRepository extends JpaRepository<NewsComment, UUID> 
     long countActiveByArticleId(@Param("articleId") UUID articleId);
 
     /**
-     * Đếm tổng số bình luận đang hiển thị — dùng cho thống kê ở dashboard admin.
+     * Đếm tổng số bình luận đang hiển thị - dùng cho thống kê ở dashboard admin.
      */
     @Query("SELECT COUNT(c) FROM NewsComment c WHERE c.isActive = true")
     long countActive();

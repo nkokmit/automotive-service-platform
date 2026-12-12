@@ -23,7 +23,7 @@ Khi nhận yêu cầu báo giá cho một dịch vụ `serviceId` với cặp `(
 ### 2.1. Tra cứu Đơn giá & Thời gian công thợ (`service_vehicle_pricings`)
 Hệ thống tìm kiếm bản ghi đầu tiên thỏa mãn theo thứ tự từ chi tiết đến tổng quát:
 1. **Tầng 1 (Khớp chính xác Hãng + Dòng xe):** `(service_id, 'TOYOTA', 'FORTUNER')`
-2. **Tầng 2 (Khớp theo Hãng xe):** `(service_id, 'TOYOTA', 'ALL')` — áp dụng khung giá chung cho toàn bộ xe thuộc hãng đó (ví dụ: các dòng xe sang như Mercedes-Benz, BMW).
+2. **Tầng 2 (Khớp theo Hãng xe):** `(service_id, 'TOYOTA', 'ALL')` - áp dụng khung giá chung cho toàn bộ xe thuộc hãng đó (ví dụ: các dòng xe sang như Mercedes-Benz, BMW).
 3. **Tầng 3 (Giá gốc mặc định):** Lấy `base_labor_price` và `duration_minutes` từ bảng `services`.
 
 ### 2.2. Tra cứu Định mức phụ tùng (`service_boms`)

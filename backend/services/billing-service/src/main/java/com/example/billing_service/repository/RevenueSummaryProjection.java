@@ -3,9 +3,9 @@ package com.example.billing_service.repository;
 import java.math.BigDecimal;
 
 /**
- * Tổng hợp số tiền theo hóa đơn — dùng cho báo cáo doanh thu.
+ * Tổng hợp số tiền theo hóa đơn - dùng cho báo cáo doanh thu.
  *
- * <p>Các field trả về có thể {@code null} khi không có bản ghi khớp bộ lọc —
+ * <p>Các field trả về có thể {@code null} khi không có bản ghi khớp bộ lọc -
  * service luôn chuẩn hóa về 0 trước khi tính toán.
  */
 public interface RevenueSummaryProjection {

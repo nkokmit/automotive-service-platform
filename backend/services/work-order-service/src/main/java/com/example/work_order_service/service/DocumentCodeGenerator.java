@@ -44,7 +44,7 @@ public class DocumentCodeGenerator {
     private static final String WORK_ORDER_PREFIX = "WO";
     private static final String ESTIMATE_PREFIX = "EST";
 
-    /** Số thứ tự tối đa trong một ngày — vượt thì mã dài hơn 1 ký tự. */
+    /** Số thứ tự tối đa trong một ngày - vượt thì mã dài hơn 1 ký tự. */
     private static final int MAX_DAILY_SEQUENCE = 999_999;
 
     private final DocumentCodeSequenceRepository sequenceRepository;

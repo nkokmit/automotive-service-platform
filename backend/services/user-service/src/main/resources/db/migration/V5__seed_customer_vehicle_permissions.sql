@@ -43,7 +43,7 @@ WHERE r.name = 'ADMIN' AND r.deleted_at IS NULL AND p.deleted_at IS NULL
       WHERE existing.role_id = r.id AND existing.permission_id = p.id
   );
 
--- MANAGER và MECHANIC: quyền nghiệp vụ trong gara — xem khách hàng và xe,
+-- MANAGER và MECHANIC: quyền nghiệp vụ trong gara - xem khách hàng và xe,
 -- CRUD xe, nhập/xem lịch sử bảo dưỡng. Quản lý hồ sơ khách hàng
 -- (CUSTOMER_CREATE/UPDATE/DELETE) chỉ dành cho ADMIN vì đây là dữ liệu chủ
 -- sở hữu, không phải dữ liệu vận hành của gara.

@@ -26,6 +26,29 @@ public interface WorkOrderFeedbackRepository extends JpaRepository<WorkOrderFeed
     FeedbackAggregateProjection summarize();
 
     /**
+     * Điểm trung bình của MỘT dịch vụ - chỉ tính các dòng chấm điểm riêng.
+     *
+     * <p>Trước đây query này cộng điểm TỔNG của phiếu cho mọi dịch vụ có mặt
+     * trong phiếu, nên một khách chê dịch vụ A làm giảm điểm dịch vụ B. Giờ chỉ
+     * tính {@code WorkOrderServiceFeedback} của đúng {@code serviceId} đó; khách
+     * không chấm riêng thì dịch vụ không có điểm, thay vì bị gán điểm chung.
+     */
+    @Query("""
+            select sum(serviceFeedback.rating) as ratingSum,
+                   count(serviceFeedback) as reviewCount
+            from WorkOrderServiceFeedback serviceFeedback
+            where serviceFeedback.serviceId = :serviceId
+            """)
+    FeedbackAggregateProjection summarizeByServiceId(@Param("serviceId") UUID serviceId);
+
+    @Query("""
+            select serviceFeedback.feedback from WorkOrderServiceFeedback serviceFeedback
+            where serviceFeedback.serviceId = :serviceId
+            order by serviceFeedback.feedback.createdAt desc, serviceFeedback.feedback.id desc
+            """)
+    Page<WorkOrderFeedback> findByCompletedServiceId(@Param("serviceId") UUID serviceId, Pageable pageable);
+
+    /**
      * Tìm đánh giá theo mức sao, dùng cho bộ lọc của màn hình quản trị.
      *
      * <p>{@code minRating} / {@code maxRating} cho phép lọc theo khoảng sao.
@@ -45,7 +68,7 @@ public interface WorkOrderFeedbackRepository extends JpaRepository<WorkOrderFeed
     /**
      * Đếm số đánh giá theo từng mức sao (1..5).
      *
-     * <p>Trả về một projection cho mỗi mức sao ĐANG CÓ đánh giá — mức sao
+     * <p>Trả về một projection cho mỗi mức sao ĐANG CÓ đánh giá - mức sao
      * không có bản ghi sẽ không xuất hiện trong kết quả (service tự điền 0).
      */
     @Query("""

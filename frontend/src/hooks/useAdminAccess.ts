@@ -2,7 +2,7 @@
  * Hook phan quyen cho khu vuc admin.
  *
  * <p>Lay quyen tu claim `authorities` cua access token (xem `api/session.ts`).
- * Backend van la noi thuc thi that — hook nay chi dung de AN/HIEN menu va
+ * Backend van la noi thuc thi that - hook nay chi dung de AN/HIEN menu va
  * chan route, khong thay the co che bao ve phia server.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";

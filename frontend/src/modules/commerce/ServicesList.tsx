@@ -107,12 +107,12 @@ export default function ServicesList() {
           Dịch vụ sửa chữa &amp; bảo dưỡng
         </h1>
         <p className="text-ink-light">
-          {filtered.length} dịch vụ tại <strong>{GARAGE.name}</strong> — đặt lịch
+          {filtered.length} dịch vụ tại <strong>{GARAGE.name}</strong> - đặt lịch
           trực tuyến, xác nhận trong 30 phút
         </p>
       </div>
 
-      {/* Cảnh báo fallback — API chưa sẵn sàng */}
+      {/* Cảnh báo fallback - API chưa sẵn sàng */}
       {usingFallback && (
         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {error?.includes("chưa có dữ liệu")
@@ -239,7 +239,7 @@ function ServiceCard({ service }: { service: CatalogService }) {
   const inCart = items.some((i) => i.id === service.id);
 
   /**
-   * Nút "Thêm vào giỏ" nằm NGOÀI thẻ `<Link>` — không thể lồng button trong
+   * Nút "Thêm vào giỏ" nằm NGOÀI thẻ `<Link>` - không thể lồng button trong
    * anchor (HTML không hợp lệ, và bấm nút sẽ kích hoạt điều hướng).
    * Vì vậy thẻ bỏ wrapper `<Link>` và dùng `Link` riêng cho ảnh + tiêu đề.
    */
@@ -279,12 +279,6 @@ function ServiceCard({ service }: { service: CatalogService }) {
               <div className="flex items-center gap-1 text-xs text-ink-muted">
                 <span>Tại</span>
                 <span className="font-medium text-ink">{GARAGE.name}</span>
-                <IconStar
-                  size={12}
-                  className="text-accent-hover ml-1"
-                />
-                <span className="font-medium">{GARAGE.rating}</span>
-                <span>({GARAGE.reviewsCount})</span>
               </div>
             </div>
             <div className="text-right shrink-0">
@@ -294,9 +288,9 @@ function ServiceCard({ service }: { service: CatalogService }) {
                   <span className="font-semibold">{service.rating}</span>
                 </div>
               )}
-              {service.bookingsCount > 0 && (
+              {service.reviewsCount > 0 && (
                 <div className="text-xs text-ink-muted">
-                  {service.bookingsCount} lượt đặt
+                  {service.reviewsCount} đánh giá
                 </div>
               )}
             </div>
@@ -324,7 +318,7 @@ function ServiceCard({ service }: { service: CatalogService }) {
 
           <div className="mt-auto flex items-end justify-between gap-3 pt-3 border-t border-ink/8">
             <div>
-              <div className="text-xs text-ink-muted">Giá từ</div>
+              <div className="text-xs text-ink-muted">Giá công mặc định</div>
               <div className="text-lg font-bold text-primary">
                 {formatVND(service.priceFrom)}
               </div>

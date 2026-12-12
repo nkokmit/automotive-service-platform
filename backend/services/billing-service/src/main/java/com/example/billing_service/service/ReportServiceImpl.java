@@ -35,9 +35,9 @@ import java.util.UUID;
  *
  * <p>NGUỒN DỮ LIỆU (tất cả trong database {@code billing_service}):
  * <ul>
- *   <li>{@code invoices} — doanh thu ghi nhận, chiết khấu, thuế, công nợ</li>
- *   <li>{@code invoice_items} — doanh thu theo dịch vụ / phụ tùng</li>
- *   <li>{@code payments} — dòng tiền thực (đã thu / đã hoàn)</li>
+ *   <li>{@code invoices} - doanh thu ghi nhận, chiết khấu, thuế, công nợ</li>
+ *   <li>{@code invoice_items} - doanh thu theo dịch vụ / phụ tùng</li>
+ *   <li>{@code payments} - dòng tiền thực (đã thu / đã hoàn)</li>
  * </ul>
  */
 @Service
@@ -48,7 +48,7 @@ public class ReportServiceImpl implements ReportService {
     /** Nhóm dịch vụ dùng cho hạng mục là PHỤ TÙNG (phụ tùng không thuộc nhóm dịch vụ). */
     private static final String PARTS_CATEGORY_NAME = "Phụ tùng";
 
-    /** Số hạng mục tối đa trả về — tránh response quá lớn khi kỳ báo cáo rộng. */
+    /** Số hạng mục tối đa trả về - tránh response quá lớn khi kỳ báo cáo rộng. */
     private static final int MAX_ITEMS = 200;
 
     private final ReportRepository reportRepository;
@@ -155,7 +155,7 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly = true)
     public List<RevenueByCategoryResponse> revenueByCategory(Instant from, Instant to) {
-        // Chỉ lấy hạng mục dịch vụ — phụ tùng gom vào nhóm riêng.
+        // Chỉ lấy hạng mục dịch vụ - phụ tùng gom vào nhóm riêng.
         List<RevenueByItemProjection> rows = reportRepository.revenueByItem(from, to, InvoiceItemType.SERVICE);
         if (rows.isEmpty()) {
             return List.of();
@@ -186,7 +186,7 @@ public class ReportServiceImpl implements ReportService {
             totalGross = totalGross.add(zero(row.getGrossRevenue()));
         }
 
-        // Phụ tùng gom vào nhóm riêng — không thuộc nhóm dịch vụ nào.
+        // Phụ tùng gom vào nhóm riêng - không thuộc nhóm dịch vụ nào.
         List<RevenueByItemProjection> partRows = reportRepository.revenueByItem(from, to, InvoiceItemType.PART);
         if (!partRows.isEmpty()) {
             CategoryBucket partsBucket = new CategoryBucket(null, PARTS_CATEGORY_NAME);

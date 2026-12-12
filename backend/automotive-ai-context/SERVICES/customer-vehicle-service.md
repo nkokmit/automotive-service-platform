@@ -48,14 +48,14 @@ filters `isActive=true`.
 
 A `CUSTOMER` holds only `SERVICE_HISTORY_READ` (V6 of user-service). It has
 no `CUSTOMER_READ` and no `VEHICLE_READ`, so the list and detail GETs are
-closed to it by the permission checks alone — no extra role check needed.
+closed to it by the permission checks alone - no extra role check needed.
 
 Identity bridging: the JWT `sub` is a username, but `customers.user_id`
 stores a `user-service` UUID. `user-service` therefore puts a `userId` claim
 in the access token, and `CurrentCustomerService` maps that claim to a
-customer row. Anything that prevents that mapping — missing claim (a token
+customer row. Anything that prevents that mapping - missing claim (a token
 issued before the claim existed), a non-UUID claim, no linked customer, or a
-soft-deleted customer — fails closed with 403.
+soft-deleted customer - fails closed with 403.
 
 Ownership is enforced where the data is read, not in the controller:
 `ServiceHistoryServiceImpl` compares the caller's customer id against the
@@ -64,7 +64,7 @@ vehicle's owner. A vehicle belonging to someone else yields
 to probe which ids exist. `Vehicle.customer` is `LAZY` and `open-in-view` is
 off, so only `getCustomer().getId()` may be read.
 
-`/me` endpoints take no filter parameters on purpose — the garage-wide
+`/me` endpoints take no filter parameters on purpose - the garage-wide
 filters (`customerId`, `keyword`, `licensePlate`) belong to the staff
 listing endpoints.
 
@@ -75,7 +75,7 @@ person brought a car in", across all their vehicles. It is the second way to
 read the same rows as `GET /api/vehicles/{vehicleId}/service-history`: the
 vehicle view is technical history of one car, this is service history of one
 person. Same `ServiceHistoryService.getServiceHistoryByCustomer` call, no new
-service method and no user-service migration — `SERVICE_HISTORY_READ` was
+service method and no user-service migration - `SERVICE_HISTORY_READ` was
 already seeded (V5) and granted to `ADMIN`/`MANAGER`/`MECHANIC`, and already
 revoked from `CUSTOMER` by V7.
 
@@ -93,7 +93,7 @@ Two authorization clauses, and the second one is not redundant:
   permission keeps the guarantee independent of the permission data.
 
 The cost of the second clause: a user holding both a staff role and
-`ROLE_CUSTOMER` is blocked here too. That is accepted — this is a data
+`ROLE_CUSTOMER` is blocked here too. That is accepted - this is a data
 protection boundary and failing closed wins; such a user still reads their own
 history through `/api/service-history/me`.
 
@@ -102,7 +102,7 @@ No existence check on `customerId`, unlike the vehicle endpoint which returns
 staff can audit an old profile (the history table carries no
 `@SQLRestriction`), and on `/me` a missing customer is already rejected by
 `CurrentCustomerService`. The accepted trade-off is that an unknown
-`customerId` returns 200 with an empty page instead of 404 — this endpoint is
+`customerId` returns 200 with an empty page instead of 404 - this endpoint is
 deliberately not an existence oracle, and customers cannot reach it at all.
 
 Sorting is fixed to `serviceDate` descending and pagination takes only `page`

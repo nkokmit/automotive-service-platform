@@ -116,7 +116,7 @@ export default function ServicesList() {
           Dịch vụ sửa chữa &amp; bảo dưỡng
         </h1>
         <p className="text-ink-light">
-          {filtered.length} dịch vụ phù hợp — đặt lịch trực tuyến, xác nhận
+          {filtered.length} dịch vụ phù hợp - đặt lịch trực tuyến, xác nhận
           trong 30 phút
         </p>
       </div>

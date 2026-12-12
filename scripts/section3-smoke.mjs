@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const token = readFileSync(".tok", "utf8").trim();
 const BASE = "http://localhost:8000";
 /**
- * Hậu tố duy nhất cho mỗi lần chạy — mã nhà cung cấp / SKU là UNIQUE trong
+ * Hậu tố duy nhất cho mỗi lần chạy - mã nhà cung cấp / SKU là UNIQUE trong
  * DB nên script phải chạy lại được nhiều lần mà không đụng dữ liệu cũ.
  */
 const RUN = Date.now().toString(36).toUpperCase().slice(-6);
@@ -160,7 +160,7 @@ log(
 );
 
 // ── 5. Kiểm tra chuyển trạng thái bị chặn ───────────────────────────────────
-// Tạo đơn nháp rồi huỷ — hợp lệ.
+// Tạo đơn nháp rồi huỷ - hợp lệ.
 const poCancel = log(
   "POST /api/purchase-orders (đơn để huỷ)",
   await call("POST", "/api/purchase-orders", {
@@ -173,7 +173,7 @@ log(
   "POST /api/purchase-orders/{id}/cancel",
   await call("POST", `/api/purchase-orders/${poCancel.id}/cancel`),
 );
-// Huỷ đơn đã nhập kho — phải bị backend từ chối.
+// Huỷ đơn đã nhập kho - phải bị backend từ chối.
 const cancelReceived = await call(
   "POST",
   `/api/purchase-orders/${po.id}/cancel`,
@@ -185,10 +185,10 @@ console.log(
 if (!blocked) console.log("     ", JSON.stringify(cancelReceived.json).slice(0, 200));
 
 // ── 6. Dọn dẹp ─────────────────────────────────────────────────────────────
-// Đơn đã nhập kho (RECEIVED) thì không huỷ được — backend chỉ cho huỷ ở
+// Đơn đã nhập kho (RECEIVED) thì không huỷ được - backend chỉ cho huỷ ở
 // DRAFT/APPROVED. Vì vậy dọn bằng cách ẩn các bản ghi đã tạo.
 log("DELETE /api/parts/{id} (ẩn phụ tùng)", await call("DELETE", `/api/parts/${part.id}`));
-// NCC đã có đơn nhập hàng thì backend KHÔNG cho xoá cứng (4403) — phải tắt
+// NCC đã có đơn nhập hàng thì backend KHÔNG cho xoá cứng (4403) - phải tắt
 // hoạt động bằng `isActive=false`.
 log(
   "PUT  /api/suppliers/{id} (tắt hoạt động)",

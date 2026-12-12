@@ -1,5 +1,5 @@
 /**
- * Recommendation engine — tính điểm cho mỗi candidate part dựa trên nhiều tín hiệu
+ * Recommendation engine - tính điểm cho mỗi candidate part dựa trên nhiều tín hiệu
  * (cross-sell, upsell, related). Hoạt động hoàn toàn offline trên mock data.
  *
  * Signals:
@@ -44,13 +44,13 @@ export type ScoredPart = {
 
 export interface RecommendContext {
   variant: RecommendVariant;
-  /** Cart items (partId) hiện tại — bỏ qua khi recommend. */
+  /** Cart items (partId) hiện tại - bỏ qua khi recommend. */
   cartPartIds?: Set<string>;
   /** Part hiện tại đang xem (cho variant="part-related"). */
   currentPartId?: string;
   /** Service category hiện tại (cho variant="service-related"). */
   serviceCategory?: string;
-  /** Service provider garage city (cho "service-related" — ưu tiên part hợp với garage). */
+  /** Service provider garage city (cho "service-related" - ưu tiên part hợp với garage). */
   providerCity?: string;
   /** Số lượng item trả về. */
   limit?: number;
@@ -106,7 +106,7 @@ function getDiscountPercent(p: Part): number {
 }
 
 /**
- * Core scoring — tính điểm cho 1 candidate dựa trên context.
+ * Core scoring - tính điểm cho 1 candidate dựa trên context.
  */
 function scoreCandidate(
   candidate: Part,
@@ -258,7 +258,7 @@ export function getRecommendations(ctx: RecommendContext): ScoredPart[] {
   // Lấy top N
   const top = scored.slice(0, limit);
 
-  // Nếu không đủ N (data nhỏ), không pad — caller tự quyết định hiển thị gì.
+  // Nếu không đủ N (data nhỏ), không pad - caller tự quyết định hiển thị gì.
   return top;
 }
 

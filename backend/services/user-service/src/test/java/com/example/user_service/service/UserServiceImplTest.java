@@ -42,7 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
  * Unit test cho {@link UserServiceImpl#getCurrentUser(String)}.
  *
  * <p>Dùng Mockito thay vì {@code @SpringBootTest} vì logic này chỉ cần repository +
- * mapper — không cần MySQL/Flyway, nên test chạy được kể cả khi DB chưa dựng.
+ * mapper - không cần MySQL/Flyway, nên test chạy được kể cả khi DB chưa dựng.
  */
 @ExtendWith(MockitoExtension.class)
 class UserServiceImplTest {

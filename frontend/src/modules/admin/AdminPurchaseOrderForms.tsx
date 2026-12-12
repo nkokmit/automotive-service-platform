@@ -177,7 +177,7 @@ export function PurchaseOrderDetailModal({
           )}
         </div>
 
-        {/* Footer — hành động theo trạng thái */}
+        {/* Footer - hành động theo trạng thái */}
         {canWrite && (
           <div className="p-5 border-t border-ink/8 flex gap-2 justify-end sticky bottom-0 bg-white">
             {canCancelPo(order.status) && (
@@ -222,7 +222,7 @@ export function PurchaseOrderEditor({
   onClose,
   onSaved,
 }: {
-  /** Đơn đang sửa — null nghĩa là tạo mới. */
+  /** Đơn đang sửa - null nghĩa là tạo mới. */
   order: PurchaseOrderResponse | null;
   suppliers: SupplierResponse[];
   parts: PartResponse[];
@@ -304,7 +304,7 @@ export function PurchaseOrderEditor({
     }
 
     const payload = {
-      // `code` chỉ gửi khi sửa đơn cũ — đơn mới để backend tự sinh mã
+      // `code` chỉ gửi khi sửa đơn cũ - đơn mới để backend tự sinh mã
       // (PO-yyyyMMddHHmmss-XXXX).
       code: order?.code ?? undefined,
       supplierId,
@@ -421,7 +421,7 @@ export function PurchaseOrderEditor({
                           }}
                           className="w-full h-10 px-2.5 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
                         >
-                          <option value="">-- Chọn --</option>
+                          <option value="">Chọn</option>
                           {parts.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name} ({p.sku})

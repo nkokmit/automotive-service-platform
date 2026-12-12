@@ -15,4 +15,6 @@ public interface WorkOrderFeedbackService {
     WorkOrderFeedbackResponse submit(UUID workOrderId, CreateWorkOrderFeedbackRequest request, Jwt jwt);
 
     HomepageReviewSummaryResponse getHomepageSummary(int limit);
+
+    HomepageReviewSummaryResponse getServiceSummary(UUID serviceId, int limit);
 }

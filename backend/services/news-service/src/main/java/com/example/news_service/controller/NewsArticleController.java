@@ -133,7 +133,7 @@ public class NewsArticleController {
     @GetMapping("/admin/{articleId}")
     @PreAuthorize("hasAuthority('NEWS_ARTICLE_READ')")
     @Operation(summary = "Chi tiết bài viết (quản lý)",
-            description = "Xem bài viết ở mọi trạng thái — dùng để sửa bài.")
+            description = "Xem bài viết ở mọi trạng thái - dùng để sửa bài.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Trả về chi tiết bài viết.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",

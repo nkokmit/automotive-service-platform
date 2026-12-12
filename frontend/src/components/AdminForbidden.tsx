@@ -1,5 +1,5 @@
 /**
- * AdminForbidden — trang 403 cho nguoi dung vao man hinh khong duoc phan quyen.
+ * AdminForbidden - trang 403 cho nguoi dung vao man hinh khong duoc phan quyen.
  *
  * <p>Hien thi ro chuc nang dang bi chan va vi sao, kem nut quay lai trang
  * dau tien ma role do duoc phep.

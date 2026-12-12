@@ -74,6 +74,21 @@ public class ServiceCatalogServiceImpl implements ServiceCatalogService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<InternalServiceCatalogBatchResponse> getInternalCatalogBatch(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return serviceRepository.findAllById(ids).stream()
+                .map(service -> new InternalServiceCatalogBatchResponse(
+                        service.getId(),
+                        service.getName(),
+                        service.getCategory().getId(),
+                        service.getCategory().getName()))
+                .toList();
+    }
+
+    @Override
     public ServiceResponse createService(ServiceRequest request) {
         String code = request.code().trim();
         if (serviceRepository.existsByCodeIgnoreCase(code)) {

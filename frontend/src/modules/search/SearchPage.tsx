@@ -1,5 +1,5 @@
 /**
- * Trang kết quả tìm kiếm — `/search?q=...`
+ * Trang kết quả tìm kiếm - `/search?q=...`
  *
  * Kết quả đến từ catalog thật của inventory-service (`GET /api/services`).
  * Phụ tùng không còn storefront riêng nên chỉ hiện trong BOM của từng dịch vụ.

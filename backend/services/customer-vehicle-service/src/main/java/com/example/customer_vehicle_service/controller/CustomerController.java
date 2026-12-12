@@ -29,7 +29,7 @@ import java.util.UUID;
 
 /**
  * CRUD API cho hồ sơ khách hàng (PLAN.md bước 3).
- * Controller mỏng — chỉ validate request và gọi service.
+ * Controller mỏng - chỉ validate request và gọi service.
  */
 @RestController
 @RequestMapping("/api/customers")
@@ -44,7 +44,7 @@ public class CustomerController {
      *
      * <p>Endpoint tự phục vụ, không nhận id: caller chỉ xem được hồ sơ của mình
      * nên không có tham số để đổi sang hồ sơ người khác. Chỉ yêu cầu đã đăng
-     * nhập — nhân viên gọi được và trả về hồ sơ đã liên kết với tài khoản của
+     * nhập - nhân viên gọi được và trả về hồ sơ đã liên kết với tài khoản của
      * họ (nếu có), còn không có thì trả 403.
      */
     @GetMapping("/me")

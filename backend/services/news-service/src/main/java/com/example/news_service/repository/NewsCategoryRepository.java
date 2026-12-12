@@ -26,10 +26,10 @@ public interface NewsCategoryRepository extends JpaRepository<NewsCategory, UUID
     Page<NewsCategory> search(@Param("keyword") String keyword, Pageable pageable);
 
     /**
-     * Đếm số bài viết thuộc danh mục — dùng để chặn xóa danh mục khi còn bài viết.
+     * Đếm số bài viết thuộc danh mục - dùng để chặn xóa danh mục khi còn bài viết.
      *
      * <p>Đếm TẤT CẢ bài viết (kể cả DRAFT/ARCHIVED) vì FK
-     * {@code fk_news_articles_category} là ON DELETE RESTRICT — xóa danh mục có
+     * {@code fk_news_articles_category} là ON DELETE RESTRICT - xóa danh mục có
      * bất kỳ bài viết nào sẽ bị MySQL chặn và API trả 500 nếu không chặn sớm.
      */
     @Query("SELECT COUNT(a) FROM NewsArticle a WHERE a.category.id = :categoryId")

@@ -28,11 +28,11 @@ import java.util.UUID;
 
 /**
  * CRUD API cho hồ sơ xe (PLAN.md bước 4).
- * Controller mỏng — chỉ validate request và gọi service.
+ * Controller mỏng - chỉ validate request và gọi service.
  *
  * <p>Cố ý KHÔNG có endpoint danh sách "xe của tôi": xe không thuộc về khách hàng
  * nào. Khách hàng không xem được danh sách xe của hệ thống, và cũng không có xe
- * nào để xem — lịch sử bảo dưỡng của chính mình nằm ở
+ * nào để xem - lịch sử bảo dưỡng của chính mình nằm ở
  * {@code GET /api/service-history/me}.
  */
 @RestController

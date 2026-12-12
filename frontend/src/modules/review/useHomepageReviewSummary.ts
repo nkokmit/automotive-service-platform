@@ -5,11 +5,10 @@ import type { HomepageReviewSummaryResponse } from "../../api/types";
 /**
  * Tải tổng hợp đánh giá công khai của gara.
  *
- * Nguồn: `GET /api/work-orders/reviews/summary` — endpoint `permitAll()` nên
+ * Nguồn: `GET /api/work-orders/reviews/summary` - endpoint `permitAll()` nên
  * khách chưa đăng nhập vẫn xem được. Backend chặn `limit` ngoài khoảng 1..10.
  *
- * Trả `null` khi lỗi / chưa có đánh giá — caller tự fallback về số liệu tĩnh
- * trong `config/garage.ts`.
+ * Trả `null` khi lỗi; không thay thế bằng số liệu đánh giá mẫu.
  */
 export function useHomepageReviewSummary(limit = 5) {
   const [summary, setSummary] = useState<HomepageReviewSummaryResponse | null>(

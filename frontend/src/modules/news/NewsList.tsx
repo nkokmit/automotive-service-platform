@@ -1,12 +1,12 @@
 /**
- * NewsList — trang danh sách tin tức (public).
+ * NewsList - trang danh sách tin tức (public).
  *
  * Nguồn dữ liệu (news-service):
  *  - GET /api/news-articles             → bài viết đã đăng (công khai)
  *  - GET /api/news-articles/featured    → bài nổi bật (hero)
  *  - GET /api/news-categories/all       → danh mục (bộ lọc)
  *
- * Không cần đăng nhập — gateway whitelist GET cho các path `/api/news-*`.
+ * Không cần đăng nhập - gateway whitelist GET cho các path `/api/news-*`.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -58,14 +58,14 @@ export default function NewsList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  /** Từ khoá tìm kiếm — cập nhật vào URL để giữ trạng thái khi F5. */
+  /** Từ khoá tìm kiếm - cập nhật vào URL để giữ trạng thái khi F5. */
   const [queryInput, setQueryInput] = useState(keyword);
 
   useEffect(() => {
     setQueryInput(keyword);
   }, [keyword]);
 
-  // Danh mục + bài nổi bật — tải một lần khi vào trang.
+  // Danh mục + bài nổi bật - tải một lần khi vào trang.
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -164,7 +164,7 @@ export default function NewsList() {
         </p>
       </div>
 
-      {/* Hero — bài nổi bật */}
+      {/* Hero - bài nổi bật */}
       {hero && (
         <Card hover={false} className="mb-6 overflow-hidden">
           <Link to={`/news/${hero.slug}`} className="grid md:grid-cols-2">

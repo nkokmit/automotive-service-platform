@@ -28,7 +28,7 @@ import {
 // Search module
 import SearchPage from "./modules/search/SearchPage";
 
-// News module (tin tức — public)
+// News module (tin tức - public)
 import NewsList from "./modules/news/NewsList";
 import NewsDetail from "./modules/news/NewsDetail";
 
@@ -51,6 +51,7 @@ import AdminPurchaseOrders from "./modules/admin/AdminPurchaseOrders";
 import AdminInventoryTransactions from "./modules/admin/AdminInventoryTransactions";
 import AdminCategories from "./modules/admin/AdminCategories";
 import AdminServiceBom from "./modules/admin/AdminServiceBom";
+import AdminServiceDetail from "./modules/admin/AdminServiceDetail";
 import AdminUsers from "./modules/admin/AdminUsers";
 import AdminCustomerVehicles from "./modules/admin/AdminCustomerVehicles";
 import AdminBookings from "./modules/admin/AdminBookings";
@@ -102,7 +103,7 @@ hydrateUser().finally(() => {
               {/* ============ COMMERCE module ============ */}
               <Route path="services" element={<ServicesList />} />
               <Route path="services/:slug" element={<ServiceDetail />} />
-              {/* Trang đặt lịch — dùng các dịch vụ trong giỏ ở header. */}
+              {/* Trang đặt lịch - dùng các dịch vụ trong giỏ ở header. */}
               <Route path="booking" element={<BookingPage />} />
 
               {/* ============ AI module ============ */}
@@ -135,8 +136,8 @@ hydrateUser().finally(() => {
             >
               {/*
                 Moi route con deu boc `RequireAdmin`:
-                  1. `RequireAuth` — bat buoc dang nhap.
-                  2. Kiem tra authority theo `config/adminAccess.ts` — hien
+                  1. `RequireAuth` - bat buoc dang nhap.
+                  2. Kiem tra authority theo `config/adminAccess.ts` - hien
                      trang 403 neu role khong duoc phan quyen man hinh nay.
 
                 Luu y: `AdminLayout` KHONG boc RequireAuth de no hien thi
@@ -155,6 +156,14 @@ hydrateUser().finally(() => {
                 element={
                   <RequireAdmin>
                     <AdminServices />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="services/:serviceId"
+                element={
+                  <RequireAdmin>
+                    <AdminServiceDetail />
                   </RequireAdmin>
                 }
               />

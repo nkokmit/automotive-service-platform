@@ -198,7 +198,7 @@ export default function CarsList() {
           <IconCar size={14} /> Mua bán xe
         </Badge>
         <h1 className="text-2xl md:text-3xl font-bold mb-2">
-          Xe ô tô cũ &amp; mới — đăng bán bởi cá nhân &amp; salon
+          Xe ô tô cũ &amp; mới - đăng bán bởi cá nhân &amp; salon
         </h1>
         <p className="text-ink-light">
           {loading ? (
@@ -206,7 +206,7 @@ export default function CarsList() {
           ) : (
             <>
               <strong className="text-ink">{filtered.length}</strong> / {cars.length}{" "}
-              xe phù hợp — đăng ký miễn phí để liên hệ người bán
+              xe phù hợp - đăng ký miễn phí để liên hệ người bán
             </>
           )}
         </p>
@@ -430,7 +430,7 @@ export default function CarsList() {
             <EmptyState onReset={resetFilters} />
           ) : (
             <>
-              {/* Toolbar trên cùng (mobile) — quick sort chips */}
+              {/* Toolbar trên cùng (mobile) - quick sort chips */}
               <div className="lg:hidden flex gap-2 overflow-x-auto pb-3 mb-2 -mx-4 px-4">
                 {allBrands.slice(0, 6).map((b) => (
                   <button

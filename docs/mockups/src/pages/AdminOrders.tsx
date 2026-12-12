@@ -26,7 +26,7 @@ import {
 } from "../data/cartStore";
 
 // =========================
-// AdminOrders — quản lý đơn hàng
+// AdminOrders - quản lý đơn hàng
 // =========================
 
 const STATUS_FILTERS = [

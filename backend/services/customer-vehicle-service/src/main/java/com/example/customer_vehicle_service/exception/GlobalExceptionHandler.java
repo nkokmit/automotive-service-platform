@@ -61,7 +61,7 @@ public class GlobalExceptionHandler {
      *
      * <p>Cùng lý do với {@link #handleUnreadableBody}: đây là lỗi của client,
      * nhưng không có handler riêng thì exception rơi xuống
-     * {@link #handleUnknown} và client nhận 500, tưởng server lỗi — trong khi
+     * {@link #handleUnknown} và client nhận 500, tưởng server lỗi - trong khi
      * 500 lại là loại lỗi khiến cảnh báo giám sát và đội vận hành mở điều tra
      * nhầm.
      *
@@ -95,7 +95,7 @@ public class GlobalExceptionHandler {
      *
      * <p>Handler riêng phải đứng trước {@link #handleAccessDenied} về độ đặc
      * biệt của kiểu: Spring chọn handler khớp nhất, nên khai báo cả hai không
-     * gây xung đột. Giữ status 403 như handler kia — xem javadoc của
+     * gây xung đột. Giữ status 403 như handler kia - xem javadoc của
      * {@link CustomerProfileUnresolvedException} về lý do không đổi sang 404.
      *
      * <p>Khác biệt duy nhất là message: handler chung cố tình bỏ qua

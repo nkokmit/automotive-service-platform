@@ -33,7 +33,7 @@ public class Service {
     @Column(name = "name", length = 150, nullable = false)
     private String name;
 
-    /** Mô tả dịch vụ — hiển thị cho khách ở trang chi tiết dịch vụ. */
+    /** Mô tả dịch vụ - hiển thị cho khách ở trang chi tiết dịch vụ. */
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 

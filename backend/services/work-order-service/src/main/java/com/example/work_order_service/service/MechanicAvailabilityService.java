@@ -30,7 +30,7 @@ import java.util.UUID;
  * những thợ thực sự rảnh trong ca, kèm lý do nếu không rảnh.
  *
  * <p>Đây là API <b>tham khảo</b> (read-only). Ràng buộc cứng thật sự vẫn được
- * enforce lại trong {@link WorkOrderServiceLineTransaction#assign} — có thể
+ * enforce lại trong {@link WorkOrderServiceLineTransaction#assign} - có thể
  * có khoảng thời gian giữa lúc gọi endpoint này và lúc bấm "Gán" mà trạng
  * thái đã thay đổi.
  */

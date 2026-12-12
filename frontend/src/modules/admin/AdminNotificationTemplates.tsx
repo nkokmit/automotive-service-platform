@@ -11,6 +11,7 @@ import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
 import { useToast } from "../../components/Toast";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { notificationApi } from "../../api/endpoints/notification";
 import { hasTokenAuthority } from "../../api/session";
 import type {
@@ -70,6 +71,9 @@ export default function AdminNotificationTemplates() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Phân trang phía client: 10 template/trang.
+  const { page, setPage, pageSize, paged, total } = useClientPagination(items);
 
   const openEdit = useCallback((tpl: NotificationTemplateResponse) => {
     setEditing(tpl);
@@ -163,7 +167,7 @@ export default function AdminNotificationTemplates() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((tpl) => (
+                {paged.map((tpl) => (
                   <tr
                     key={tpl.id}
                     className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
@@ -178,7 +182,7 @@ export default function AdminNotificationTemplates() {
                     </td>
                     <td className="px-4 py-3 text-xs max-w-[200px]">
                       <span className="line-clamp-2">
-                        {tpl.subjectTemplate || "—"}
+                        {tpl.subjectTemplate || "-"}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-muted max-w-[340px]">
@@ -208,6 +212,13 @@ export default function AdminNotificationTemplates() {
             </table>
           </div>
         )}
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setPage}
+          itemLabel="template"
+        />
       </Card>
 
       {editing && (

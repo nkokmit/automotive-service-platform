@@ -2,6 +2,7 @@ package com.example.work_order_service.repository;
 
 import com.example.work_order_service.entity.WorkOrder;
 import com.example.work_order_service.entity.WorkOrderFeedback;
+import com.example.work_order_service.entity.WorkOrderServiceFeedback;
 import com.example.work_order_service.enums.WorkOrderStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ class WorkOrderRepositoryTest {
 
     @Autowired
     private WorkOrderServiceLineRepository serviceLineRepository;
+
+    @Autowired
+    private WorkOrderServiceFeedbackRepository serviceFeedbackRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -114,6 +118,40 @@ class WorkOrderRepositoryTest {
         insertServiceLine(estimateId, "Completed repair", "COMPLETED");
         insertServiceLine(estimateId, "Rejected add-on", "REJECTED");
 
+        UUID completedServiceId = UUID.fromString(jdbcTemplate.queryForObject(
+                "select service_id from work_order_services where estimate_id = ? and status = 'COMPLETED'",
+                String.class, estimateId.toString()));
+        UUID rejectedServiceId = UUID.fromString(jdbcTemplate.queryForObject(
+                "select service_id from work_order_services where estimate_id = ? and status = 'REJECTED'",
+                String.class, estimateId.toString()));
+        // The same service may occur more than once on a work order; count its feedback once.
+        jdbcTemplate.update("""
+                INSERT INTO work_order_services
+                    (id, estimate_id, service_id, snapshot_name, duration_minutes, required_techs,
+                     unit_price, total_price, status, created_at, updated_at)
+                VALUES (?, ?, ?, 'Duplicate repair', 30, 1, 0, 0, 'COMPLETED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, UUID.randomUUID().toString(), estimateId.toString(), completedServiceId.toString());
+        // Thống kê theo dịch vụ chỉ tính điểm khách chấm riêng cho dịch vụ đó -
+        // đánh giá tổng của phiếu (5 sao ở trên) không còn bị suy cho mọi dịch vụ.
+        WorkOrderFeedback overallFeedback = feedbackRepository.findAll().get(0);
+        UUID completedLineId = UUID.fromString(jdbcTemplate.queryForObject(
+                "select id from work_order_services where estimate_id = ? and status = 'COMPLETED' order by id limit 1",
+                String.class, estimateId.toString()));
+        serviceFeedbackRepository.saveAndFlush(WorkOrderServiceFeedback.builder()
+                .feedback(overallFeedback)
+                .serviceLineId(completedLineId)
+                .serviceId(completedServiceId)
+                .rating(4)
+                .build());
+
+        var serviceSummary = feedbackRepository.summarizeByServiceId(completedServiceId);
+        assertEquals(4L, serviceSummary.getRatingSum());
+        assertEquals(1L, serviceSummary.getReviewCount());
+        assertEquals(1L, feedbackRepository.findByCompletedServiceId(completedServiceId, PageRequest.of(0, 5)).getTotalElements());
+        // Khách chưa chấm riêng dịch vụ này -> không có điểm, thay vì bị gán 5 sao chung.
+        assertEquals(0L, feedbackRepository.summarizeByServiceId(rejectedServiceId).getReviewCount());
+        assertEquals(0L, feedbackRepository.findByCompletedServiceId(UUID.randomUUID(), PageRequest.of(0, 5)).getTotalElements());
+
         FeedbackAggregateProjection aggregate = feedbackRepository.summarize();
         var recent = feedbackRepository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, 5));
         var serviceLines = serviceLineRepository.findCompletedSnapshotsByWorkOrderIds(List.of(workOrder.getId()));
@@ -121,8 +159,8 @@ class WorkOrderRepositoryTest {
         assertEquals(5L, aggregate.getRatingSum());
         assertEquals(1L, aggregate.getReviewCount());
         assertEquals(1, recent.getTotalElements());
-        assertEquals(List.of("Completed repair"),
-                serviceLines.stream().map(CompletedServiceLineProjection::getSnapshotName).toList());
+        assertEquals(java.util.Set.of("Completed repair", "Duplicate repair"),
+                new java.util.HashSet<>(serviceLines.stream().map(CompletedServiceLineProjection::getSnapshotName).toList()));
     }
 
     private WorkOrder workOrder() {

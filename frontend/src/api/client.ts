@@ -1,5 +1,5 @@
 /**
- * HTTP client — tầng thấp duy nhất được phép gọi backend.
+ * HTTP client - tầng thấp duy nhất được phép gọi backend.
  *
  * Đặc điểm quan trọng của backend hiện tại:
  *  1. Mọi response được bọc trong `{ code, message, result }` (ApiResponse.java).
@@ -21,12 +21,12 @@ import type { ApiEnvelope } from "./types";
 export interface ApiError extends Error {
   /** HTTP status (0 nếu lỗi mạng). */
   status?: number;
-  /** ErrorCode nghiệp vụ từ ApiResponse.code — dùng để if/sap theo mã. */
+  /** ErrorCode nghiệp vụ từ ApiResponse.code - dùng để if/sap theo mã. */
   code?: number;
   body?: unknown;
 }
 
-/** Đường dẫn refresh — không bọc lại qua chính nó để tránh vòng lặp vô hạn. */
+/** Đường dẫn refresh - không bọc lại qua chính nó để tránh vòng lặp vô hạn. */
 const REFRESH_PATH = "/api/auth/refresh-token";
 
 async function parseBody(res: Response): Promise<unknown> {
@@ -64,7 +64,7 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   headers?: Record<string, string>;
-  /** Form data — khi đó KHÔNG set Content-Type để browser tự thêm boundary. */
+  /** Form data - khi đó KHÔNG set Content-Type để browser tự thêm boundary. */
   formData?: FormData;
   signal?: AbortSignal;
   /** Bỏ qua auto-refresh (dùng cho chính endpoint refresh / login). */
@@ -79,7 +79,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   let payloadBody: BodyInit | undefined;
   if (formData) {
     payloadBody = formData;
-    // KHÔNG set Content-Type — browser tự thêm boundary
+    // KHÔNG set Content-Type - browser tự thêm boundary
   } else if (body !== undefined) {
     payloadBody = JSON.stringify(body);
     if (!("Content-Type" in finalHeaders)) {
@@ -178,7 +178,7 @@ export async function request<T = unknown>(
   return parsed as T;
 }
 
-/** GET có phân trang — chuẩn hoá tham số về page/size 0-based của Spring Data. */
+/** GET có phân trang - chuẩn hoá tham số về page/size 0-based của Spring Data. */
 export async function requestPage<T>(
   path: string,
   params: Record<string, string | number | boolean | undefined> = {},
@@ -193,7 +193,7 @@ export async function requestPage<T>(
   return request<T>(query ? `${path}?${query}` : path);
 }
 
-/** Lỗi mang ErrorCode cụ thể — tiện cho component bắt case 1401/1403. */
+/** Lỗi mang ErrorCode cụ thể - tiện cho component bắt case 1401/1403. */
 export function isAuthError(err: unknown): boolean {
   return isApiError(err) && (err.status === 401 || err.status === 403 || err.code === 1401 || err.code === 1403);
 }

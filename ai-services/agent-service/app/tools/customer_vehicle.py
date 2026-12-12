@@ -37,7 +37,7 @@ def _next_milestone_advice(odometer_km: int | None) -> str:
         level = "Cấp 2 (Thay dầu máy, lọc dầu, đảo lốp cân bằng động, kiểm tra má phanh)"
     else:
         level = "Cấp 1 (Thay dầu máy, vệ sinh lọc gió, kiểm tra gầm và áp suất lốp)"
-    return f"Mốc bảo dưỡng tiếp theo: **{next_5k:,} km** (còn khoảng **{rem:,} km**) — {level}."
+    return f"Mốc bảo dưỡng tiếp theo: **{next_5k:,} km** (còn khoảng **{rem:,} km**) - {level}."
 
 
 def make_customer_vehicle_tools(db_session_factory):
@@ -147,7 +147,7 @@ def make_customer_vehicle_tools(db_session_factory):
                     odo = v.get("odometer_km")
                     odo_str = f"{int(odo):,} km" if odo is not None else "Chưa cập nhật"
                     v_header = (
-                        f"### 🚗 Xe biển số **{v['license_plate']}** — {v['make']} {v['model']} "
+                        f"### 🚗 Xe biển số **{v['license_plate']}** - {v['make']} {v['model']} "
                         f"{v.get('trim') or ''} ({v.get('model_year') or 'N/A'})\n"
                         f"- **Màu sắc**: {v.get('color') or 'N/A'} | **Nhiên liệu**: {v.get('fuel_type') or 'N/A'} | "
                         f"**Hộp số**: {v.get('transmission') or 'N/A'}\n"
@@ -189,7 +189,7 @@ def make_customer_vehicle_tools(db_session_factory):
                             )
                             desc = f"\n     *Chi tiết*: {h['description']}" if h.get("description") else ""
                             h_lines.append(
-                                f"{idx}. **[{date_str} — mốc {h_odo}] {h['summary']}**\n"
+                                f"{idx}. **[{date_str} - mốc {h_odo}] {h['summary']}**\n"
                                 f"   • Nguồn: {rtype} tại **{garage}**{brought_by}{desc}"
                             )
                         sections.append(v_header + "\n" + "\n".join(h_lines))

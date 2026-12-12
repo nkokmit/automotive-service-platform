@@ -94,9 +94,9 @@ export default function Header() {
           {/* Auth: đã login → avatar + dropdown, chưa → login/register buttons */}
           {user ? (
             <>
-              {/* Chuông thông báo — nguồn dữ liệu thật từ notification-service. */}
+              {/* Chuông thông báo - nguồn dữ liệu thật từ notification-service. */}
               <NotificationBell />
-              {/* Giỏ dịch vụ — khách chọn nhiều dịch vụ rồi đặt lịch 1 lần. */}
+              {/* Giỏ dịch vụ - khách chọn nhiều dịch vụ rồi đặt lịch 1 lần. */}
               <CartButton />
               <div className="relative">
               <button
@@ -244,7 +244,7 @@ export default function Header() {
               </NavLink>
             ))}
 
-            {/* Giỏ dịch vụ — hiện trong mobile menu vì header mobile không
+            {/* Giỏ dịch vụ - hiện trong mobile menu vì header mobile không
                 có khoảng cho các icon bên phải. */}
             <MobileCartLink onNavigate={() => setOpen(false)} />
 
