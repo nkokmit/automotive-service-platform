@@ -44,6 +44,7 @@ import {
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { billingApi } from "../../api/endpoints/billing";
 import { staffApi } from "../../api/endpoints/staff";
+import { staffBookingApi } from "../../api/endpoints/booking";
 import { hasTokenAuthority } from "../../api/session";
 import type {
   AvailableMechanicResponse,
@@ -54,6 +55,7 @@ import type {
   PartResponse,
   ServiceResponse,
   ServiceQuoteResponse,
+  ServiceVehiclePricingResponse,
   StaffResponse,
   WorkOrderPartLineResponse,
   WorkOrderPartStatus,
@@ -69,10 +71,14 @@ export const WO_STATUS_LABEL: Record<WorkOrderStatus, string> = {
   DIAGNOSING: "Đang chẩn đoán",
   PENDING_APPROVAL: "Chờ duyệt",
   IN_PROGRESS: "Đang sửa",
-  COMPLETED: "Hoàn thành",
+  // COMPLETED không còn được ghi (xem `WorkOrderCompletionTransaction`): phiếu
+  // đi thẳng IN_PROGRESS → PENDING_PAYMENT. Dữ liệu cũ ở COMPLETED mang cùng
+  // nghĩa "sửa xong, chờ thu tiền" nên dùng chung nhãn, tránh hiện hai trạng
+  // thái khác tên cho cùng một mốc nghiệp vụ.
+  COMPLETED: "Chờ thanh toán",
   PENDING_PAYMENT: "Chờ thanh toán",
   // CLOSED = đã thanh toán xong - trạng thái "hoàn thành" thực sự của phiếu.
-  CLOSED: "Hoàn thành - Đã thanh toán",
+  CLOSED: "Hoàn thành",
   CANCELED: "Đã huỷ",
 };
 
@@ -84,9 +90,9 @@ export const WO_STATUS_TONE: Record<
   DIAGNOSING: "primary",
   PENDING_APPROVAL: "warning",
   IN_PROGRESS: "primary",
-  COMPLETED: "accent",
+  COMPLETED: "warning",
   PENDING_PAYMENT: "warning",
-  CLOSED: "default",
+  CLOSED: "accent",
   CANCELED: "default",
 };
 
@@ -109,6 +115,25 @@ const SERVICE_LINE_STATUS_LABEL: Record<WorkOrderServiceStatus, string> = {
   REJECTED: "Bị từ chối",
   IN_PROGRESS: "Đang làm",
   COMPLETED: "Hoàn thành",
+};
+
+/**
+ * Nhãn tiếng Việt cho tầng giá mà inventory-service đã chọn.
+ *
+ * <p>Backend trả `EXACT | BRAND | BASE` - đúng về kỹ thuật nhưng nhân viên
+ * xưởng không đọc được ngay. Hiển thị nguyên chuỗi này ở đây là chỗ duy nhất
+ * người dùng cần hiểu "vì sao giá lại là số này".
+ */
+const PRICING_SOURCE_LABEL: Record<string, string> = {
+  EXACT: "Giá riêng của xe này",
+  BRAND: "Giá chung theo hãng xe",
+  BASE: "Giá mặc định của dịch vụ",
+};
+
+const BOM_SOURCE_LABEL: Record<string, string> = {
+  EXACT: "định mức riêng của xe này",
+  BRAND: "định mức chung theo hãng",
+  DEFAULT: "định mức mặc định",
 };
 
 /**
@@ -324,6 +349,47 @@ export default function AdminWorkOrderDetail({
   useEffect(() => () => stopPolling(), [stopPolling]);
 
   /** Gọi hành động phiếu rồi reload cả phiếu lẫn estimate đang mở. */
+  /**
+   * Thêm các dịch vụ khách đã chọn khi đặt lịch vào báo giá vừa tạo.
+   *
+   * <p>Không rollback khi một dịch vụ lỗi: báo giá đã tạo và những dịch vụ thêm
+   * được vẫn có giá trị. Lỗi thường gặp là giá theo xe chưa cấu hình hoặc dịch
+   * vụ đã ngừng cung cấp - tư vấn viên thêm tay được.
+   *
+   * @return số dịch vụ thêm được và số dịch vụ lỗi.
+   */
+  const prefillBookingServices = useCallback(
+    async (
+      estimateId: string,
+      bookingId: string | null,
+    ): Promise<{ added: number; failed: number }> => {
+      if (!bookingId) return { added: 0, failed: 0 };
+      let services: { serviceId: string }[] = [];
+      try {
+        const booking = await staffBookingApi.getBooking(bookingId);
+        services = booking.services ?? [];
+      } catch {
+        return { added: 0, failed: 0 };
+      }
+      let added = 0;
+      let failed = 0;
+      for (const service of services) {
+        try {
+          // autoExpandBom: kèm luôn phụ tùng định mức của dịch vụ.
+          await estimateApi.addService(estimateId, {
+            serviceId: service.serviceId,
+            autoExpandBom: true,
+          });
+          added += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      return { added, failed };
+    },
+    [],
+  );
+
   const runAction = useCallback(
     async (fn: () => Promise<unknown>, successMessage: string) => {
       setBusy(true);
@@ -375,6 +441,27 @@ export default function AdminWorkOrderDetail({
   // "Hoàn thành" rồi chuyển phiếu sang chờ thanh toán.
   const canCompleteForce =
     order.status === "IN_PROGRESS" && can("WORK_ORDER_COMPLETE_FORCE");
+  // Hai nút "Hoàn thành" và "Hoàn thành thay thợ" được gộp làm một: người dùng
+  // chỉ cần biết "chốt phiếu". Việc phải đóng nốt hạng mục thay thợ hay không
+  // là chi tiết kỹ thuật, và quyền đã quyết định ai được làm - nếu còn hạng mục
+  // dở dang mà không có quyền force thì backend sẽ báo lỗi rõ ràng.
+  const hasOutstandingLines = Boolean(
+    estimate &&
+      [
+        ...estimate.serviceLines.filter((l) => l.status !== "COMPLETED" && l.status !== "REJECTED"),
+        ...estimate.partLines.filter((l) => l.status === "PENDING" || l.status === "APPROVED"),
+      ].length > 0,
+  );
+  const canShowComplete = canComplete || canCompleteForce;
+  // Phụ tùng còn giữ chỗ nhưng chưa xuất: complete() sẽ tự nhả phần này, nghĩa
+  // là không trừ kho và không vào hóa đơn. Đó thường là bấm sót chứ không phải
+  // chủ ý, nên phải cảnh báo trước khi chốt.
+  const outstandingParts = estimate
+    ? estimate.partLines.filter(
+        (l) =>
+          l.reservedQuantity - l.issuedQuantity - l.releasedQuantity > 0,
+      )
+    : [];
   const canCancel =
     ["CREATED", "DIAGNOSING", "PENDING_APPROVAL"].includes(order.status) &&
     can("WORK_ORDER_CANCEL");
@@ -461,51 +548,87 @@ export default function AdminWorkOrderDetail({
               size="sm"
               disabled={busy}
               onClick={() =>
-                void runAction(
-                  () => workOrderApi.startDiagnosis(order.id),
-                  "Đã bắt đầu chẩn đoán",
-                )
+                void (async () => {
+                  setBusy(true);
+                  try {
+                    await workOrderApi.startDiagnosis(order.id);
+                    // Vào chẩn đoán nghĩa là đã có việc để làm - tạo luôn báo
+                    // giá ban đầu để tư vấn viên không phải bấm thêm một lần.
+                    const created = await estimateApi.createEstimate(order.id, {
+                      type: "INITIAL",
+                    });
+                    // Điền sẵn các dịch vụ khách đã chọn khi đặt lịch: đó là
+                    // lý do xe vào xưởng. Khách vẫn có thể thêm dịch vụ khác.
+                    const prefill = await prefillBookingServices(
+                      created.id,
+                      order.bookingId,
+                    );
+                    t.success(
+                      prefill.failed === 0
+                        ? `Đã tạo báo giá ban đầu${prefill.added > 0 ? ` với ${prefill.added} dịch vụ khách đã đặt` : ""}`
+                        : `Đã tạo báo giá ban đầu - ${prefill.added} dịch vụ được thêm, ${prefill.failed} dịch vụ không thêm được (giá theo xe hoặc ngừng cung cấp)`,
+                    );
+                    await load();
+                    setActiveEstimateId(created.id);
+                    await loadEstimate(created.id);
+                    onChanged?.();
+                  } catch (err) {
+                    t.error(
+                      err instanceof Error
+                        ? err.message
+                        : "Không bắt đầu chẩn đoán được",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                })()
               }
             >
               <IconArrowRight size={14} /> Bắt đầu chẩn đoán
             </Button>
           )}
-          {canComplete && (
+          {canShowComplete && (
             <Button
               size="sm"
               disabled={busy}
-              onClick={() =>
+              onClick={() => {
+                const force = hasOutstandingLines && canCompleteForce;
+                const partsWarning =
+                  outstandingParts.length > 0
+                    ? "\n\nCẢNH BÁO: còn phụ tùng giữ chỗ chưa xuất kho (" +
+                      outstandingParts
+                        .map(
+                          (l) =>
+                            `${l.snapshotName ?? l.id} (${l.reservedQuantity - l.issuedQuantity - l.releasedQuantity})`,
+                        )
+                        .join(", ") +
+                      "). Phần này sẽ được nhả về kho và KHÔNG vào hóa đơn."
+                    : "";
+                const message =
+                  (force
+                    ? "Chốt phiếu sửa chữa?\n\n" +
+                      "Còn hạng mục chưa được kỹ thuật viên bấm 'Hoàn thành' - hệ thống sẽ đóng nốt thay thợ. " +
+                      "Hạng mục khách chưa duyệt sẽ bị loại và KHÔNG tính tiền."
+                    : "Chốt phiếu sửa chữa và chuyển sang chờ thanh toán?") +
+                  partsWarning;
+                if (!window.confirm(message)) return;
                 void runAction(
-                  () => workOrderApi.completeWorkOrder(order.id),
-                  "Đã hoàn thành phiếu sửa chữa",
-                )
+                  () =>
+                    force
+                      ? workOrderApi.completeWorkOrderForce(order.id)
+                      : workOrderApi.completeWorkOrder(order.id),
+                  force
+                    ? "Đã hoàn thành phiếu sửa chữa thay kỹ thuật viên"
+                    : "Đã hoàn thành phiếu sửa chữa",
+                );
+              }}
+              title={
+                hasOutstandingLines && canCompleteForce
+                  ? "Còn hạng mục dở dang - sẽ đóng nốt thay kỹ thuật viên"
+                  : "Mọi hạng mục đã xong"
               }
             >
               <IconCheck size={14} /> Hoàn thành
-            </Button>
-          )}
-          {canCompleteForce && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    "Hoàn thành phiếu thay kỹ thuật viên?\n\n" +
-                      "Các hạng mục dịch vụ chưa được kỹ thuật viên bấm 'Hoàn thành' sẽ được đóng nốt. " +
-                      "Hạng mục khách chưa duyệt sẽ bị loại và KHÔNG tính tiền.",
-                  )
-                )
-                  return;
-                void runAction(
-                  () => workOrderApi.completeWorkOrderForce(order.id),
-                  "Đã hoàn thành phiếu sửa chữa thay kỹ thuật viên",
-                );
-              }}
-              title="Dành cho tư vấn viên khi kỹ thuật viên đã làm xong nhưng chưa cập nhật hệ thống"
-            >
-              <IconCheck size={14} /> Hoàn thành thay thợ
             </Button>
           )}
           {canCancel && (
@@ -754,6 +877,21 @@ function EstimatePanel({
   }
 
   const editable = estimate.status === "DRAFT";
+  /**
+   * Số tiền thực sự vào hóa đơn: dịch vụ đã hoàn thành + phụ tùng đã xuất kho.
+   *
+   * <p>Khớp với cách `WorkOrderCompletionTransaction` dựng `WorkOrderCompletedEvent`,
+   * nên đây là con số khách sẽ thấy trên hóa đơn - khác với
+   * `estimate.totalAmount` là tổng đã báo giá.
+   */
+  const actualCharge =
+    estimate.serviceLines
+      .filter((l) => l.status === "COMPLETED")
+      .reduce((sum, l) => sum + l.totalPrice, 0) +
+    estimate.partLines.reduce(
+      (sum, l) => sum + (l.issuedQuantity > 0 ? l.totalPrice : 0),
+      0,
+    );
   // Tư vấn viên đánh dấu hoàn thành hạng mục thay kỹ thuật viên.
   const canCompleteLine = can("SERVICE_LINE_COMPLETE_FORCE");
   // Báo giá chỉ xoá được khi khách chưa quyết định (DRAFT / PENDING_APPROVAL).
@@ -808,11 +946,22 @@ function EstimatePanel({
         <div className="flex items-center gap-3">
           <div className="text-right">
             <div className="text-[10px] text-ink-muted uppercase tracking-wider">
-              Tổng
+              Tổng báo giá
             </div>
             <div className="font-bold text-primary">
               {fmtMoney(estimate.totalAmount)}
             </div>
+            {/* Tổng báo giá gồm mọi dòng khách đã duyệt, kể cả phụ tùng chưa
+                xuất kho. Hóa đơn chỉ thu phần đã xuất, nên phải hiện riêng -
+                nếu không người dùng tưởng bị tính tiền phần đã nhả. */}
+            {actualCharge !== estimate.totalAmount && (
+              <div className="text-[10px] text-ink-muted">
+                Thực thu (đã xuất):{" "}
+                <span className="font-semibold text-ink">
+                  {fmtMoney(actualCharge)}
+                </span>
+              </div>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={() => void onChanged()}>
             <IconRefresh size={13} />
@@ -1123,6 +1272,8 @@ function AddServiceToEstimate({
   onAdded: () => Promise<void>;
 }) {
   const t = useToast();
+  /** Chỉ người có quyền sửa catalog mới thấy khối "Lưu giá vào dịch vụ". */
+  const can = useCallback((a: string) => hasTokenAuthority(a), []);
   const [services, setServices] = useState<ServiceResponse[]>([]);
   const [keyword, setKeyword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1131,7 +1282,35 @@ function AddServiceToEstimate({
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [autoExpandBom, setAutoExpandBom] = useState(true);
+  /**
+   * Đơn giá áp dụng cho phiếu này. Rỗng = dùng giá catalog.
+   *
+   * <p>Cần khi dịch vụ chỉ có giá chung, chưa có giá riêng theo xe: tư vấn viên
+   * chốt giá với khách ngay trong phiếu. Giá được lưu vào dòng dịch vụ nên hóa
+   * đơn và báo cáo sau này vẫn đúng, mà catalog không bị thay đổi.
+   */
+  const [customPrice, setCustomPrice] = useState("");
   const reqId = useRef(0);
+
+  // ── Lưu giá vào bảng giá dịch vụ (catalog) ngay tại phiếu ────────────────
+  //
+  // Trước đây tư vấn viên phải rời phiếu sang "Dịch vụ → Giá theo xe", lưu,
+  // rồi quay lại chọn lại dịch vụ - mất 2-3 bước và mất toàn bộ ngữ cảnh
+  // phiếu (đây là modal, đổi route là unmount). Nay lưu được tại chỗ:
+  //
+  //   GET  /api/services/{id}/pricings  → biết xe này đã có giá riêng chưa
+  //   PUT  /api/services/{id}/pricings  → upsert theo (serviceId, brand, model)
+  //
+  // Lưu xong phải gọi lại quote vì giá + thời lượng + BOM đều đổi theo tầng
+  // giá mới, và form "Thêm vào báo giá" phải hiển thị đúng số vừa lưu.
+  const [pricings, setPricings] = useState<ServiceVehiclePricingResponse[]>([]);
+  const [pricingScope, setPricingScope] = useState<
+    "EXACT" | "BRAND" | "BASE"
+  >("EXACT");
+  const [pricingPrice, setPricingPrice] = useState("");
+  const [pricingDuration, setPricingDuration] = useState("");
+  const [pricingBusy, setPricingBusy] = useState(false);
+  const pricingReqId = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -1144,12 +1323,34 @@ function AddServiceToEstimate({
 
   const brand = workOrder.vehicle?.make ?? null;
   const model = workOrder.vehicle?.model ?? null;
+  /**
+   * Chuẩn hoá khoá xe giống backend (`VehicleKeyNormalizer.normalize`):
+   * trim → uppercase, rỗng/null → `ALL`.
+   *
+   * <p>Phải khớp chính xác thì mới tìm được dòng cấu hình giá đang áp cho xe -
+   * backend lưu key đã chuẩn hoá, còn `vehicle.make/model` là chuỗi thô người
+   * dùng nhập ("Toyota", "Vios").
+   */
+  const normalizeKey = (value?: string | null) => {
+    const trimmed = (value ?? "").trim();
+    return trimmed === "" ? "ALL" : trimmed.toUpperCase();
+  };
+  const brandKey = normalizeKey(brand);
+  const modelKey = normalizeKey(model);
+  const hasVehicleKey = brandKey !== "ALL";
 
   useEffect(() => {
     reqId.current++;
+    pricingReqId.current++;
     setSelected(null); setQuote(null); setQuoteError(null); setQuoteLoading(false);
-    return () => { reqId.current++; };
-  }, [brand, model, estimateId]);
+    setCustomPrice("");
+    setPricings([]);
+    setPricingPrice("");
+    setPricingDuration("");
+    // Phiếu thiếu hãng xe thì chỉ còn "giá mặc định" là phạm vi lưu được.
+    setPricingScope(hasVehicleKey ? "EXACT" : "BASE");
+    return () => { reqId.current++; pricingReqId.current++; };
+  }, [brand, model, estimateId, hasVehicleKey]);
 
   const loadQuote = useCallback((service: ServiceResponse) => {
     const id = ++reqId.current;
@@ -1172,16 +1373,192 @@ function AddServiceToEstimate({
       });
   }, [brand, model]);
 
+  /**
+   * Nạp các cấu hình giá theo xe của dịch vụ đang chọn.
+   *
+   * <p>Không có endpoint "đọc 1 cấu hình theo brand+model" nên phải lấy cả
+   * danh sách rồi tự tìm. Danh sách này cũng là thứ quyết định ô giá điền sẵn
+   * bao nhiêu và có hiện nút "Xoá giá riêng" hay không.
+   */
+  const loadPricings = useCallback(async (serviceId: string, keepId: number) => {
+    try {
+      const list = await inventoryApi.getServicePricings(serviceId);
+      if (pricingReqId.current !== keepId) return null;
+      setPricings(list ?? []);
+      return list ?? [];
+    } catch {
+      // Không đọc được bảng giá thì vẫn cho lưu tay - backend là nơi kiểm tra
+      // cuối cùng. Chỉ ẩn phần gợi ý "đã có giá riêng".
+      if (pricingReqId.current === keepId) setPricings([]);
+      return null;
+    }
+  }, []);
+
+  /**
+   * Chọn dịch vụ + nạp quote và bảng giá hiện có trong một lượt.
+   *
+   * <p>Tách khỏi {@link loadQuote} để nút "Lưu giá" gọi lại được cả hai sau khi
+   * ghi catalog mà không phải rescan danh sách dịch vụ.
+   */
+  const selectService = useCallback(
+    (service: ServiceResponse) => {
+      loadQuote(service);
+      const keepId = ++pricingReqId.current;
+      void loadPricings(service.id, keepId);
+    },
+    [loadQuote, loadPricings],
+  );
+
+  /**
+   * Điền sẵn ô giá/thời lượng bằng giá trị đang có hiệu lực của phạm vi đã chọn.
+   *
+   * <p>Người dùng thường chỉ cần sửa một trong hai số, nên điền sẵn giúp họ
+   * thấy rõ đang là bao nhiêu và tránh gõ lại từ đầu. Mỗi tầng có giá khác
+   * nhau nên phải tra đúng tầng:
+   *  - `EXACT` → dòng cấu hình `brand + model` của xe
+   *  - `BRAND` → dòng cấu hình `brand + ALL`
+   *  - `BASE`  → `base_labor_price` của chính dịch vụ
+   *
+   * <p>Fallback về giá trong quote khi chưa có dòng cấu hình tương ứng - đó
+   * cũng chính là giá đang áp dụng thực tế cho xe.
+   */
+  useEffect(() => {
+    if (!selected) return;
+    if (pricingScope === "BASE") {
+      setPricingPrice(String(selected.baseLaborPrice ?? ""));
+      setPricingDuration(String(selected.duration_minutes ?? ""));
+      return;
+    }
+    const key = pricingScope === "BRAND" ? "ALL" : modelKey;
+    const existing = pricings.find(
+      (p) => p.brand === brandKey && p.model === key,
+    );
+    if (existing) {
+      setPricingPrice(String(existing.unitPrice ?? ""));
+      setPricingDuration(String(existing.durationMinutes ?? ""));
+      return;
+    }
+    // Chưa có cấu hình ở tầng này: quote đang cho biết giá thực tế áp dụng.
+    if (!quote) return;
+    setPricingPrice(String(quote.unitPrice ?? ""));
+    setPricingDuration(String(quote.durationMinutes ?? ""));
+  }, [selected, quote, pricingScope, pricings, brandKey, modelKey]);
+
+  /**
+   * Lưu giá cho xe của phiếu vào catalog dịch vụ.
+   *
+   * @param scope `EXACT` = đúng hãng+dòng xe, `BRAND` = cả hãng (model ALL),
+   *   `BASE` = sửa giá mặc định của dịch vụ.
+   */
+  const savePricing = async () => {
+    if (!selected || !quote) return;
+    const priceStr = pricingPrice.trim();
+    if (priceStr === "") {
+      t.error("Vui lòng nhập đơn giá");
+      return;
+    }
+    const price = Number(priceStr);
+    if (!Number.isFinite(price) || price < 0) {
+      t.error("Đơn giá phải là số không âm");
+      return;
+    }
+    // Backend giới hạn NUMERIC(12,2): tối đa 10 chữ số nguyên, 2 thập phân.
+    if (price > 9999999999.99) {
+      t.error("Đơn giá vượt quá giới hạn cho phép");
+      return;
+    }
+    if (!/^\d+(\.\d{0,2})?$/.test(priceStr)) {
+      t.error("Đơn giá tối đa 2 chữ số thập phân");
+      return;
+    }
+    const durStr = pricingDuration.trim();
+    const dur = durStr === "" ? quote.durationMinutes ?? 0 : Number(durStr);
+    if (!Number.isInteger(dur) || dur < 0) {
+      t.error("Thời lượng phải là số nguyên không âm");
+      return;
+    }
+
+    // Phạm vi theo xe bắt buộc phải có hãng - backend chuẩn hoá rỗng thành ALL
+    // và sẽ ghi đè cấu hình "toàn hãng" nếu ta gửi thiếu, nên chặn ở đây.
+    if (pricingScope !== "BASE" && !hasVehicleKey) {
+      t.error(
+        "Phiếu chưa có hãng xe - chọn 'Giá mặc định của dịch vụ' hoặc cập nhật hãng xe trước",
+      );
+      return;
+    }
+
+    setPricingBusy(true);
+    try {
+      if (pricingScope === "BASE") {
+        // Giá mặc định nằm trên chính dịch vụ, không phải bảng giá theo xe.
+        // PUT /api/services/{id} nhận nguyên payload nên phải gửi lại đủ field.
+        await inventoryApi.updateService(selected.id, {
+          categoryId: selected.categoryId,
+          code: selected.code,
+          name: selected.name,
+          description: selected.description ?? null,
+          duration_minutes: dur,
+          required_techs: selected.required_techs,
+          baseLaborPrice: price,
+          isActive: selected.isActive,
+        });
+        t.success("Đã cập nhật giá mặc định của dịch vụ");
+      } else {
+        await inventoryApi.upsertServicePricing(selected.id, {
+          brand: brandKey,
+          // BRAND = áp cho toàn bộ dòng xe của hãng → model = ALL.
+          model: pricingScope === "BRAND" ? "ALL" : modelKey,
+          unitPrice: price,
+          durationMinutes: dur,
+        });
+        t.success(
+          pricingScope === "BRAND"
+            ? `Đã lưu giá cho toàn bộ xe hãng ${brandKey}`
+            : `Đã lưu giá cho ${brandKey} ${modelKey}`,
+        );
+      }
+
+      // Giá/thời lượng/BOM đều đổi theo tầng giá mới → nạp lại cả hai. Ô nhập
+      // tự điền lại giá trị mới qua effect prefill, không cần xoá tay.
+      const keepId = ++pricingReqId.current;
+      loadQuote(selected);
+      await loadPricings(selected.id, keepId);
+    } catch (err) {
+      t.error(
+        err instanceof Error ? err.message : "Không lưu được giá vào dịch vụ",
+      );
+    } finally {
+      setPricingBusy(false);
+    }
+  };
+
   const add = async () => {
     if (!selected || !quote) return;
     if (quote.isActive === false) return;
+    // Chuỗi rỗng = dùng giá catalog. Chỉ gửi khi người dùng thật sự nhập.
+    const trimmed = customPrice.trim();
+    let customUnitPrice: number | undefined;
+    if (trimmed !== "") {
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        t.error("Đơn giá phải là số không âm");
+        return;
+      }
+      customUnitPrice = parsed;
+    }
     setBusy(true);
     try {
       await estimateApi.addService(estimateId, {
         serviceId: selected.id,
         autoExpandBom,
+        ...(customUnitPrice === undefined ? {} : { customUnitPrice }),
       });
-      t.success("Đã thêm dịch vụ vào báo giá");
+      t.success(
+        customUnitPrice === undefined
+          ? "Đã thêm dịch vụ vào báo giá"
+          : `Đã thêm dịch vụ với đơn giá ${fmtMoney(customUnitPrice)}`,
+      );
+      setCustomPrice("");
       await onAdded();
     } catch (err) {
       t.error(err instanceof Error ? err.message : "Không thêm được dịch vụ");
@@ -1216,7 +1593,7 @@ function AddServiceToEstimate({
           <button
             key={s.id}
             disabled={busy}
-            onClick={() => loadQuote(s)}
+            onClick={() => selectService(s)}
             className={`w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-sm flex items-center justify-between gap-2 disabled:opacity-50 ${selected?.id === s.id ? "bg-primary/5" : ""}`}
           >
             <span className="truncate">
@@ -1244,12 +1621,214 @@ function AddServiceToEstimate({
             <>
               <div className="text-xs text-ink-muted space-y-1">
                 <div>Đơn giá: {fmtMoney(quote.unitPrice)} · {quote.durationMinutes ?? 0} phút · {quote.requiredTechs ?? 1} kỹ thuật viên</div>
-                <div>Nguồn giá: {quote.pricingSource} · BOM: {quote.bomSource}</div>
+                <div>
+                  Nguồn giá:{" "}
+                  <span
+                    className={
+                      quote.pricingSource === "EXACT"
+                        ? "text-green-700 font-medium"
+                        : "text-amber-700 font-medium"
+                    }
+                  >
+                    {PRICING_SOURCE_LABEL[quote.pricingSource] ??
+                      quote.pricingSource}
+                  </span>{" "}
+                  · Định mức phụ tùng:{" "}
+                  {BOM_SOURCE_LABEL[quote.bomSource] ?? quote.bomSource}
+                </div>
                 {quote.bomParts?.length > 0 && (
                   <div>BOM: {quote.bomParts.map((p) => `${p.partName} × ${p.quantity}`).join(", ")}</div>
                 )}
                 {quote.isActive === false && <div className="text-red-500">Dịch vụ ngừng hoạt động</div>}
               </div>
+
+              {/* ── Lưu giá vào bảng giá dịch vụ (catalog) ──────────────────
+                  Đường chính để xử lý trường hợp xe này chưa có giá riêng.
+                  Lưu xong, quote tự nạp lại và nguồn giá chuyển BASE → EXACT,
+                  nên bấm "Thêm" là dùng giá catalog vừa lưu - không cần nhập
+                  giá thoả thuận riêng cho từng phiếu nữa. */}
+              {can("SERVICE_WRITE") && quote.isActive !== false && (
+                <div className="border border-primary/20 rounded-lg p-2.5 bg-primary/5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-primary">
+                      Lưu giá này vào bảng giá dịch vụ
+                    </span>
+                    <span className="text-[10px] text-ink-muted">
+                      {hasVehicleKey
+                        ? `${brandKey}${modelKey !== "ALL" ? ` · ${modelKey}` : ""}`
+                        : "Phiếu chưa có hãng xe"}
+                    </span>
+                  </div>
+                  {quote.pricingSource === "EXACT" && (
+                    <p className="text-[11px] text-ink-muted">
+                      Xe này đã có giá riêng: {fmtMoney(quote.unitPrice)} ·{" "}
+                      {quote.durationMinutes ?? 0} phút
+                      {(() => {
+                        // Tìm đúng dòng cấu hình đang áp cho xe này để cho
+                        // phép xoá khi lỡ lưu sai. Không có cũng không sao -
+                        // giá có thể đến từ tầng BRAND.
+                        const exact = pricings.find(
+                          (p) =>
+                            p.brand === brandKey && p.model === modelKey,
+                        );
+                        if (!exact) return null;
+                        return (
+                          <button
+                            type="button"
+                            disabled={pricingBusy}
+                            onClick={() => {
+                              if (
+                                !window.confirm(
+                                  `Xoá giá riêng cho ${exact.brand} ${exact.model}?\n\n` +
+                                    "Dịch vụ sẽ quay về dùng giá theo hãng hoặc giá mặc định.",
+                                )
+                              )
+                                return;
+                              void (async () => {
+                                setPricingBusy(true);
+                                try {
+                                  await inventoryApi.deleteServicePricing(
+                                    selected.id,
+                                    exact.id,
+                                  );
+                                  t.success("Đã xoá giá riêng của xe này");
+                                  const keepId = ++pricingReqId.current;
+                                  loadQuote(selected);
+                                  await loadPricings(selected.id, keepId);
+                                } catch (err) {
+                                  t.error(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Không xoá được giá",
+                                  );
+                                } finally {
+                                  setPricingBusy(false);
+                                }
+                              })();
+                            }}
+                            className="ml-1.5 text-red-600 hover:underline disabled:opacity-50"
+                          >
+                            Xoá
+                          </button>
+                        );
+                      })()}
+                    </p>
+                  )}
+                  <div>
+                    <label className="block text-[11px] text-ink-muted mb-1">
+                      Phạm vi áp dụng
+                    </label>
+                    <select
+                      value={pricingScope}
+                      onChange={(e) =>
+                        setPricingScope(
+                          e.target.value as "EXACT" | "BRAND" | "BASE",
+                        )
+                      }
+                      className="w-full h-9 px-2 rounded-lg border border-ink/15 bg-white text-xs outline-none focus:border-primary"
+                    >
+                      <option value="EXACT" disabled={!hasVehicleKey}>
+                        Chỉ xe của phiếu này
+                        {hasVehicleKey
+                          ? ` (${brandKey}${modelKey !== "ALL" ? ` ${modelKey}` : ""})`
+                          : ""}
+                      </option>
+                      <option value="BRAND" disabled={!hasVehicleKey}>
+                        Toàn bộ xe hãng {hasVehicleKey ? brandKey : ""}
+                      </option>
+                      <option value="BASE">
+                        Giá mặc định của dịch vụ (mọi xe)
+                      </option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-[11px] text-ink-muted">
+                      Đơn giá
+                      <input
+                        type="number"
+                        min={0}
+                        step={1000}
+                        placeholder={String(
+                          pricingScope === "BASE"
+                            ? selected.baseLaborPrice
+                            : quote.unitPrice,
+                        )}
+                        value={pricingPrice}
+                        onChange={(e) => setPricingPrice(e.target.value)}
+                        className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                      />
+                    </label>
+                    <label className="block text-[11px] text-ink-muted">
+                      Thời lượng (phút)
+                      <input
+                        type="number"
+                        min={0}
+                        step={5}
+                        placeholder={String(
+                          pricingScope === "BASE"
+                            ? selected.duration_minutes
+                            : quote.durationMinutes ?? selected.duration_minutes,
+                        )}
+                        value={pricingDuration}
+                        onChange={(e) => setPricingDuration(e.target.value)}
+                        className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-ink-muted">
+                    Lưu vào catalog dịch vụ nên các phiếu sau của cùng xe dùng
+                    lại được - khác với "giá thoả thuận" bên dưới (chỉ áp cho
+                    phiếu này). Định mức phụ tùng cũng được nạp lại theo tầng
+                    giá mới, hãy kiểm tra lại danh sách phụ tùng trước khi thêm.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pricingBusy || (pricingScope !== "BASE" && !hasVehicleKey)}
+                    onClick={() => void savePricing()}
+                  >
+                    {pricingBusy ? "Đang lưu..." : "Lưu vào bảng giá dịch vụ"}
+                  </Button>
+                </div>
+              )}
+
+              {/* Giá thoả thuận riêng cho lần sửa này. Chỉ lưu vào dòng dịch
+                  vụ, KHÔNG ghi vào catalog - dùng khi cần giảm giá cho khách
+                  quen mà không muốn đổi bảng giá chung. */}
+              <details className="text-xs">
+                <summary className="cursor-pointer text-ink-muted hover:text-ink">
+                  Giá thoả thuận riêng cho phiếu này
+                  {quote.pricingSource !== "EXACT" && (
+                    <span className="ml-1 text-amber-700">
+                      (xe chưa có giá riêng)
+                    </span>
+                  )}
+                </summary>
+                <label className="block mt-2">
+                  <span className="text-ink-muted">
+                    Đơn giá áp dụng cho phiếu này (để trống = dùng giá{" "}
+                    {fmtMoney(quote.unitPrice)})
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    placeholder={String(quote.unitPrice)}
+                    value={customPrice}
+                    onChange={(e) => setCustomPrice(e.target.value)}
+                    className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 text-sm outline-none focus:border-primary"
+                  />
+                </label>
+                <p className="mt-1 text-[10px] text-ink-muted">
+                  Chỉ áp dụng cho phiếu này, không thay đổi bảng giá dịch vụ.
+                </p>
+              </details>
+              {quote.pricingSource !== "EXACT" && (
+                <p className="text-[11px] text-amber-700">
+                  Chưa có giá riêng cho xe này (đang dùng giá {quote.pricingSource === "BRAND" ? "theo hãng" : "mặc định"}) -
+                  nên xác nhận lại giá với khách trước khi gửi báo giá.
+                </p>
+              )}
               <label className="flex items-center gap-2 text-xs">
                 <input
                   type="checkbox"
@@ -1423,10 +2002,10 @@ function DecisionForm({
                   setDecisions((prev) => ({ ...prev, [item.id]: "APPROVED" }))
                 }
                 className={[
-                  "text-[11px] px-2 py-1 rounded-lg border",
+                  "text-[11px] px-2 py-1 rounded-lg border font-medium transition-colors",
                   decisions[item.id] === "APPROVED"
-                    ? "bg-emerald-500 text-white border-emerald-500"
-                    : "border-ink/15 hover:border-emerald-400",
+                    ? "bg-success text-white border-success"
+                    : "border-ink/15 hover:border-success",
                 ].join(" ")}
               >
                 Duyệt
@@ -1436,10 +2015,10 @@ function DecisionForm({
                   setDecisions((prev) => ({ ...prev, [item.id]: "REJECTED" }))
                 }
                 className={[
-                  "text-[11px] px-2 py-1 rounded-lg border",
+                  "text-[11px] px-2 py-1 rounded-lg border font-medium transition-colors",
                   decisions[item.id] === "REJECTED"
-                    ? "bg-red-500 text-white border-red-500"
-                    : "border-ink/15 hover:border-red-400",
+                    ? "bg-danger text-white border-danger"
+                    : "border-ink/15 hover:border-danger",
                 ].join(" ")}
               >
                 Từ chối
@@ -1489,6 +2068,9 @@ function ServiceLineOps({
   const [staff, setStaff] = useState<StaffResponse[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
+  // Nhóm thợ đang chọn trong panel phân công - khởi tạo từ nhóm hiện tại để
+  // "đổi thợ" không phải chọn lại từ đầu.
+  const [assignDraft, setAssignDraft] = useState<string[]>([]);
   const [issueQty, setIssueQty] = useState<Record<string, number>>({});
   /**
    * Kỹ thuật viên rảnh/bận theo từng dòng dịch vụ, key = service line id.
@@ -1519,15 +2101,14 @@ function ServiceLineOps({
   /**
    * Tải danh sách thợ rảnh cho từng dòng đang cần phân công.
    *
-   * Chỉ gọi cho dòng `APPROVED` chưa có thợ - dòng đã gán thì hiển thị nhóm
-   * thợ hiện tại, không cần danh sách rảnh.
+   * Tải cho cả dòng đã có thợ: khi bấm "Đổi thợ" vẫn cần danh sách rảnh/bận của
+   * khung giờ đó, nếu không dropdown sẽ trống.
    */
   useEffect(() => {
     if (!can("SERVICE_LINE_ASSIGN")) return;
     const pending = estimate.serviceLines.filter(
       (l) =>
         (l.status === "APPROVED" || l.status === "IN_PROGRESS") &&
-        !l.assignedTechId &&
         !availability[l.id],
     );
     if (pending.length === 0) return;
@@ -1622,54 +2203,95 @@ function ServiceLineOps({
                         : "chưa gán"}
                     </span>
                     {assignFor === line.id ? (
-                      <select
-                        autoFocus
-                        defaultValue=""
-                        onChange={(e) => {
-                          if (!e.target.value) return;
-                          void act(
-                            line.id,
-                            () =>
-                              workOrderServiceLineApi.assign(line.id, [
-                                e.target.value,
-                              ]),
-                            "Đã phân công kỹ thuật viên",
-                          );
-                        }}
-                        onBlur={() => setAssignFor(null)}
-                        className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
-                      >
-                        <option value="">Chọn</option>
-                        {free.length > 0 && (
-                          <optgroup label="Đang rảnh">
-                            {free.map((o) => (
-                              <option key={o.staffId} value={o.staffId}>
-                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                        {busy.length > 0 && (
-                          <optgroup label="Không rảnh">
-                            {busy.map((o) => (
-                              <option
-                                key={o.staffId}
-                                value={o.staffId}
-                                disabled
-                              >
-                                {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} -{" "}
-                                {o.unavailableReason}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                      </select>
+                      <div className="flex items-center gap-1">
+                        <select
+                          autoFocus
+                          multiple={required > 1}
+                          size={required > 1 ? Math.min(4, Math.max(2, options.length)) : undefined}
+                          value={required > 1 ? assignDraft : (assignDraft[0] ?? "")}
+                          onChange={(e) => {
+                            if (required > 1) {
+                              setAssignDraft(
+                                Array.from(e.target.selectedOptions, (o) => o.value),
+                              );
+                            } else {
+                              setAssignDraft(e.target.value ? [e.target.value] : []);
+                            }
+                          }}
+                          className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
+                        >
+                          {required === 1 && <option value="">Chọn</option>}
+                          {free.length > 0 && (
+                            <optgroup label="Đang rảnh">
+                              {free.map((o) => (
+                                <option key={o.staffId} value={o.staffId}>
+                                  {o.fullName || o.employeeCode || o.staffId.slice(0, 8)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {busy.length > 0 && (
+                            <optgroup label="Không rảnh">
+                              {busy.map((o) => (
+                                <option
+                                  key={o.staffId}
+                                  value={o.staffId}
+                                  disabled
+                                >
+                                  {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} -{" "}
+                                  {o.unavailableReason}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                        <button
+                          onClick={() =>
+                            void act(
+                              line.id,
+                              () => workOrderServiceLineApi.assign(line.id, assignDraft),
+                              assigned.length > 0
+                                ? "Đã đổi kỹ thuật viên"
+                                : "Đã phân công kỹ thuật viên",
+                            )
+                          }
+                          disabled={assignDraft.length !== required}
+                          className="text-[11px] px-2 py-1 rounded-lg bg-primary text-white disabled:opacity-40"
+                          title={
+                            assignDraft.length !== required
+                              ? `Cần chọn đúng ${required} kỹ thuật viên`
+                              : undefined
+                          }
+                        >
+                          Lưu
+                        </button>
+                        <button
+                          onClick={() => setAssignFor(null)}
+                          className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 text-ink-muted"
+                        >
+                          Huỷ
+                        </button>
+                      </div>
                     ) : (
                       <button
-                        onClick={() => setAssignFor(line.id)}
-                        className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 hover:border-primary text-ink-muted"
+                        onClick={() => {
+                          setAssignDraft(assigned);
+                          setAssignFor(line.id);
+                        }}
+                        // Chỉ đổi được khi dòng chưa bắt đầu - backend chỉ nhận
+                        // assign cho dòng APPROVED, và đổi thợ giữa chừng sẽ
+                        // làm sai lịch sử ai đã làm việc.
+                        disabled={line.status !== "APPROVED"}
+                        title={
+                          line.status !== "APPROVED"
+                            ? "Dòng dịch vụ đã bắt đầu - không đổi được kỹ thuật viên"
+                            : assigned.length > 0
+                              ? "Đổi kỹ thuật viên"
+                              : "Phân công kỹ thuật viên"
+                        }
+                        className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 hover:border-primary text-ink-muted disabled:opacity-40 disabled:hover:border-ink/15"
                       >
-                        Gán
+                        {assigned.length > 0 ? "Đổi thợ" : "Gán"}
                       </button>
                     )}
                   </div>
@@ -1680,13 +2302,18 @@ function ServiceLineOps({
         </div>
       )}
 
-      {/* Xuất / trả phụ tùng */}
+      {/* Cấp phát phụ tùng */}
       {estimate.partLines.length > 0 &&
         (can("PART_ISSUE") || can("PART_RELEASE")) && (
           <div>
             <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-              <IconPackage size={12} /> Xuất / trả phụ tùng
+              <IconPackage size={12} /> Cấp phát phụ tùng
             </h5>
+            <p className="text-[11px] text-ink-muted mb-2">
+              <strong>Xuất kho</strong> = lấy phụ tùng đã giữ chỗ ra khỏi kho để
+              lắp lên xe (được tính tiền). <strong>Nhả giữ chỗ</strong> = trả về
+              kho phần <em>chưa</em> xuất (không tính tiền).
+            </p>
             <div className="space-y-1">
               {estimate.partLines.map((line) => {
                 // Backend tính phần còn lại = reserved - issued - released
@@ -1697,7 +2324,6 @@ function ServiceLineOps({
                   line.reservedQuantity -
                   line.issuedQuantity -
                   line.releasedQuantity;
-                const issuedNet = line.issuedQuantity - line.releasedQuantity;
                 return (
                   <div
                     key={line.id}
@@ -1708,7 +2334,8 @@ function ServiceLineOps({
                       <span className="text-[11px] text-ink-muted ml-1 font-mono">
                         giữ {line.reservedQuantity} · xuất {line.issuedQuantity}
                         {line.releasedQuantity > 0 &&
-                          ` · trả ${line.releasedQuantity}`}
+                          ` · nhả ${line.releasedQuantity}`}
+                        {remaining > 0 && ` · còn ${remaining}`}
                       </span>
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1720,7 +2347,8 @@ function ServiceLineOps({
                         onChange={(e) =>
                           setQty(line.id, e.target.value)
                         }
-                        className="w-14 h-7 px-2 rounded-lg border border-ink/15 text-[11px] outline-none focus:border-primary"
+                        disabled={remaining === 0}
+                        className="w-14 h-7 px-2 rounded-lg border border-ink/15 text-[11px] outline-none focus:border-primary disabled:opacity-40"
                       />
                       {can("PART_ISSUE") && remaining > 0 && (
                         <button
@@ -1737,12 +2365,16 @@ function ServiceLineOps({
                               "Đã xuất phụ tùng",
                             )
                           }
+                          title="Lấy phụ tùng ra khỏi kho và tính vào hóa đơn"
                           className="text-[11px] px-2 py-1 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
                         >
-                          Xuất
+                          Xuất kho
                         </button>
                       )}
-                      {can("PART_RELEASE") && issuedNet > 0 && (
+                      {/* Nhả giữ chỗ chỉ áp dụng cho phần CHƯA xuất. Trước đây
+                          nút hiện cả khi remaining = 0 nên bấm vào chỉ nhận
+                          lỗi "không vượt quá phần đang giữ chỗ còn lại (0)". */}
+                      {can("PART_RELEASE") && remaining > 0 && (
                         <button
                           disabled={busyId === line.id}
                           onClick={() =>
@@ -1754,12 +2386,13 @@ function ServiceLineOps({
                                   line.id,
                                   clampQty(line, issueQty[line.id]),
                                 ),
-                              "Đã trả phụ tùng về kho",
+                              "Đã nhả giữ chỗ phụ tùng",
                             )
                           }
+                          title="Trả về kho phần chưa xuất - không ảnh hưởng phụ tùng đã lắp"
                           className="text-[11px] px-2 py-1 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
                         >
-                          Trả
+                          Nhả giữ chỗ
                         </button>
                       )}
                     </div>

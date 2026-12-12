@@ -459,7 +459,7 @@ public class EstimateTransaction {
                 .build());
         canceledEventPublisher.publish(new WorkOrderCanceledEvent(
                 UUID.randomUUID(), workOrder.getId(), java.time.Instant.now(),
-                "Initial Estimate rejected by customer"));
+                "Initial Estimate rejected by customer", workOrder.getBookingId()));
         workOrderPartTransaction.releaseOutstandingParts(workOrder.getId(), decidedBy);
     }
 

@@ -160,13 +160,14 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
     @Transactional
     public BookingResponse cancel(UUID customerId, UUID changedBy, UUID bookingId, String reason) {
         return cancelLocked(lockOwnedBooking(customerId, bookingId), changedBy,
-                normalizeReason(reason, "CUSTOMER_BOOKING_CANCELLED"));
+                normalizeReason(reason, "CUSTOMER_BOOKING_CANCELLED"), false);
     }
 
     @Override
     @Transactional
     public BookingResponse cancelByStaff(UUID staffUserId, UUID bookingId, String reason) {
-        return cancelLocked(lockBooking(bookingId), staffUserId, normalizeReason(reason, "STAFF_BOOKING_CANCELLED"));
+        return cancelLocked(lockBooking(bookingId), staffUserId,
+                normalizeReason(reason, "STAFF_BOOKING_CANCELLED"), true);
     }
 
     @Override
@@ -205,11 +206,13 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
         return new BookingRescheduleContext(booking.getStartAt(), services);
     }
 
-    private BookingResponse cancelLocked(Booking booking, UUID changedBy, String reason) {
+    private BookingResponse cancelLocked(Booking booking, UUID changedBy, String reason, boolean byStaff) {
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             return responseFor(booking);
         }
-        requireConfirmedAndUpcoming(booking);
+        // Nhân viên hủy hộ được phép đóng cả lịch hẹn đã nhận xe; khách tự hủy
+        // thì vẫn phải theo quy tắc chặt hơn.
+        requireCancellableOrReschedulable(booking, byStaff);
         lockCapacityDates(booking.getStartAt(), booking.getStartAt());
 
         BookingStatus previousStatus = booking.getStatus();
@@ -287,15 +290,29 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
     }
 
     private void requireConfirmedAndUpcoming(Booking booking) {
-        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+        requireCancellableOrReschedulable(booking, false);
+    }
+
+    /**
+     * Điều kiện chung cho hủy / đổi lịch.
+     *
+     * @param allowCheckedIn true khi nhân viên hủy hộ: xe đã nhận rồi vẫn phải
+     *        đóng được lịch hẹn (ví dụ phiếu sửa chữa đã hủy mà event Kafka
+     *        chưa kịp xử lý, hoặc khách bỏ đi). Khách tự hủy thì không được.
+     */
+    private void requireCancellableOrReschedulable(Booking booking, boolean allowCheckedIn) {
+        boolean statusAllowed = booking.getStatus() == BookingStatus.CONFIRMED
+                || (allowCheckedIn && booking.getStatus() == BookingStatus.CHECKED_IN);
+        if (!statusAllowed) {
             throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
-                    "Chỉ lịch hẹn CONFIRMED mới có thể hủy hoặc đổi lịch");
+                    "Chỉ lịch hẹn CONFIRMED" + (allowCheckedIn ? " hoặc CHECKED_IN" : "")
+                            + " mới có thể hủy hoặc đổi lịch");
         }
-        if (!booking.getStartAt().isAfter(Instant.now())) {
+        if (!allowCheckedIn && !booking.getStartAt().isAfter(Instant.now())) {
             throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
                     "Không thể hủy hoặc đổi lịch sau thời điểm hẹn; cần xử lý theo quy trình no-show/tiếp nhận");
         }
-        if (booking.getWorkOrderId() != null || booking.getCheckedInAt() != null) {
+        if (!allowCheckedIn && (booking.getWorkOrderId() != null || booking.getCheckedInAt() != null)) {
             throw new ApiException(ErrorCode.INVALID_BOOKING_STATUS_TRANSITION,
                     "Lịch hẹn đã bắt đầu quy trình tiếp nhận");
         }

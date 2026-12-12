@@ -1071,6 +1071,13 @@ export interface CreateEstimateRequest {
 export interface AddServiceToEstimateRequest {
   serviceId: string;
   autoExpandBom?: boolean;
+  /**
+   * Đơn giá chốt riêng cho phiếu này (bỏ trống = dùng giá catalog).
+   *
+   * Dùng khi dịch vụ chỉ có giá chung, chưa có giá theo xe. Backend lưu thành
+   * snapshot trên dòng dịch vụ nên không làm thay đổi bảng giá chung.
+   */
+  customUnitPrice?: number;
 }
 
 /** Khớp AddPartToEstimateRequest.java */

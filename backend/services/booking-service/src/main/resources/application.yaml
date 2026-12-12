@@ -16,6 +16,8 @@ app:
       booking-canceled: ${BOOKING_CANCELED_TOPIC:booking.canceled}
       # Event từ Work Order Service - đóng lịch hẹn khi phiếu đã thanh toán.
       work-order-closed: ${WORK_ORDER_CLOSED_TOPIC:work-order-closed}
+      # Event từ Work Order Service - hủy lịch hẹn khi phiếu bị hủy.
+      work-order-canceled: ${WORK_ORDER_CANCELED_TOPIC:work-order-canceled}
   integration:
     inventory-service-url: ${INVENTORY_SERVICE_URL:http://inventory-service:8084}
     staff-service-url: ${STAFF_SERVICE_URL:http://staff-service:8083}

@@ -16,6 +16,7 @@ import com.example.work_order_service.messaging.producer.WorkOrderCompletedEvent
 import com.example.work_order_service.repository.WorkOrderPartLineRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
 import com.example.work_order_service.repository.WorkOrderStatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +39,7 @@ public class WorkOrderCompletionTransaction {
     private final WorkOrderStatusHistoryRepository historyRepository;
     private final WorkOrderPartTransaction partTransaction;
     private final WorkOrderCompletedEventPublisher eventPublisher;
+    private final WorkOrderServiceLineTechnicianRepository technicianRepository;
 
     /**
      * Hoàn thành Work Order theo luồng chuẩn.
@@ -101,6 +105,13 @@ public class WorkOrderCompletionTransaction {
                     "Tất cả Service Line cần thực hiện phải COMPLETED");
         }
 
+        // Không cho "Hoàn thành" khi có việc đã làm mà chưa gán thợ nào: phiếu
+        // như vậy không quy được công cho ai và thường là dấu hiệu bấm nhầm.
+        // Đường force (tư vấn viên có quyền cao hơn) được bỏ qua kiểm tra này.
+        if (!force) {
+            requireTechnicianOnEveryCompletedLine(serviceLines);
+        }
+
         List<WorkOrderPartLine> partLines =
                 partLineRepository.findByEstimate_WorkOrder_IdOrderByCreatedAtAsc(workOrderId);
 
@@ -153,6 +164,40 @@ public class WorkOrderCompletionTransaction {
                 issuedParts,
                 totalAmount,
                 completedAt));
+    }
+
+    /**
+     * Mỗi dòng dịch vụ đã thực hiện phải có ít nhất một kỹ thuật viên được gán.
+     *
+     * <p>Chỉ kiểm tra dòng {@code COMPLETED}: dòng {@code REJECTED} là hạng mục
+     * khách không duyệt nên không ai cần làm. Lỗi trả về liệt kê tên các dòng
+     * thiếu thợ để tư vấn viên biết phải gán ai.
+     */
+    private void requireTechnicianOnEveryCompletedLine(List<WorkOrderServiceLine> serviceLines) {
+        List<UUID> completedIds = serviceLines.stream()
+                .filter(line -> line.getStatus() == WorkOrderServiceStatus.COMPLETED)
+                .map(WorkOrderServiceLine::getId)
+                .toList();
+        if (completedIds.isEmpty()) {
+            return;
+        }
+        Set<UUID> assignedLineIds = technicianRepository
+                .findByServiceLineIds(completedIds)
+                .stream()
+                .map(technician -> technician.getServiceLineId())
+                .collect(Collectors.toSet());
+        List<String> unassigned = serviceLines.stream()
+                .filter(line -> line.getStatus() == WorkOrderServiceStatus.COMPLETED)
+                .filter(line -> !assignedLineIds.contains(line.getId()))
+                .map(line -> line.getSnapshotName() == null
+                        ? line.getId().toString()
+                        : line.getSnapshotName())
+                .toList();
+        if (!unassigned.isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_WORK_ORDER_STATUS_TRANSITION,
+                    "Cần gán kỹ thuật viên cho các hạng mục đã hoàn thành trước khi chốt phiếu: "
+                            + String.join(", ", unassigned));
+        }
     }
 
     /**

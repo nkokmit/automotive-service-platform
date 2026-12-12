@@ -15,6 +15,7 @@ import com.example.work_order_service.messaging.producer.WorkOrderCompletedEvent
 import com.example.work_order_service.repository.WorkOrderPartLineRepository;
 import com.example.work_order_service.repository.WorkOrderRepository;
 import com.example.work_order_service.repository.WorkOrderServiceLineRepository;
+import com.example.work_order_service.repository.WorkOrderServiceLineTechnicianRepository;
 import com.example.work_order_service.repository.WorkOrderStatusHistoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,8 @@ class WorkOrderForceCompletionTest {
     private WorkOrderPartTransaction partTransaction;
     @Mock
     private WorkOrderCompletedEventPublisher eventPublisher;
+    @Mock
+    private WorkOrderServiceLineTechnicianRepository technicianRepository;
 
     private WorkOrder workOrder;
     private WorkOrderCompletionTransaction transaction;
@@ -76,7 +79,8 @@ class WorkOrderForceCompletionTest {
                 partLineRepository,
                 historyRepository,
                 partTransaction,
-                eventPublisher);
+                eventPublisher,
+                technicianRepository);
         workOrder = WorkOrder.builder()
                 .id(workOrderId)
                 .code("WO-20261129-0001")

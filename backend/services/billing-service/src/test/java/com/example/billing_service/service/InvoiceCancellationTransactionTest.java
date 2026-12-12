@@ -40,7 +40,7 @@ class InvoiceCancellationTransactionTest {
         UUID workOrderId = UUID.randomUUID();
         UUID invoiceId = UUID.randomUUID();
         WorkOrderCanceledEvent event =
-                new WorkOrderCanceledEvent(UUID.randomUUID(), workOrderId, Instant.now(), "Canceled");
+                new WorkOrderCanceledEvent(UUID.randomUUID(), workOrderId, Instant.now(), "Canceled", null);
         Invoice invoice = Invoice.builder()
                 .id(invoiceId)
                 .workOrderId(workOrderId)
@@ -73,7 +73,7 @@ class InvoiceCancellationTransactionTest {
         when(invoiceRepository.findByWorkOrderIdForUpdate(workOrderId)).thenReturn(Optional.of(invoice));
 
         transaction.cancelUnpaidInvoice(
-                new WorkOrderCanceledEvent(UUID.randomUUID(), workOrderId, Instant.now(), "Canceled"));
+                new WorkOrderCanceledEvent(UUID.randomUUID(), workOrderId, Instant.now(), "Canceled", null));
 
         assertEquals(InvoiceStatus.PARTIALLY_PAID, invoice.getStatus());
         verify(outboxEventService, never()).add(anyString(), any(), anyString(), anyString(), any());

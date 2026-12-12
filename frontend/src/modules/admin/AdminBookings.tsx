@@ -260,16 +260,14 @@ export default function AdminBookings() {
   const handleCancel = async (booking: StaffBookingResponse) => {
     setBusyId(booking.id);
     try {
-      // Lịch hẹn đã tiếp nhận xe: phải huỷ phiếu sửa chữa trước, vì backend
-      // chỉ cho huỷ booking khi chưa bắt đầu quy trình tiếp nhận.
+      // Lịch hẹn đã tiếp nhận xe: đóng phiếu sửa chữa trước cho đúng thứ tự
+      // nghiệp vụ. Nhưng nếu phiếu ĐÃ hủy rồi thì bỏ qua - trước đây vẫn gọi
+      // hủy lần nữa, backend trả 409 và lịch hẹn không bao giờ được đóng.
       if (booking.status === "CHECKED_IN") {
         const workOrder = await findWorkOrderOf(booking);
-        if (!workOrder) {
-          throw new Error(
-            "Chưa tìm thấy phiếu sửa chữa của lịch hẹn này - hãy huỷ phiếu ở màn hình Phiếu sửa chữa trước",
-          );
+        if (workOrder && workOrder.status !== "CANCELED") {
+          await workOrderApi.cancelWorkOrder(workOrder.id);
         }
-        await workOrderApi.cancelWorkOrder(workOrder.id);
       }
 
       const updated = await staffBookingApi.cancelBooking(booking.id);
@@ -696,8 +694,8 @@ export default function AdminBookings() {
               {cancelTarget.status === "CHECKED_IN" && (
                 <>
                   {" "}
-                  Thao tác này sẽ <strong>huỷ phiếu sửa chữa</strong> đang mở
-                  và đưa lịch hẹn về trạng thái đã huỷ.
+                  Phiếu sửa chữa đang mở (nếu có) sẽ được huỷ và lịch hẹn
+                  chuyển sang trạng thái đã huỷ, nhả chỗ cho khách khác.
                 </>
               )}
             </>

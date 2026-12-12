@@ -392,8 +392,16 @@ export function useAdminDashboard(): DashboardState {
       );
 
       // ── KPI ──────────────────────────────────────────────────────────────
+      // "Hoàn thành" theo nghĩa đã sửa xong việc = PENDING_PAYMENT (chờ thu
+      // tiền) hoặc CLOSED (đã thu). COMPLETED là trạng thái cũ mà
+      // `WorkOrderCompletionTransaction` không còn ghi, nhưng vẫn phải đếm vì
+      // dữ liệu trước khi đổi luồng còn nằm ở đó - nếu bỏ sót, tỉ lệ hoàn
+      // thành tụt về gần 0% trên dữ liệu mới.
       const completedOrders = workOrders.filter(
-        (w) => w.status === "COMPLETED" || w.status === "CLOSED",
+        (w) =>
+          w.status === "PENDING_PAYMENT" ||
+          w.status === "CLOSED" ||
+          w.status === "COMPLETED",
       );
       const conversion =
         workOrders.length > 0

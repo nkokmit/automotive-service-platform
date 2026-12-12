@@ -97,5 +97,32 @@ export default function EstimateReviewTab() {
 }
 
 function DecisionRow({ id, name, detail, amount, value, onChange }: { id: string; name: string; detail: string; amount: number; value?: "APPROVED" | "REJECTED"; onChange: (value: "APPROVED" | "REJECTED") => void }) {
-  return <div className="border border-ink/8 rounded-xl p-3 flex flex-wrap items-center gap-3 justify-between"><div><div className="font-medium">{name}</div><div className="text-xs text-ink-muted">{detail} · {formatFullVND(amount)}</div></div><div className="flex gap-2"><button onClick={() => onChange("APPROVED")} className={`px-3 py-1.5 rounded-lg text-xs ${value === "APPROVED" ? "bg-accent text-white" : "bg-bgsoft"}`}>Duyệt</button><button onClick={() => onChange("REJECTED")} className={`px-3 py-1.5 rounded-lg text-xs ${value === "REJECTED" ? "bg-danger text-white" : "bg-bgsoft"}`}>Từ chối</button></div></div>;
+  // Kiểu segmented control: nút CHƯA chọn vẫn phải nhìn ra là nút bấm được
+  // (viền + chữ cùng màu), nút ĐÃ chọn thì đảo thành nền đậm + chữ trắng.
+  // Trước đây nút chưa chọn là nền trắng viền xám rất nhạt trên thẻ trắng nên
+  // gần như vô hình, còn nút đã chọn dùng `bg-danger` không tồn tại trong
+  // tailwind.config nên "Từ chối" mất chữ khi bấm.
+  const optionClass = (selected: boolean, tone: "approve" | "reject") =>
+    [
+      "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors",
+      selected
+        ? tone === "approve"
+          ? "bg-success text-white border-success shadow-sm"
+          : "bg-danger text-white border-danger shadow-sm"
+        : tone === "approve"
+          ? "bg-white text-success border-success/40 hover:bg-success-soft"
+          : "bg-white text-danger border-danger/40 hover:bg-danger-soft",
+    ].join(" ");
+  return (
+    <div className="border border-ink/8 rounded-xl p-3 flex flex-wrap items-center gap-3 justify-between">
+      <div>
+        <div className="font-medium">{name}</div>
+        <div className="text-xs text-ink-muted">{detail} · {formatFullVND(amount)}</div>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={() => onChange("APPROVED")} className={optionClass(value === "APPROVED", "approve")}>Duyệt</button>
+        <button onClick={() => onChange("REJECTED")} className={optionClass(value === "REJECTED", "reject")}>Từ chối</button>
+      </div>
+    </div>
+  );
 }

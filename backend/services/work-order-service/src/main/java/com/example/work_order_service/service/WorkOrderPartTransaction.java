@@ -100,14 +100,23 @@ public class WorkOrderPartTransaction {
         }
         if (line.getStatus() != WorkOrderPartStatus.RESERVED
                 && line.getStatus() != WorkOrderPartStatus.ISSUED) {
+            // RETURNED = đã nhả hết phần giữ chỗ. Nói rõ để không lặp lỗi vô nghĩa.
             throw new ApiException(ErrorCode.PART_RESERVATION_NOT_FOUND,
-                    "Part Line chưa được Inventory reserve");
+                    line.getStatus() == WorkOrderPartStatus.RETURNED
+                            ? "Phụ tùng này đã được nhả hết về kho, không còn gì để xuất/nhả"
+                            : "Part Line chưa được Inventory reserve");
         }
 
         int remaining = remainingReserved(line);
         if (quantity <= 0 || quantity > remaining) {
+            // Nêu rõ đã xuất bao nhiêu để người dùng hiểu vì sao còn 0: phần đã
+            // xuất không nhả được, chỉ nhả phần còn giữ chỗ.
             throw new ApiException(ErrorCode.INVALID_REQUEST,
-                    "Số lượng phải lớn hơn 0 và không vượt quá phần đang giữ chỗ còn lại (" + remaining + ")");
+                    "Số lượng phải lớn hơn 0 và không vượt quá phần đang giữ chỗ còn lại ("
+                            + remaining + "). Đã giữ chỗ " + line.getReservedQuantity()
+                            + ", đã xuất " + line.getIssuedQuantity()
+                            + ", đã nhả " + line.getReleasedQuantity()
+                            + " - phụ tùng đã xuất không nhả được.");
         }
 
         String operation = issue ? "issue" : "release";
@@ -153,8 +162,12 @@ public class WorkOrderPartTransaction {
         } else {
             line.setReleasedQuantity(releasedBefore + quantity);
         }
-        if (remainingReserved(line) == 0 && line.getIssuedQuantity() > 0) {
-            line.setStatus(WorkOrderPartStatus.ISSUED);
+        // Trạng thái phải phản ánh số lượng còn giữ chỗ. Trước đây dòng đã nhả
+        // hết vẫn mang RESERVED, nên các màn khác tưởng còn phụ tùng đang giữ.
+        if (remainingReserved(line) == 0) {
+            line.setStatus(line.getIssuedQuantity() > 0
+                    ? WorkOrderPartStatus.ISSUED
+                    : WorkOrderPartStatus.RETURNED);
         }
         WorkOrderPartLine saved = partLineRepository.save(line);
         return toResponse(saved);

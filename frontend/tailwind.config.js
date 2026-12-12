@@ -23,6 +23,20 @@ export default {
           light: "#7A4A37",
           muted: "#9A6B58",
         },
+        // Màu trạng thái. Trước đây `bg-danger` được dùng ở EstimateReviewTab
+        // nhưng KHÔNG hề khai báo ở đây, nên Tailwind bỏ qua class và nút
+        // "Từ chối" khi được chọn trông như không chọn gì (chữ trắng trên nền
+        // sáng). Luôn khai báo token trước khi dùng.
+        danger: {
+          DEFAULT: "#DC2626",
+          hover: "#B91C1C",
+          soft: "#FEE2E2",
+        },
+        success: {
+          DEFAULT: "#059669",
+          hover: "#047857",
+          soft: "#D1FAE5",
+        },
       },
       fontFamily: {
         sans: [
