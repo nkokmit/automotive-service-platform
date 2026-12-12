@@ -611,6 +611,8 @@ services:
       DAMAGE_SERVICE_URL: http://damage-detection-service:8001
       API_GATEWAY_URL: http://api-gateway:8000
       GARAGE_SERVICE_URL: http://api-gateway:8000
+      JWT_SECRET: ${JWT_SECRET:?Set a Base64 JWT_SECRET (at least 32 decoded bytes) in .env}
+      SCHEDULE_ZONE_ID: ${SCHEDULE_ZONE_ID:-Asia/Ho_Chi_Minh}
     ports:
       - "${AGENT_SERVICE_PORT:-8002}:8002"
     depends_on:

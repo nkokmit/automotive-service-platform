@@ -211,3 +211,77 @@ export const agentApi = {
     };
   },
 };
+
+// ── Admin & Manager Copilot (/api/v1/admin/*) ────────────────────────────────
+
+export type AdminActionType =
+  | "ASSIGN_TECHNICIAN"
+  | "CREATE_DRAFT_PO"
+  | "CREATE_DRAFT_NEWS";
+
+export type AdminActionStatus = "PENDING" | "EXECUTED" | "CANCELLED";
+
+export interface AdminPendingAction {
+  action_id: string;
+  action_type: AdminActionType;
+  title: string;
+  summary: string;
+  details: string[];
+  required_authority: string;
+  target_link: string;
+  status: AdminActionStatus;
+  execution_message?: string;
+}
+
+export interface AdminChatRequest {
+  message: string;
+  session_id?: string;
+}
+
+export interface AdminChatResponse {
+  session_id: string;
+  response: string;
+  tool_calls: string[];
+  pending_actions: AdminPendingAction[];
+}
+
+export interface AdminActionDecisionResponse {
+  action_id: string;
+  status: AdminActionStatus | string;
+  message: string;
+  target_link?: string | null;
+}
+
+export const adminAgentApi = {
+  /** Gửi truy vấn điều hành (yêu cầu JWT có ROLE_ADMIN hoặc ROLE_MANAGER). */
+  send(req: AdminChatRequest): Promise<AdminChatResponse> {
+    return client.request<AdminChatResponse>("/ai/admin/chat", {
+      method: "POST",
+      body: req,
+    });
+  },
+
+  /** Xác nhận thực thi thao tác do AI đề xuất. */
+  executeAction(actionId: string): Promise<AdminActionDecisionResponse> {
+    return client.request<AdminActionDecisionResponse>(
+      `/ai/admin/actions/${encodeURIComponent(actionId)}/execute`,
+      { method: "POST" },
+    );
+  },
+
+  /** Huỷ bỏ thẻ đề xuất thao tác. */
+  cancelAction(actionId: string): Promise<AdminActionDecisionResponse> {
+    return client.request<AdminActionDecisionResponse>(
+      `/ai/admin/actions/${encodeURIComponent(actionId)}/cancel`,
+      { method: "POST" },
+    );
+  },
+
+  /** Xoá lịch sử hội thoại điều hành trên server. */
+  resetSession(sessionId: string): Promise<{ session_id: string; status: string }> {
+    return client.request<{ session_id: string; status: string }>(
+      `/ai/admin/chat/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" },
+    );
+  },
+};
