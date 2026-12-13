@@ -69,6 +69,12 @@ spring:
               predicates:
                 - Path=/api/admin/work-order-feedbacks,/api/admin/work-order-feedbacks/**
 
+            # API phiếu bảo hành (work-order-service).
+            - id: work-order-service-warranty-certificates
+              uri: lb://work-order-service
+              predicates:
+                - Path=/api/warranty-certificates,/api/warranty-certificates/**
+
             - id: work-order-service-estimates
               uri: lb://work-order-service
               predicates:

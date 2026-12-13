@@ -15,6 +15,9 @@ public enum ErrorCode {
     WORK_ORDER_HAS_INVOICE(6006, "Work Order đã phát hành hóa đơn nên không thể xoá",
             HttpStatus.CONFLICT),
 
+    // Phiếu bảo hành (66xx)
+    WARRANTY_CERTIFICATE_NOT_FOUND(6601, "Không tìm thấy phiếu bảo hành", HttpStatus.NOT_FOUND),
+
     // Estimate và các dòng báo giá (61xx)
     ESTIMATE_NOT_FOUND(6101, "Không tìm thấy Estimate", HttpStatus.NOT_FOUND),
     ESTIMATE_NOT_EDITABLE(6102, "Estimate không còn cho phép chỉnh sửa", HttpStatus.CONFLICT),

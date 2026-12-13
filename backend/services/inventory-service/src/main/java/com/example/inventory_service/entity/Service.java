@@ -49,6 +49,17 @@ public class Service {
     @Builder.Default
     private BigDecimal baseLaborPrice = BigDecimal.ZERO;
 
+    /**
+     * Số tháng bảo hành cho dịch vụ này.
+     *
+     * <p>0 = không bảo hành. Được {@code work-order-service} snapshot vào
+     * dòng dịch vụ của Work Order để sinh phiếu bảo hành khi phiếu hoàn
+     * thành.
+     */
+    @Column(name = "warranty_months", nullable = false)
+    @Builder.Default
+    private Integer warrantyMonths = 0;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = Boolean.TRUE;
@@ -76,6 +87,7 @@ public class Service {
         if (durationMinutes == null) durationMinutes = 30;
         if (requiredTechs == null) requiredTechs = 1;
         if (baseLaborPrice == null) baseLaborPrice = BigDecimal.ZERO;
+        if (warrantyMonths == null) warrantyMonths = 0;
         if (isActive == null) isActive = Boolean.TRUE;
     }
 }

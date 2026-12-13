@@ -40,6 +40,7 @@ public class WorkOrderCompletionTransaction {
     private final WorkOrderPartTransaction partTransaction;
     private final WorkOrderCompletedEventPublisher eventPublisher;
     private final WorkOrderServiceLineTechnicianRepository technicianRepository;
+    private final WarrantyCertificateService warrantyCertificateService;
 
     /**
      * Hoàn thành Work Order theo luồng chuẩn.
@@ -138,6 +139,17 @@ public class WorkOrderCompletionTransaction {
                         : "Work Order repair completed; ready for billing"));
 
         partTransaction.releaseOutstandingParts(workOrderId, changedBy);
+
+        // Sinh phiếu bảo hành cho các hạng mục dịch vụ đã hoàn thành có bảo
+        // hành. Gọi trong cùng transaction với việc đóng phiếu: nếu sinh phiếu
+        // lỗi thì phiếu không hoàn thành, không để lại trạng thái nửa chừng.
+        // Chỉ dòng COMPLETED mới được bảo hành - dòng REJECTED là hạng mục
+        // khách không duyệt nên không thực hiện.
+        warrantyCertificateService.issueCertificates(
+                workOrder,
+                serviceLines.stream()
+                        .filter(line -> line.getStatus() == WorkOrderServiceStatus.COMPLETED)
+                        .toList());
 
         List<WorkOrderCompletedServiceItem> completedServices = serviceLines.stream()
                 .filter(line -> line.getStatus() == WorkOrderServiceStatus.COMPLETED)

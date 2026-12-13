@@ -101,6 +101,8 @@ function mintAdminToken() {
       "WORK_ORDER_CREATE",
       "WORK_ORDER_DIAGNOSIS_START",
       "WORK_ORDER_READ",
+      "WARRANTY_READ",
+      "WARRANTY_READ_SELF",
       "ROLE_ADMIN",
     ],
     sub: ADMIN_ID,

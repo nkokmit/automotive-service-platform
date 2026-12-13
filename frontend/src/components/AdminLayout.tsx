@@ -64,6 +64,7 @@ import {
       WORK_SHIFT_READ,
       FEEDBACK_READ,
       REPORT_READ,
+      WARRANTY_READ,
 } from "../config/adminAccess";
 
 // =========================
@@ -227,6 +228,12 @@ const navGroups: NavGroup[] = [
             label: "Đánh giá sửa chữa",
             icon: IconStar,
             authority: [FEEDBACK_READ],
+          },
+          {
+            to: "/admin/warranties",
+            label: "Phiếu bảo hành",
+            icon: IconShield,
+            authority: [WARRANTY_READ],
           },
           {
             to: "/admin/schedule",
@@ -602,6 +609,17 @@ export default function AdminLayout() {
         "reviews",
         "nhận xét",
         "nhan xet",
+      ],
+    },
+    {
+      match: /bảo hành|bao hanh|warranty/,
+      to: "/admin/warranties",
+      routeWords: [
+        "bảo hành",
+        "bao hanh",
+        "warranty",
+        "warranties",
+        "phiếu bảo hành",
       ],
     },
     {

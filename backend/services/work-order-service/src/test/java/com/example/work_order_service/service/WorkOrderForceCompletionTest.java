@@ -67,6 +67,8 @@ class WorkOrderForceCompletionTest {
     private WorkOrderCompletedEventPublisher eventPublisher;
     @Mock
     private WorkOrderServiceLineTechnicianRepository technicianRepository;
+    @Mock
+    private WarrantyCertificateService warrantyCertificateService;
 
     private WorkOrder workOrder;
     private WorkOrderCompletionTransaction transaction;
@@ -80,7 +82,8 @@ class WorkOrderForceCompletionTest {
                 historyRepository,
                 partTransaction,
                 eventPublisher,
-                technicianRepository);
+                technicianRepository,
+                warrantyCertificateService);
         workOrder = WorkOrder.builder()
                 .id(workOrderId)
                 .code("WO-20261129-0001")

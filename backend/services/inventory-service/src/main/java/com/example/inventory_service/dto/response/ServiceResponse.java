@@ -21,6 +21,7 @@ public record ServiceResponse(
         @JsonProperty("duration_minutes") @JsonAlias("durationMinutes") Integer durationMinutes,
         @JsonProperty("required_techs") @JsonAlias("requiredTechs") Integer requiredTechs,
         BigDecimal baseLaborPrice,
+        @JsonProperty("warranty_months") @JsonAlias("warrantyMonths") Integer warrantyMonths,
         Boolean isActive,
         Instant createdAt,
         Instant updatedAt

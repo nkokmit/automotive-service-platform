@@ -169,6 +169,55 @@ Advisor operations because the current role seed has no `ADVISOR` role.
 | `SERVICE_LINE_READ_ASSIGNED` | Read the mechanic's assigned lines |
 | `SERVICE_LINE_START` / `SERVICE_LINE_COMPLETE` | Update assigned-line progress |
 | `PART_ISSUE` / `PART_RELEASE` | Issue/release reserved parts |
+| `WARRANTY_READ_SELF` | Read own warranty certificates |
+| `WARRANTY_READ` | Read the shop-wide warranty certificate list |
+
+## Warranty certificates
+
+A warranty certificate is the proof that a completed service line is covered
+for a period of time. It is a child of the Work Order - not of the vehicle
+service history - so it lives in `work_order_service` and may reference
+`work_orders` with a foreign key. Cross-service ids (`customer_id`,
+`vehicle_id`, `service_id`) are stored as plain UUIDs without foreign keys
+(GLOBAL_RULES §2).
+
+Relationships:
+
+``` text
+work_orders ──1:N──> warranty_certificates        (FK, ON DELETE CASCADE)
+work_order_services ──1:1──> warranty_certificates (FK, ON DELETE CASCADE)
+```
+
+The second foreign key mirrors `work_order_service_feedback`: deleting an
+estimate cascades to its service lines, and the certificates issued from
+those lines must disappear with them - otherwise a certificate would point at
+a service line that no longer exists.
+
+Lifecycle:
+
+``` text
+Service added to estimate
+   ↓  (warranty_months snapshotted from inventory-service catalog)
+Work Order completed → PENDING_PAYMENT
+   ↓  (same transaction: WorkOrderCompletionTransaction)
+One certificate per COMPLETED service line with warranty_months > 0
+```
+
+Key rules:
+
+- The warranty period is snapshotted onto `work_order_services.warranty_months`
+  when the service is added to the estimate. Changing the catalog value later
+  must not alter certificates already issued.
+- Only `COMPLETED` service lines get a certificate. `REJECTED` lines were
+  never performed.
+- `UNIQUE (service_line_id)` makes issuance idempotent; a Work Order cannot
+  be completed twice.
+- `expires_at = issued_at + warranty_months` months. The current status
+  (`ACTIVE` / `EXPIRED`) is derived at read time from `expires_at` - there is
+  no scheduled job and no status column, so the status filter and the status
+  reported by the API always agree.
+- Certificates are read-only from the API: there is no create or delete
+  endpoint. The warranty period is a commitment already made to the customer.
 
 ## Real-time progress
 

@@ -64,6 +64,17 @@ public class WorkOrderServiceLine {
     @Column(name = "total_price", precision = 15, scale = 2, nullable = false)
     private BigDecimal totalPrice;
 
+    /**
+     * Snapshot số tháng bảo hành của dịch vụ tại lúc thêm vào báo giá.
+     *
+     * <p>0 = không bảo hành. Hạn bảo hành do {@code inventory-service} sở hữu
+     * ({@code services.warranty_months}); chụp lại vào đây để khi catalog đổi
+     * hạn sau này, các phiếu đã tạo vẫn giữ đúng hạn đã cam kết với khách.
+     */
+    @Column(name = "warranty_months", nullable = false)
+    @Builder.Default
+    private Integer warrantyMonths = 0;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.ENUM)
     @Column(name = "status", nullable = false)

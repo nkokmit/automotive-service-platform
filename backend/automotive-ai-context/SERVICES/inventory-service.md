@@ -93,6 +93,20 @@ is deducted when reserved parts are issued.
 
 Do not let Work Order Service update inventory tables directly.
 
+## Warranty period
+
+`services.warranty_months` is the warranty period (in months) that the shop
+commits to for a service. `0` means no warranty.
+
+This service owns the value; `work-order-service` reads it through
+`GET /internal/services/{id}` and **snapshots** it onto
+`work_order_services.warranty_months` when the service is added to an
+estimate. The snapshot matters: changing the catalog value later must not
+alter the warranty already promised on existing Work Orders.
+
+Do not move the warranty period into the customer-vehicle or billing
+services - it belongs to the service catalog.
+
 ## Insufficient stock
 
 Reservation is all-or-nothing. If stock cannot be reserved, Inventory keeps

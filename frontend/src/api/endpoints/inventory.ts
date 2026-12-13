@@ -43,6 +43,12 @@ export interface ServiceWriteRequest {
   duration_minutes: number;
   required_techs: number;
   baseLaborPrice: number;
+  /**
+   * Số tháng bảo hành của dịch vụ. 0 = không bảo hành.
+   *
+   * Không gửi khi sửa → backend giữ nguyên hạn đang có.
+   */
+  warranty_months?: number;
   isActive?: boolean;
 }
 

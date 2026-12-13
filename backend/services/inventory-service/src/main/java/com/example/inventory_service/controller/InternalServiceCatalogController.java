@@ -38,7 +38,8 @@ public class InternalServiceCatalogController {
         ServiceResponse service = serviceCatalogService.getServiceById(serviceId);
         return ApiResponse.success(new InternalServiceCatalogResponse(
                 service.id(), service.name(), service.durationMinutes(),
-                service.requiredTechs(), service.baseLaborPrice(), service.isActive()));
+                service.requiredTechs(), service.baseLaborPrice(),
+                service.warrantyMonths(), service.isActive()));
     }
 
     @GetMapping("/services/{serviceId}/bom")

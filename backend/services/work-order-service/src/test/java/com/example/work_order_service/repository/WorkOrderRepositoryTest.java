@@ -60,9 +60,9 @@ class WorkOrderRepositoryTest {
         jdbcTemplate.update("""
                 INSERT INTO work_order_services
                     (id, estimate_id, service_id, snapshot_name, duration_minutes, required_techs,
-                     unit_price, total_price, status, assigned_tech_id, created_at, updated_at)
-                VALUES (?, ?, ?, 'Service', 30, 1, 0, 0, 'PENDING', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-                       (?, ?, ?, 'Service', 30, 1, 0, 0, 'PENDING', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                     unit_price, total_price, warranty_months, status, assigned_tech_id, created_at, updated_at)
+                VALUES (?, ?, ?, 'Service', 30, 1, 0, 0, 0, 'PENDING', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                       (?, ?, ?, 'Service', 30, 1, 0, 0, 0, 'PENDING', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """,
                 UUID.randomUUID().toString(), estimateId.toString(), UUID.randomUUID().toString(),
                 technicianId.toString(),
@@ -128,8 +128,8 @@ class WorkOrderRepositoryTest {
         jdbcTemplate.update("""
                 INSERT INTO work_order_services
                     (id, estimate_id, service_id, snapshot_name, duration_minutes, required_techs,
-                     unit_price, total_price, status, created_at, updated_at)
-                VALUES (?, ?, ?, 'Duplicate repair', 30, 1, 0, 0, 'COMPLETED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                     unit_price, total_price, warranty_months, status, created_at, updated_at)
+                VALUES (?, ?, ?, 'Duplicate repair', 30, 1, 0, 0, 0, 'COMPLETED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """, UUID.randomUUID().toString(), estimateId.toString(), completedServiceId.toString());
         // Thống kê theo dịch vụ chỉ tính điểm khách chấm riêng cho dịch vụ đó -
         // đánh giá tổng của phiếu (5 sao ở trên) không còn bị suy cho mọi dịch vụ.
@@ -183,8 +183,8 @@ class WorkOrderRepositoryTest {
         jdbcTemplate.update("""
                         INSERT INTO work_order_services
                             (id, estimate_id, service_id, snapshot_name, duration_minutes, required_techs,
-                             unit_price, total_price, status, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, 30, 1, 0, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                             unit_price, total_price, warranty_months, status, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, 30, 1, 0, 0, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                         """,
                 UUID.randomUUID().toString(), estimateId.toString(), UUID.randomUUID().toString(), name, status);
     }
