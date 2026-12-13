@@ -22,6 +22,10 @@ public enum ErrorCode {
     BOOKING_NOT_FOUND(5001, "Không tìm thấy lịch hẹn"),
     INVALID_BOOKING_TIME(5002, "Thời gian đặt lịch không hợp lệ"),
     INVALID_BOOKING_STATUS_TRANSITION(5003, "Chuyển trạng thái lịch hẹn không hợp lệ"),
+    BOOKING_ACTIVE_LIMIT_EXCEEDED(5004, "Đã đạt giới hạn lịch hẹn còn hiệu lực"),
+    BOOKING_RATE_LIMIT_EXCEEDED(5005, "Tạo lịch hẹn quá thường xuyên, vui lòng thử lại sau"),
+    BOOKING_VEHICLE_TIME_CONFLICT(5006, "Xe đã có lịch hẹn trùng thời gian"),
+    BOOKING_IDEMPOTENCY_CONFLICT(5007, "Khóa idempotency đã được dùng cho một yêu cầu khác"),
 
     // Dịch vụ dự kiến trong booking (51xx)
     SERVICE_NOT_FOUND(5101, "Không tìm thấy dịch vụ"),
