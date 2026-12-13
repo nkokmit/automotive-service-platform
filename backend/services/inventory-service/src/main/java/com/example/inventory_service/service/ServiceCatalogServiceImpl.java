@@ -102,6 +102,7 @@ public class ServiceCatalogServiceImpl implements ServiceCatalogService {
                 .durationMinutes(request.durationMinutes())
                 .requiredTechs(request.requiredTechs())
                 .baseLaborPrice(request.baseLaborPrice())
+                .warrantyMonths(request.warrantyMonths() == null ? 0 : request.warrantyMonths())
                 .isActive(request.isActive() == null ? Boolean.TRUE : request.isActive())
                 .build());
         log.info("Đã tạo dịch vụ: code={}", saved.getCode());
@@ -124,6 +125,10 @@ public class ServiceCatalogServiceImpl implements ServiceCatalogService {
         service.setDurationMinutes(request.durationMinutes());
         service.setRequiredTechs(request.requiredTechs());
         service.setBaseLaborPrice(request.baseLaborPrice());
+        // Không gửi trường bảo hành khi sửa → giữ nguyên hạn đang có.
+        if (request.warrantyMonths() != null) {
+            service.setWarrantyMonths(request.warrantyMonths());
+        }
         if (request.isActive() != null) {
             service.setIsActive(request.isActive());
         }
@@ -218,6 +223,7 @@ public class ServiceCatalogServiceImpl implements ServiceCatalogService {
                 pricing == null ? service.getBaseLaborPrice() : pricing.getUnitPrice(),
                 pricing == null ? service.getDurationMinutes() : pricing.getDurationMinutes(),
                 service.getRequiredTechs(),
+                service.getWarrantyMonths(),
                 service.getIsActive(),
                 pricingSource,
                 bomSource,

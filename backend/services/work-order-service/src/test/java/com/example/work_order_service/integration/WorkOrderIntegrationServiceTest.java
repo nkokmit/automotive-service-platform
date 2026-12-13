@@ -77,6 +77,37 @@ class WorkOrderIntegrationServiceTest {
     }
 
     @Test
+    void carriesWarrantyMonthsFromQuoteIntoServiceCatalog() {
+        UUID serviceId = UUID.randomUUID();
+        when(customerVehicleClient.getVehicle(vehicleId))
+                .thenReturn(new ServiceApiResponse<>(0, "Success", vehicle(true)));
+        when(inventoryServiceClient.getServiceQuote(serviceId, "Maker", "Model"))
+                .thenReturn(new ServiceApiResponse<>(0, "Success", new InternalServiceQuoteContract(
+                        serviceId, "Thay má phanh", "MAKER", "MODEL", BigDecimal.valueOf(750),
+                        45, 1, 6, true, "EXACT", "EXACT", List.of())));
+
+        var catalog = integrationService.getServiceEstimateCatalog(serviceId, vehicleId, false);
+
+        // Hạn bảo hành phải đi qua để snapshot vào dòng dịch vụ của Work Order.
+        assertEquals(6, catalog.service().warrantyMonths());
+    }
+
+    @Test
+    void treatsMissingWarrantyMonthsAsNoWarranty() {
+        UUID serviceId = UUID.randomUUID();
+        when(customerVehicleClient.getVehicle(vehicleId))
+                .thenReturn(new ServiceApiResponse<>(0, "Success", vehicle(true)));
+        when(inventoryServiceClient.getServiceQuote(serviceId, "Maker", "Model"))
+                .thenReturn(new ServiceApiResponse<>(0, "Success", new InternalServiceQuoteContract(
+                        serviceId, "Chẩn đoán", "MAKER", "MODEL", BigDecimal.valueOf(200),
+                        45, 1, true, "EXACT", "EXACT", List.of())));
+
+        var catalog = integrationService.getServiceEstimateCatalog(serviceId, vehicleId, false);
+
+        assertEquals(0, catalog.service().warrantyMonths());
+    }
+
+    @Test
     void resolvesCustomerProfileByAuthenticatedUserId() {
         UUID userId = UUID.randomUUID();
         CustomerIdentityContract customer = new CustomerIdentityContract(customerId, true);

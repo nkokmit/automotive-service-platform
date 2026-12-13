@@ -12,6 +12,7 @@ public record InternalServiceCatalogResponse(
         @JsonProperty("duration_minutes") Integer durationMinutes,
         @JsonProperty("required_techs") Integer requiredTechs,
         BigDecimal baseLaborPrice,
+        @JsonProperty("warranty_months") Integer warrantyMonths,
         Boolean isActive
 ) {
 }

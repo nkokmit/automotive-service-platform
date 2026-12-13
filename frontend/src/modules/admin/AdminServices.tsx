@@ -7,6 +7,7 @@ import {
   IconRefresh,
   IconPackage,
   IconPlus,
+  IconShield,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
@@ -78,6 +79,20 @@ const columns: AdminTableColumn<CatalogService>[] = [
         <IconClock size={12} />~{s.durationMin} phút
       </div>
     ),
+  },
+  {
+    key: "warranty",
+    label: "Bảo hành",
+    align: "center",
+    hideOnMobile: true,
+    render: (s) =>
+      s.warrantyMonths > 0 ? (
+        <div className="inline-flex items-center gap-1 text-sm text-ink-muted">
+          <IconShield size={12} />{s.warrantyMonths} tháng
+        </div>
+      ) : (
+        <span className="text-sm text-ink-muted">—</span>
+      ),
   },
   {
     key: "price",
@@ -307,6 +322,13 @@ export default function AdminServices() {
           placeholder: "200000",
         },
         {
+          key: "warrantyMonths",
+          label: "Bảo hành (tháng)",
+          type: "number",
+          placeholder: "0",
+          hint: "0 = không bảo hành. Hạn này được chụp lại khi thêm dịch vụ vào phiếu sửa chữa để cấp phiếu bảo hành.",
+        },
+        {
           key: "description",
           label: "Mô tả",
           type: "textarea",
@@ -352,6 +374,13 @@ export default function AdminServices() {
           throw new Error("Giá mặc định phải không âm, tối đa 10 chữ số nguyên và 2 chữ số thập phân.");
         }
 
+        // Hạn bảo hành (tháng). Ô trống = không bảo hành (0).
+        const warrantyRaw = String(values.warrantyMonths ?? "").trim();
+        const warranty = warrantyRaw === "" ? 0 : Number(warrantyRaw);
+        if (!Number.isInteger(warranty) || warranty < 0) {
+          throw new Error("Số tháng bảo hành phải là số nguyên không âm.");
+        }
+
         const payload = {
           categoryId,
           code: initial?.code || generateCode(name),
@@ -360,6 +389,7 @@ export default function AdminServices() {
           duration_minutes: duration,
           required_techs: techs,
           baseLaborPrice: price,
+          warranty_months: warranty,
           // Ô trạng thái chỉ có ở chế độ sửa → giữ nguyên giá trị cũ khi thêm.
           isActive:
             values.isActive === undefined

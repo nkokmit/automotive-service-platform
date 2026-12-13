@@ -311,6 +311,13 @@ export interface ServiceResponse {
   required_techs: number;
   /** BigDecimal - serialize thành number. */
   baseLaborPrice: number;
+  /**
+   * Số tháng bảo hành của dịch vụ. 0 = không bảo hành.
+   *
+   * Backend serialize snake_case (`warranty_months`) - xem @JsonProperty trong
+   * record.
+   */
+  warranty_months?: number | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -1180,6 +1187,48 @@ export interface InvoiceSummaryResponse {
   status: InvoiceStatus;
   issuedAt: string;
   paidAt: string | null;
+}
+
+// ── Phiếu bảo hành (work-order-service) ─────────────────────────────────────
+
+/**
+ * Trạng thái phiếu bảo hành.
+ *
+ * Backend tính lúc đọc: `expiresAt` đã qua thì trả `EXPIRED` - không phụ
+ * thuộc job quét đêm.
+ */
+export type WarrantyStatus = "ACTIVE" | "EXPIRED";
+
+/** Khớp WarrantyCertificateResponse.java. */
+export interface WarrantyCertificateResponse {
+  id: string;
+  workOrderId: string;
+  workOrderCode: string;
+  serviceId: string;
+  serviceName: string;
+  warrantyMonths: number;
+  issuedAt: string;
+  expiresAt: string;
+  status: WarrantyStatus;
+  /** Biển số xe - chỉ có ở danh sách quản trị. */
+  licensePlate?: string | null;
+  /** Họ tên khách hàng - chỉ có ở danh sách quản trị. */
+  customerName?: string | null;
+  /** Số điện thoại khách hàng - chỉ có ở danh sách quản trị. */
+  customerPhone?: string | null;
+}
+
+/**
+ * Trang kết quả phiếu bảo hành.
+ *
+ * Không phải `PageResponse` của Spring Data - không có `hasNext`/`hasPrevious`.
+ */
+export interface WarrantyCertificatePageResponse {
+  items: WarrantyCertificateResponse[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 /** Khớp InvoicePageResponse.java - không có hasNext/hasPrevious. */

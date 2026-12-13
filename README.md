@@ -15,7 +15,7 @@ Nền tảng dịch vụ chăm sóc và sửa chữa ô tô thông minh, kết h
 | `staff-service` | Hồ sơ nhân viên và lịch làm việc | 8083 |
 | `inventory-service` | Catalog, kho và reservation | 8084 |
 | `booking-service` | Lịch hẹn | 8085 |
-| `work-order-service` | Work Order và tiến độ sửa chữa | 8086 (dev/debug) |
+| `work-order-service` | Work Order, tiến độ sửa chữa và phiếu bảo hành | 8086 (dev/debug) |
 | `damage-detection-service` | Nhận diện hư hỏng ngoại thất xe (YOLOv8s-seg ONNX) | 8001 |
 | `agent-service` | Trợ lý AI hội thoại ReAct (LangGraph + FastAPI) | 8002 |
 | `mysql` | Cơ sở dữ liệu quan hệ cho các services | 3306 |
@@ -23,6 +23,33 @@ Nền tảng dịch vụ chăm sóc và sửa chữa ô tô thông minh, kết h
 | `qdrant` | Vector database cho hybrid search tin tức / bảo dưỡng | 6333 |
 
 Backend dùng chung multi-stage `backend/Dockerfile`. Trong dev/debug, các business service publish host port; khi deploy production, bỏ toàn bộ port mapping trực tiếp của các business service và truy cập API qua API Gateway.
+
+---
+
+## Tính năng bảo hành
+
+Mỗi dịch vụ trong catalog khai báo hạn bảo hành (`services.warranty_months`, `0` = không bảo hành). Khi một Work Order hoàn thành, mỗi hạng mục dịch vụ đã hoàn tất có bảo hành sẽ tự động sinh **một phiếu bảo hành** trong cùng transaction:
+
+``` text
+Dịch vụ trong báo giá
+   ↓  (snapshot warranty_months từ inventory-service)
+Work Order hoàn thành → PENDING_PAYMENT
+   ↓  (sinh phiếu bảo hành trong cùng transaction)
+Phiếu bảo hành (warranty_certificates)
+```
+
+- Bảng `warranty_certificates` nằm trong DB `work_order_service` vì phiếu bảo hành là **con của Work Order** (giống `work_order_feedback`), nên có FK nội bộ tới `work_orders`.
+- Hạn bảo hành được **snapshot** vào dòng dịch vụ khi thêm vào báo giá → sửa hạn trong catalog sau này không ảnh hưởng các phiếu đã cấp.
+- Trạng thái `ACTIVE` / `EXPIRED` được tính lúc đọc từ `expires_at` (không có job quét đêm).
+
+API (qua Gateway, port 8000):
+
+| Method | Path | Authority | Mô tả |
+|---|---|---|---|
+| `GET` | `/api/warranty-certificates/me` | `WARRANTY_READ_SELF` | Phiếu bảo hành của khách đang đăng nhập |
+| `GET` | `/api/warranty-certificates` | `WARRANTY_READ` | Toàn bộ phiếu bảo hành của cửa hàng (quản trị) |
+
+Giao diện: khách xem tại `/warranty`, quản trị tại `/admin/warranties`.
 
 ---
 

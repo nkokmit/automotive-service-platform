@@ -75,7 +75,10 @@ export function mapService(dto: ServiceResponse): CatalogService {
     priceFrom: price,
     priceTo: price,
     image: SERVICE_IMAGE_FALLBACK,
-    warrantyMonths: 3,
+    // Hạn bảo hành lấy từ backend (`services.warranty_months`). Trước đây
+    // giá trị này bị hard-code 3 tháng cho MỌI dịch vụ vì backend chưa có
+    // cột - giờ 0 nghĩa là dịch vụ không bảo hành.
+    warrantyMonths: dto.warranty_months ?? 0,
     includes: [],
     requirements: [],
     // Backend `services` KHÔNG có cột cờ nổi bật / phổ biến (xem entity

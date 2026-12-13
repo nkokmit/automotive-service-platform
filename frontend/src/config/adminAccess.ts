@@ -96,6 +96,9 @@ export const NEWS_COMMENT_READ = "NEWS_COMMENT_READ";
 export const NEWS_COMMENT_CREATE = "NEWS_COMMENT_CREATE";
 export const NEWS_COMMENT_MODERATE = "NEWS_COMMENT_MODERATE";
 
+/** Phiếu bảo hành (danh sách quản trị - read-only). */
+export const WARRANTY_READ = "WARRANTY_READ";
+
 /**
  * Authority ma MOT man hinh can co - chi can MOT trong danh sach.
  *
@@ -148,6 +151,9 @@ export const ADMIN_ACCESS_RULES: AccessRule[] = [
 
   // ── Đánh giá sửa chữa ─────────────────────────────────────────────────────
   { path: "/admin/reviews", anyOf: [FEEDBACK_READ] },
+
+  // ── Phiếu bảo hành ────────────────────────────────────────────────────────
+  { path: "/admin/warranties", anyOf: [WARRANTY_READ] },
 
   // ── Kho & phu tung ─────────────────────────────────────────────────────────
   { path: "/admin/parts", anyOf: [INVENTORY_READ] },

@@ -45,6 +45,18 @@ public record ServiceRequest(
         @Digits(integer = 10, fraction = 2, message = "Giá công tối đa 10 chữ số nguyên và 2 chữ số thập phân")
         BigDecimal baseLaborPrice,
 
+        /**
+         * Số tháng bảo hành của dịch vụ. 0 = không bảo hành.
+         *
+         * <p>Tuỳ chọn: để trống khi tạo/sửa thì giữ 0 (không bảo hành) cho
+         * dịch vụ mới, và KHÔNG đụng giá trị đang có khi sửa mà không gửi
+         * trường này.
+         */
+        @Min(value = 0, message = "Số tháng bảo hành không được âm")
+        @JsonProperty("warranty_months")
+        @JsonAlias("warrantyMonths")
+        Integer warrantyMonths,
+
         Boolean isActive
 ) {
 }

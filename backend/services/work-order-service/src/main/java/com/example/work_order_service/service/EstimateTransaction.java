@@ -146,6 +146,9 @@ public class EstimateTransaction {
                 .requiredTechs(service.requiredTechs())
                 .unitPrice(unitPrice)
                 .totalPrice(unitPrice)
+                // Snapshot hạn bảo hành của dịch vụ để sinh phiếu bảo hành
+                // khi Work Order hoàn thành.
+                .warrantyMonths(service.warrantyMonthsOrZero())
                 .status(WorkOrderServiceStatus.PENDING)
                 .build());
 

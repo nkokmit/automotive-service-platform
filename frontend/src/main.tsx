@@ -32,6 +32,9 @@ import SearchPage from "./modules/search/SearchPage";
 import NewsList from "./modules/news/NewsList";
 import NewsDetail from "./modules/news/NewsDetail";
 
+// Warranty module (phiếu bảo hành - khách hàng)
+import WarrantyList from "./modules/warranty/WarrantyList";
+
 import { ErrorBoundary, NotFoundPage } from "./components/ErrorBoundary";
 import RequireAuth from "./components/RequireAuth";
 import RequireAdmin from "./components/RequireAdmin";
@@ -69,6 +72,7 @@ import AdminNews from "./modules/admin/AdminNews";
 import AdminNewsCategories from "./modules/admin/AdminNewsCategories";
 import AdminReviews from "./modules/admin/AdminReviews";
 import AdminReports from "./modules/admin/AdminReports";
+import AdminWarranties from "./modules/admin/AdminWarranties";
 
 // Đồng bộ phiên từ token lưu sẵn ở localStorage trước khi render.
 // Nếu token đã hết hạn, `client.ts` tự refresh; nếu refresh hỏng thì phiên bị xoá
@@ -116,6 +120,16 @@ hydrateUser().finally(() => {
               {/* ============ NEWS module (tin tức) ============ */}
               <Route path="news" element={<NewsList />} />
               <Route path="news/:slug" element={<NewsDetail />} />
+
+              {/* ============ WARRANTY module (phiếu bảo hành) ============ */}
+              <Route
+                path="warranty"
+                element={
+                  <RequireAuth>
+                    <WarrantyList />
+                  </RequireAuth>
+                }
+              />
 
               {/* ============ Trang tĩnh ============ */}
               <Route path="help" element={<HelpPage />} />
@@ -332,6 +346,14 @@ hydrateUser().finally(() => {
                 element={
                   <RequireAdmin>
                     <AdminReviews />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="warranties"
+                element={
+                  <RequireAdmin>
+                    <AdminWarranties />
                   </RequireAdmin>
                 }
               />

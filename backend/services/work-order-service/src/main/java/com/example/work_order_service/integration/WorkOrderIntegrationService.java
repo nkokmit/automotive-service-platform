@@ -100,7 +100,7 @@ public class WorkOrderIntegrationService {
                 .toList();
         InternalServiceCatalogContract service = new InternalServiceCatalogContract(
                 quote.serviceId(), quote.serviceName(), quote.durationMinutes(), quote.requiredTechs(),
-                quote.unitPrice(), quote.isActive());
+                quote.unitPrice(), quote.warrantyMonths(), quote.isActive());
         return new ServiceEstimateCatalog(service, quote.unitPrice(), includeBom ? bom : List.of());
     }
 
