@@ -9,6 +9,7 @@
  *  - `CUSTOMER_BOOKING_RESCHEDULE` cho PATCH /api/bookings/{id}/reschedule
  */
 import client from "../client";
+import { submitBooking } from "../bookingSubmission";
 import type {
   AvailabilitySlotResponse,
   BookingCancelRequest,
@@ -61,11 +62,9 @@ export const bookingApi = {
   /** Tạo lịch hẹn cho khách hàng đang đăng nhập. */
   createBooking: async (
     payload: BookingCreateRequest,
+    idempotencyKey?: string,
   ): Promise<BookingResponse> => {
-    return client.request<BookingResponse>("/api/bookings", {
-      method: "POST",
-      body: payload,
-    });
+    return submitBooking(payload, idempotencyKey);
   },
 
   /** Danh sách lịch hẹn của chính khách hàng đang đăng nhập. */

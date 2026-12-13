@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 
 import java.time.Instant;
 import java.util.List;
@@ -13,6 +14,10 @@ public record BookingCreateRequest(
         @NotNull Instant startAt,
         @NotEmpty List<@NotNull UUID> serviceIds,
         @NotBlank @Size(max = 20) String licensePlate,
-        @Size(max = 1000) String customerNote
+        @Size(max = 1000) String customerNote,
+        @Pattern(regexp = "[A-Za-z0-9_-]{1,128}", message = "Khóa idempotency không hợp lệ") String idempotencyKey
 ) {
+    public BookingCreateRequest(Instant startAt, List<UUID> serviceIds, String licensePlate, String customerNote) {
+        this(startAt, serviceIds, licensePlate, customerNote, null);
+    }
 }

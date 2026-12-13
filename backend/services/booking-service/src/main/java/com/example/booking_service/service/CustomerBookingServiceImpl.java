@@ -30,13 +30,19 @@ public class CustomerBookingServiceImpl implements CustomerBookingService {
 
     @Override
     public BookingResponse create(BookingCreateRequest request, Jwt jwt) {
+        CurrentCustomerIdentity identity = identityResolver.resolve(jwt);
+        if (request.idempotencyKey() != null) {
+            var replay = transactionService.findCreationReplay(identity.customerId(), request);
+            if (replay.isPresent()) {
+                return replay.get();
+            }
+        }
         if (request.startAt() == null || !request.startAt().isAfter(Instant.now())) {
             throw new ApiException(ErrorCode.INVALID_BOOKING_TIME,
                     "Thời điểm bắt đầu phải nằm trong tương lai");
         }
         ServiceSelectionValidator.validateUnique(request.serviceIds());
 
-        CurrentCustomerIdentity identity = identityResolver.resolve(jwt);
         List<ServiceSlot> serviceSlots = capacityCheckService.resolveServiceSlots(request.serviceIds());
         List<DemandInterval> demand = SequentialDemandBuilder.build(request.startAt(), serviceSlots);
         Instant endAt = demand.get(demand.size() - 1).end();

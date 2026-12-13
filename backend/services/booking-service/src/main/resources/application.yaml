@@ -5,6 +5,10 @@ app:
   api-gateway-url: ${API_GATEWAY_URL:http://localhost:8000}
   schedule-zone-id: ${SCHEDULE_ZONE_ID:Asia/Ho_Chi_Minh}
   booking:
+    protection:
+      max-active: ${BOOKING_MAX_ACTIVE:3}
+      max-creations: ${BOOKING_MAX_CREATIONS:5}
+      window-seconds: ${BOOKING_CREATION_WINDOW_SECONDS:600}
     availability:
       slot-interval-minutes: ${BOOKING_SLOT_INTERVAL_MINUTES:30}
       max-days: ${BOOKING_AVAILABILITY_MAX_DAYS:14}

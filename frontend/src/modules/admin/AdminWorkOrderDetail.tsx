@@ -206,6 +206,10 @@ export default function AdminWorkOrderDetail({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showCreateEstimate, setShowCreateEstimate] = useState(false);
+  const [newEstimateNote, setNewEstimateNote] = useState("");
+  // Giữ bản đang nhập khi tải lại phiếu sau khi thêm/gỡ hạng mục hoặc đổi tab báo giá.
+  const [estimateNoteDrafts, setEstimateNoteDrafts] = useState<Record<string, string>>({});
 
   /** Estimate đang mở chi tiết. */
   const [activeEstimateId, setActiveEstimateId] = useState<string | null>(null);
@@ -682,33 +686,7 @@ export default function AdminWorkOrderDetail({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => {
-                const type: EstimateType =
-                  order.status === "DIAGNOSING" ? "INITIAL" : "SUPPLEMENTARY";
-                // Tạo xong nhảy thẳng sang báo giá vừa tạo để tư vấn viên
-                // thêm hạng mục ngay, không phải bấm thêm 1 lần nữa.
-                void (async () => {
-                  setBusy(true);
-                  try {
-                    const created = await estimateApi.createEstimate(order.id, {
-                      type,
-                    });
-                    t.success(`Đã tạo ${ESTIMATE_TYPE_LABEL[type].toLowerCase()}`);
-                    await load();
-                    setActiveEstimateId(created.id);
-                    await loadEstimate(created.id);
-                    onChanged?.();
-                  } catch (err) {
-                    t.error(
-                      err instanceof Error
-                        ? err.message
-                        : "Không tạo được báo giá",
-                    );
-                  } finally {
-                    setBusy(false);
-                  }
-                })();
-              }}
+              onClick={() => setShowCreateEstimate((value) => !value)}
             >
               <IconPlus size={14} />
               {order.status === "DIAGNOSING"
@@ -738,6 +716,63 @@ export default function AdminWorkOrderDetail({
             </Button>
           )}
         </div>
+
+        {canCreateEstimate && showCreateEstimate && (
+          <form
+            className="rounded-xl border border-ink/10 p-4 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const type: EstimateType =
+                order.status === "DIAGNOSING" ? "INITIAL" : "SUPPLEMENTARY";
+              void (async () => {
+                setBusy(true);
+                try {
+                  const created = await estimateApi.createEstimate(order.id, {
+                    type,
+                    note: newEstimateNote.trim() || null,
+                  });
+                  setShowCreateEstimate(false);
+                  setNewEstimateNote("");
+                  t.success(`Đã tạo ${ESTIMATE_TYPE_LABEL[type].toLowerCase()}`);
+                  await load();
+                  setActiveEstimateId(created.id);
+                  await loadEstimate(created.id);
+                  onChanged?.();
+                } catch (err) {
+                  t.error(err instanceof Error ? err.message : "Không tạo được báo giá");
+                } finally {
+                  setBusy(false);
+                }
+              })();
+            }}
+          >
+            <label htmlFor="new-estimate-note" className="block text-sm font-semibold">
+              Ghi chú cho khách hàng · Lý do đề xuất dịch vụ
+            </label>
+            <textarea
+              id="new-estimate-note"
+              rows={4}
+              maxLength={5000}
+              value={newEstimateNote}
+              onChange={(event) => setNewEstimateNote(event.target.value)}
+              disabled={busy}
+              placeholder="Ví dụ: Má phanh trước đã mòn, cần thay để đảm bảo an toàn. Dầu động cơ đã đến hạn nên đề xuất thay dầu."
+              className="w-full rounded-lg border border-ink/20 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <p className="text-xs text-ink-muted">
+              Khách hàng sẽ đọc ghi chú này khi xem và duyệt báo giá. Không bắt buộc · {newEstimateNote.length}/5000 ký tự.
+            </p>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={busy}>
+                {busy ? "Đang tạo..." : "Tạo báo giá"}
+              </Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setShowCreateEstimate(false)}>
+                Hủy
+              </Button>
+            </div>
+          </form>
+        )}
 
         {!can("WORK_ORDER_CREATE") && (
           <AuthorityHint message="Bạn không có quyền tạo phiếu sửa chữa (WORK_ORDER_CREATE)." />
@@ -779,8 +814,13 @@ export default function AdminWorkOrderDetail({
 
           {activeEstimateId && (
             <EstimatePanel
-              estimate={estimate}
+              estimate={estimate?.id === activeEstimateId ? estimate : null}
               loading={estimateLoading}
+              noteDraft={estimateNoteDrafts[activeEstimateId]}
+              onNoteChange={(value) => setEstimateNoteDrafts((current) => ({
+                ...current,
+                [activeEstimateId]: value,
+              }))}
               workOrder={order}
               polling={polling}
               onChanged={async () => {
@@ -848,6 +888,8 @@ export default function AdminWorkOrderDetail({
 function EstimatePanel({
   estimate,
   loading,
+  noteDraft,
+  onNoteChange,
   workOrder,
   polling,
   onChanged,
@@ -855,6 +897,8 @@ function EstimatePanel({
 }: {
   estimate: EstimateResponse | null;
   loading: boolean;
+  noteDraft: string | undefined;
+  onNoteChange: (value: string) => void;
   workOrder: WorkOrderResponse;
   polling?: boolean;
   onChanged: () => Promise<void>;
@@ -877,6 +921,8 @@ function EstimatePanel({
   }
 
   const editable = estimate.status === "DRAFT";
+  const note = noteDraft ?? estimate.note ?? "";
+  const noteChanged = note.trim() !== (estimate.note ?? "");
   /**
    * Số tiền thực sự vào hóa đơn: dịch vụ đã hoàn thành + phụ tùng đã xuất kho.
    *
@@ -1003,6 +1049,47 @@ function EstimatePanel({
           <strong className="text-ink">{fmtMoney(estimate.totalPartsAmount)}</strong>
         </span>
       </div>
+
+      {/* Ghi chú giải thích cho khách, chỉ sửa khi báo giá còn nháp. */}
+      <section className="p-4 border-b border-ink/8 space-y-2">
+        <label htmlFor={`estimate-note-${estimate.id}`} className="block text-sm font-semibold">
+          Ghi chú cho khách hàng · Lý do đề xuất dịch vụ
+        </label>
+        {editable && can("ESTIMATE_UPDATE") ? (
+          <>
+            <textarea
+              id={`estimate-note-${estimate.id}`}
+              rows={4}
+              maxLength={5000}
+              value={note}
+              onChange={(event) => onNoteChange(event.target.value)}
+              disabled={busy}
+              placeholder="Giải thích tình trạng xe và lý do cần thực hiện từng dịch vụ trong báo giá..."
+              className="w-full rounded-lg border border-ink/20 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-ink-muted">
+                Hiển thị cho khách khi duyệt báo giá · {note.length}/5000 ký tự.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !noteChanged}
+                onClick={() => void act(
+                  () => estimateApi.updateNote(estimate.id, note.trim() || null),
+                  "Đã lưu ghi chú báo giá",
+                )}
+              >
+                Lưu ghi chú
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-ink-light whitespace-pre-wrap break-words">
+            {estimate.note || "Chưa có ghi chú."}
+          </p>
+        )}
+      </section>
 
       {/* Service lines */}
       <div className="p-3">
@@ -1208,7 +1295,13 @@ function EstimatePanel({
             disabled={busy}
             onClick={() =>
               void act(
-                () => estimateApi.submit(estimate.id),
+                async () => {
+                  // Không làm mất phần ghi chú vừa nhập nếu bấm gửi duyệt ngay.
+                  if (noteChanged && can("ESTIMATE_UPDATE")) {
+                    await estimateApi.updateNote(estimate.id, note.trim() || null);
+                  }
+                  return estimateApi.submit(estimate.id);
+                },
                 "Đã gửi báo giá để khách duyệt",
               )
             }

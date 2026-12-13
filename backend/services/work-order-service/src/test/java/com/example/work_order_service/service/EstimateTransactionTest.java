@@ -50,6 +50,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -155,6 +156,103 @@ class EstimateTransactionTest {
                 .thenAnswer(invocation -> List.copyOf(partLines));
         lenient().when(estimateRepository.save(any(Estimate.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void createsBothEstimateTypesWithCustomerVisibleNote() {
+        String note = "Má phanh đã mòn.\nĐề xuất thay để đảm bảo an toàn.";
+        for (EstimateType type : EstimateType.values()) {
+            estimate.getWorkOrder().setStatus(type == EstimateType.INITIAL
+                    ? WorkOrderStatus.DIAGNOSING : WorkOrderStatus.IN_PROGRESS);
+            when(estimateRepository.save(any(Estimate.class))).thenAnswer(invocation -> {
+                Estimate saved = invocation.getArgument(0);
+                saved.setId(ESTIMATE_ID);
+                return saved;
+            });
+
+            var result = transaction.create(estimate.getWorkOrder().getId(),
+                    new CreateEstimateRequest(type, "  " + note + "  "), UUID.randomUUID());
+
+            assertEquals(note, result.note());
+            assertEquals(type, result.type());
+        }
+    }
+
+    @Test
+    void createsEstimateWithoutNoteForExistingClients() {
+        estimate.getWorkOrder().setStatus(WorkOrderStatus.DIAGNOSING);
+        when(estimateRepository.save(any(Estimate.class))).thenAnswer(invocation -> {
+            Estimate saved = invocation.getArgument(0);
+            saved.setId(ESTIMATE_ID);
+            return saved;
+        });
+
+        var result = transaction.create(estimate.getWorkOrder().getId(),
+                new CreateEstimateRequest(EstimateType.INITIAL), UUID.randomUUID());
+
+        assertNull(result.note());
+    }
+
+    @Test
+    void updatesDraftNoteAndReturnsItInEstimateDetails() {
+        String note = "Dầu đã đến hạn.\nCần thay dầu động cơ.";
+
+        var result = transaction.updateNote(ESTIMATE_ID, "  " + note + "  ");
+
+        assertEquals(note, estimate.getNote());
+        assertEquals(note, result.note());
+        verify(estimateRepository).save(estimate);
+        when(estimateRepository.findById(ESTIMATE_ID)).thenReturn(Optional.of(estimate));
+        assertEquals(note, transaction.get(ESTIMATE_ID).note());
+    }
+
+    @Test
+    void clearsDraftNoteWithBlankOrNullInput() {
+        estimate.setNote("Ghi chú cũ");
+        assertNull(transaction.updateNote(ESTIMATE_ID, " \n\t ").note());
+        assertNull(estimate.getNote());
+        estimate.setNote("Ghi chú mới");
+        assertNull(transaction.updateNote(ESTIMATE_ID, null).note());
+        assertNull(estimate.getNote());
+    }
+
+    @Test
+    void refusesNoteChangesAfterDraftWithoutChangingSavedNote() {
+        estimate.setNote("Nội dung khách đã nhận");
+        for (EstimateStatus status : EstimateStatus.values()) {
+            if (status == EstimateStatus.DRAFT) continue;
+            estimate.setStatus(status);
+
+            ApiException error = assertThrows(ApiException.class,
+                    () -> transaction.updateNote(ESTIMATE_ID, "Nội dung khác"));
+
+            assertEquals(ErrorCode.ESTIMATE_NOT_EDITABLE, error.getErrorCode());
+            assertEquals("Nội dung khách đã nhận", estimate.getNote());
+        }
+        verify(estimateRepository, never()).save(any());
+    }
+
+    @Test
+    void refusesNoteUpdateForMissingEstimate() {
+        UUID missingId = UUID.randomUUID();
+        when(estimateRepository.findByIdForUpdate(missingId)).thenReturn(Optional.empty());
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> transaction.updateNote(missingId, "Ghi chú"));
+
+        assertEquals(ErrorCode.ESTIMATE_NOT_FOUND, error.getErrorCode());
+        verify(estimateRepository, never()).save(any());
+    }
+
+    @Test
+    void submissionPreservesCustomerVisibleNote() {
+        estimate.getWorkOrder().setStatus(WorkOrderStatus.DIAGNOSING);
+        transaction.updateNote(ESTIMATE_ID, "Động cơ có cặn bẩn, cần thay dầu.");
+
+        var result = transaction.submit(ESTIMATE_ID, UUID.randomUUID());
+
+        assertEquals(EstimateStatus.PENDING_APPROVAL, result.status());
+        assertEquals("Động cơ có cặn bẩn, cần thay dầu.", result.note());
     }
 
     @Test

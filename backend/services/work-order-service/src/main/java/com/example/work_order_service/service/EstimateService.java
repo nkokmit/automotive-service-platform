@@ -19,6 +19,8 @@ public interface EstimateService {
 
     EstimateResponse get(UUID estimateId);
 
+    EstimateResponse updateNote(UUID estimateId, String note);
+
     List<EstimateSummaryResponse> listCustomerPending(Jwt jwt);
 
     EstimateResponse getCustomerEstimate(UUID estimateId, Jwt jwt);

@@ -14,6 +14,8 @@ import java.util.UUID;
 /** Các thao tác ghi/đọc DB của booking, mỗi phương thức là một transaction ngắn không gọi dịch vụ ngoài. */
 public interface BookingTransactionService {
 
+    java.util.Optional<BookingResponse> findCreationReplay(UUID customerId, BookingCreateRequest request);
+
     BookingResponse create(
             BookingCreateRequest request,
             UUID customerId,

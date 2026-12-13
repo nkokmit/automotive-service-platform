@@ -1008,6 +1008,8 @@ export interface EstimateResponse {
   workOrderId: string;
   type: EstimateType;
   status: EstimateStatus;
+  /** Lý do đề xuất các hạng mục, hiển thị cho khách hàng. */
+  note: string | null;
   totalLaborAmount: number;
   totalPartsAmount: number;
   totalAmount: number;
@@ -1072,6 +1074,8 @@ export interface CreateWorkOrderRequest {
 /** Khớp CreateEstimateRequest.java */
 export interface CreateEstimateRequest {
   type: EstimateType;
+  /** Ghi chú giải thích báo giá, tối đa 5000 ký tự. */
+  note?: string | null;
 }
 
 /** Khớp AddServiceToEstimateRequest.java */

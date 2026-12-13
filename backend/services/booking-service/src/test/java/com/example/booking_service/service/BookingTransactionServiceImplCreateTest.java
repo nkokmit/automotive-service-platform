@@ -55,6 +55,8 @@ class BookingTransactionServiceImplCreateTest {
     private BookingStatusHistoryService bookingStatusHistoryService;
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
+    @Mock
+    private BookingProtectionService protectionService;
 
     private BookingTransactionServiceImpl service;
     private BookingCreateRequest request;
@@ -65,7 +67,7 @@ class BookingTransactionServiceImplCreateTest {
     void setUp() {
         service = new BookingTransactionServiceImpl(
                 bookingRepository, bookingServiceRepository, capacityCheckService, bookingStatusHistoryService,
-                applicationEventPublisher, java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+                applicationEventPublisher, java.time.ZoneId.of("Asia/Ho_Chi_Minh"), protectionService);
         request = new BookingCreateRequest(START, List.of(SERVICE_ID), "  51A-12345 ", "  note  ");
         serviceSlots = List.of(new ServiceSlot(SERVICE_ID, "Oil change", 30, 1));
         supply = List.of(new SupplyInterval(UUID.randomUUID(), START, END));
