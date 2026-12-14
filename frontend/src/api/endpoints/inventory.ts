@@ -31,6 +31,8 @@ import type {
   ServiceVehiclePricingResponse,
   StockAvailabilityResponse,
   SupplierResponse,
+  SymptomResponse,
+  SymptomSuggestedServiceResponse,
 } from "../types";
 
 /** Payload tạo/sửa dịch vụ - khớp `ServiceRequest.java`. */
@@ -244,6 +246,41 @@ export const inventoryApi = {
     if (vehicle.brand != null) params.set("brand", vehicle.brand);
     if (vehicle.model != null) params.set("model", vehicle.model);
     return client.request<ServiceQuoteResponse>(`/api/services/${serviceId}/quote?${params}`);
+  },
+
+  /** Danh sách triệu chứng phổ biến (công khai). */
+  listSymptoms: async (keyword?: string): Promise<SymptomResponse[]> => {
+    const params = new URLSearchParams();
+    if (keyword && keyword.trim()) params.set("keyword", keyword.trim());
+    const qs = params.toString();
+    return client.request<SymptomResponse[]>(
+      qs ? `/api/symptoms?${qs}` : "/api/symptoms",
+    );
+  },
+
+  /** Đề xuất dịch vụ tham khảo (tùy chọn) theo triệu chứng và hãng/dòng xe. */
+  suggestServicesBySymptoms: async (params: {
+    symptomIds?: string[];
+    keyword?: string | null;
+    brand?: string | null;
+    model?: string | null;
+  }): Promise<SymptomSuggestedServiceResponse[]> => {
+    const qs = new URLSearchParams();
+    for (const id of params.symptomIds ?? []) {
+      if (id) qs.append("symptomIds", id);
+    }
+    if (params.keyword && params.keyword.trim()) {
+      qs.set("keyword", params.keyword.trim());
+    }
+    if (params.brand && params.brand.trim()) {
+      qs.set("brand", params.brand.trim());
+    }
+    if (params.model && params.model.trim()) {
+      qs.set("model", params.model.trim());
+    }
+    return client.request<SymptomSuggestedServiceResponse[]>(
+      `/api/symptoms/suggest-services?${qs.toString()}`,
+    );
   },
 
   /** Định mức phụ tùng đi kèm dịch vụ (BOM). */

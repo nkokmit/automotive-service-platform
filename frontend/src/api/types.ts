@@ -369,6 +369,30 @@ export interface ServiceVehiclePricingResponse {
   updatedAt: string;
 }
 
+/** Khớp SymptomResponse.java - danh mục triệu chứng xe. */
+export interface SymptomResponse {
+  id: string;
+  code: string;
+  name: string;
+  keywords: string | null;
+}
+
+/** Khớp SymptomSuggestedServiceResponse.java - dịch vụ gợi ý tham khảo theo triệu chứng. */
+export interface SymptomSuggestedServiceResponse {
+  serviceId: string;
+  serviceCode: string;
+  serviceName: string;
+  categoryName: string;
+  suggestionType: "RECOMMENDED" | "OPTIONAL" | string;
+  priority: number;
+  reason: string | null;
+  matchedSymptomCode: string;
+  matchedSymptomName: string;
+  unitPrice: number;
+  durationMinutes: number;
+  pricingSource: "EXACT" | "BRAND" | "BASE" | string;
+}
+
 export interface ServiceQuotePartResponse {
   partId: string;
   partSku: string;
@@ -543,10 +567,14 @@ export interface BookingResponse {
   customerId: string;
   vehicleId: string | null;
   licensePlateSnapshot: string;
+  vehicleBrandSnapshot?: string | null;
+  vehicleModelSnapshot?: string | null;
   startAt: string;
   endAt: string;
   status: BookingStatus;
   customerNote: string | null;
+  symptomSummary?: string | null;
+  damageImageUrl?: string | null;
   services: BookingServiceResponse[];
   createdAt: string;
   updatedAt: string;
@@ -565,6 +593,10 @@ export interface BookingCreateRequest {
   serviceIds: string[];
   licensePlate: string;
   customerNote?: string;
+  vehicleBrand?: string;
+  vehicleModel?: string;
+  symptomSummary?: string;
+  damageImageUrl?: string;
 }
 
 /** Khớp BookingRescheduleRequest.java. */
@@ -783,6 +815,8 @@ export interface WorkOrderResponse {
   bookingId: string | null;
   customerId: string | null;
   vehicleId: string | null;
+  vehicleBrandSnapshot?: string | null;
+  vehicleModelSnapshot?: string | null;
   customer: WorkOrderCustomerSummary | null;
   vehicle: WorkOrderVehicleSummary | null;
   advisorId: string | null;
@@ -791,6 +825,7 @@ export interface WorkOrderResponse {
   odometerOut: number | null;
   vehicleCondition: string | null;
   customerNote: string | null;
+  damageImageUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Snapshot booking lúc tạo Work Order - có thể null với dữ liệu cũ. */
@@ -803,11 +838,15 @@ export interface WorkOrderResponse {
 export interface WorkOrderBookingSummary {
   id: string;
   licensePlateSnapshot: string | null;
+  vehicleBrandSnapshot?: string | null;
+  vehicleModelSnapshot?: string | null;
   startAt: string;
   endAt: string;
   status: string;
   source: string;
   customerNote: string | null;
+  symptomSummary?: string | null;
+  damageImageUrl?: string | null;
   services: WorkOrderBookingServiceSummary[];
 }
 
@@ -1536,12 +1575,16 @@ export interface StaffBookingResponse {
   vehicleId: string | null;
   workOrderId: string | null;
   licensePlateSnapshot: string;
+  vehicleBrandSnapshot?: string | null;
+  vehicleModelSnapshot?: string | null;
   startAt: string;
   endAt: string;
   status: BookingStatus;
   source: BookingSource;
   createdBy: string | null;
   customerNote: string | null;
+  symptomSummary?: string | null;
+  damageImageUrl?: string | null;
   services: BookingServiceResponse[];
   createdAt: string;
   updatedAt: string;

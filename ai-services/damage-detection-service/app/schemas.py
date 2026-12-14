@@ -56,6 +56,14 @@ class DamageRegion(BaseModel):
 class DetectionResponse(BaseModel):
     """Detection result with all damage regions, total area (%, px, cm²), vehicle-aware cost, and annotated image."""
     success: bool
+    validation_status: str = Field(
+        "OK",
+        description="OK | NO_DAMAGE | NOT_A_VEHICLE | INVALID_IMAGE",
+    )
+    validation_message: str = Field(
+        "",
+        description="Human-readable Vietnamese validation or empty-detection guidance",
+    )
     num_detections: int
     damages: list[DamageRegion]
     overall_severity: str  # none | low | medium | high | critical

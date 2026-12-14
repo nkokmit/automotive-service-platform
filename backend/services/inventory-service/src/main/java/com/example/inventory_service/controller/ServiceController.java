@@ -131,9 +131,10 @@ public class ServiceController {
     }
 
     @GetMapping("/{serviceId}/quote")
-    @PreAuthorize("hasAuthority('SERVICE_READ')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Báo giá dịch vụ theo dòng xe",
-            description = "Tra giá, thời lượng và BOM theo ưu tiên cấu hình xe; trả kèm tồn kho khả dụng.")
+            description = "Tra giá, thời lượng và BOM theo ưu tiên cấu hình xe; trả kèm tồn kho khả dụng. "
+                    + "Công khai để khách xem báo giá tham khảo theo dòng xe trước khi đặt lịch.")
     public ApiResponse<ServiceQuoteResponse> getQuote(
             @PathVariable UUID serviceId,
             @RequestParam(required = false) String brand,
@@ -142,7 +143,7 @@ public class ServiceController {
     }
 
     @GetMapping("/{serviceId}/pricings")
-    @PreAuthorize("hasAuthority('SERVICE_READ')")
+    @PreAuthorize("permitAll()")
     @Operation(summary = "Danh sách cấu hình giá theo xe")
     public ApiResponse<List<ServiceVehiclePricingResponse>> getVehiclePricings(@PathVariable UUID serviceId) {
         return ApiResponse.success(serviceCatalogService.getVehiclePricings(serviceId));

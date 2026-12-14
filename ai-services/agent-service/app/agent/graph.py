@@ -30,6 +30,7 @@ from app.tools import (
     make_damage_analysis_tool,
     make_news_tools,
     make_search_used_cars_tool,
+    make_symptom_suggestion_tool,
 )
 
 
@@ -58,6 +59,7 @@ def build_agent_graph(
     )
     search_cars = make_search_used_cars_tool(db_session_factory)
     lookup_vehicle_tool, record_history_tool = make_customer_vehicle_tools(db_session_factory)
+    suggest_symptom_tool = make_symptom_suggestion_tool(http_client)
     (
         list_services_tool,
         check_slots_tool,
@@ -84,6 +86,7 @@ def build_agent_graph(
             search_cars,
             lookup_vehicle_tool,
             record_history_tool,
+            suggest_symptom_tool,
         ],
         llm=advisor_llm,
     )
@@ -98,6 +101,7 @@ def build_agent_graph(
         system_prompt=BOOKING_SYSTEM_PROMPT,
         tools=[
             list_services_tool,
+            suggest_symptom_tool,
             check_slots_tool,
             create_booking_tool,
             get_my_bookings_tool,

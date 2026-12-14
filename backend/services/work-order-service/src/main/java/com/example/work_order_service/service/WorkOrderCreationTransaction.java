@@ -27,14 +27,23 @@ public class WorkOrderCreationTransaction {
             BookingContract booking,
             UUID advisorId
     ) {
+        String effectiveCondition = (request.vehicleCondition() != null && !request.vehicleCondition().isBlank())
+                ? request.vehicleCondition()
+                : booking.symptomSummary();
+        String effectiveNote = (request.customerNote() != null && !request.customerNote().isBlank())
+                ? request.customerNote()
+                : booking.customerNote();
         return create(
                 booking.id(),
                 booking.customerId(),
                 booking.vehicleId(),
+                booking.vehicleBrandSnapshot(),
+                booking.vehicleModelSnapshot(),
                 advisorId,
                 request.odometerIn(),
-                request.vehicleCondition(),
-                request.customerNote());
+                effectiveCondition,
+                effectiveNote,
+                booking.damageImageUrl());
     }
 
     @Transactional
@@ -47,28 +56,34 @@ public class WorkOrderCreationTransaction {
             String vehicleCondition,
             String customerNote
     ) {
-        return create(bookingId, customerId, vehicleId, advisorId, odometerIn, vehicleCondition, customerNote);
+        return create(bookingId, customerId, vehicleId, null, null, advisorId, odometerIn, vehicleCondition, customerNote, null);
     }
 
     private WorkOrder create(
             UUID bookingId,
             UUID customerId,
             UUID vehicleId,
+            String vehicleBrandSnapshot,
+            String vehicleModelSnapshot,
             UUID advisorId,
             Integer odometerIn,
             String vehicleCondition,
-            String customerNote
+            String customerNote,
+            String damageImageUrl
     ) {
         WorkOrder workOrder = WorkOrder.builder()
                 .code(codeGenerator.nextWorkOrderCode())
                 .bookingId(bookingId)
                 .customerId(customerId)
                 .vehicleId(vehicleId)
+                .vehicleBrandSnapshot(vehicleBrandSnapshot)
+                .vehicleModelSnapshot(vehicleModelSnapshot)
                 .advisorId(advisorId)
                 .status(WorkOrderStatus.CREATED)
                 .odometerIn(odometerIn)
                 .vehicleCondition(vehicleCondition)
                 .customerNote(customerNote)
+                .damageImageUrl(damageImageUrl)
                 .build();
         workOrderRepository.saveAndFlush(workOrder);
         historyRepository.save(WorkOrderStatusHistory.builder()

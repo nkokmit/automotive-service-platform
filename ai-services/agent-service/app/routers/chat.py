@@ -1,5 +1,6 @@
 """Chat router – POST /chat with image damage area (cm², %, px), vehicle-aware pricing & streaming."""
 from __future__ import annotations
+import asyncio
 import logging
 import uuid
 from typing import Any, AsyncIterator
@@ -13,8 +14,11 @@ from app.agent.graph import build_agent_graph
 from app.dependencies import get_qdrant, get_http_client, get_checkpointer
 from app.config import get_settings
 from app.tools.damage_analysis import (
+    VehicleImageValidation,
     execute_damage_detection,
     extract_vehicle_brand_from_text,
+    merge_multi_image_damage_reports,
+    validate_vehicle_image,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,6 +53,8 @@ class ChatRequest(BaseModel):
     auth_token: str | None = None
     image_url: str | None = None
     image_base64: str | None = None
+    images_base64: list[str] | None = None
+    image_urls: list[str] | None = None
     vehicle_brand: str | None = None
     vehicle_segment: str | None = None
     stream: bool = False
@@ -70,6 +76,20 @@ class ChatResponse(BaseModel):
     sources: list[ChatSource] = []
 
 
+class ValidateImageRequest(BaseModel):
+    image_url: str | None = None
+    image_base64: str | None = None
+
+
+@router.post("/validate-vehicle-image", response_model=VehicleImageValidation)
+async def validate_vehicle_image_endpoint(req: ValidateImageRequest):
+    """Validate whether an uploaded image actually depicts an automobile/vehicle part."""
+    return await validate_vehicle_image(
+        image_url=req.image_url,
+        image_base64=req.image_base64,
+    )
+
+
 @router.post("/chat", response_model=ChatResponse)
 async def chat(
     req: ChatRequest,
@@ -81,7 +101,19 @@ async def chat(
     """Send a message (and optional vehicle image + vehicle brand/segment) to the automotive AI agent."""
     from app.dependencies import _session_factory  # noqa: PLC0415
 
-    has_image = bool(req.image_base64 or req.image_url)
+    # Chuẩn hóa danh sách ảnh (hỗ trợ cả 1 ảnh cũ lẫn nhiều ảnh mới, tối đa 5 ảnh)
+    attached_images: list[tuple[str | None, str | None]] = []
+    for b64 in (req.images_base64 or []):
+        if b64 and b64.strip():
+            attached_images.append((None, b64))
+    for url in (req.image_urls or []):
+        if url and url.strip():
+            attached_images.append((url, None))
+    if not attached_images and (req.image_base64 or req.image_url):
+        attached_images.append((req.image_url, req.image_base64))
+    attached_images = attached_images[:5]
+
+    has_image = len(attached_images) > 0
     clean_msg = (req.message or "").strip()
     if not clean_msg and not has_image:
         raise HTTPException(
@@ -101,50 +133,144 @@ async def chat(
         else None
     )
 
+    effective_auth_token = (req.auth_token or authorization or "").strip() or None
     damage_capture: dict[str, Any] = {}
 
-    # Pre-execute segmentation & vehicle-aware cost estimation when an image is attached
+    # Pre-execute vehicle validation + YOLOv8 segmentation in parallel for 1 or multiple attached images
     if has_image:
         try:
-            formatted_text, report_data = await execute_damage_detection(
-                http_client,
-                image_url=req.image_url,
-                image_base64=req.image_base64,
-                vehicle_brand=effective_brand,
-                vehicle_segment=effective_segment,
+            is_multi = len(attached_images) > 1
+
+            async def _process_one(idx: int, img_url: str | None, img_b64: str | None):
+                val_task = validate_vehicle_image(image_url=img_url, image_base64=img_b64)
+                det_task = execute_damage_detection(
+                    http_client,
+                    image_url=img_url,
+                    image_base64=img_b64,
+                    vehicle_brand=effective_brand,
+                    vehicle_segment=effective_segment,
+                    auth_token=effective_auth_token,
+                    skip_db_enrichment=is_multi,
+                )
+                val_res, (fmt_txt, rep_data) = await asyncio.gather(val_task, det_task)
+                return idx, val_res, fmt_txt, rep_data
+
+            per_results = await asyncio.gather(
+                *[_process_one(i + 1, u, b) for i, (u, b) in enumerate(attached_images)]
             )
-            if report_data is not None:
-                damage_capture["report"] = report_data
-                damage_capture["formatted_text"] = formatted_text
-                user_text += (
-                    "\n\n[KẾT QUẢ PHÂN TÍCH ẢNH XE TỪ HỆ THỐNG YOLOv8-SEG (ĐÃ CHẠY THÀNH CÔNG)]:\n"
-                    f"{formatted_text}\n"
-                    "[Hãy dựa trực tiếp vào số liệu diện tích bị hư hỏng (cm², %, px), dòng xe & hệ số giá, "
-                    "chiết khấu combo (nếu có), phương án khắc phục và bảng giá tiền sửa chữa tương ứng ở trên "
-                    "để trình bày câu trả lời tư vấn chi tiết cho khách hàng. Không cần gọi lại công cụ analyze_vehicle_damage.]"
+
+            valid_reports: list[tuple[int, dict[str, Any]]] = []
+            rejected_notes: list[str] = []
+            any_unclear_zero = False
+            single_formatted_text = ""
+
+            for idx, val_res, fmt_txt, rep_data in per_results:
+                if rep_data is not None and rep_data.get("validation_status") == "INVALID_IMAGE":
+                    rejected_notes.append(
+                        f"- **Ảnh #{idx}**: Không hợp lệ ({rep_data.get('validation_message') or 'không thể giải mã'})."
+                    )
+                    continue
+                if not val_res.is_vehicle:
+                    subject = val_res.detected_subject or "đối tượng không phải ô tô"
+                    rejected_notes.append(
+                        f"- **Ảnh #{idx}**: Không phải ảnh xe ô tô (nhận diện là **{subject}**)."
+                    )
+                    continue
+                if rep_data is not None:
+                    valid_reports.append((idx, rep_data))
+                    single_formatted_text = fmt_txt
+                    if not val_res.is_clear_enough and rep_data.get("num_detections", 0) == 0:
+                        any_unclear_zero = True
+
+            if not valid_reports:
+                if len(attached_images) == 1:
+                    first_idx, first_val, _, first_rep = per_results[0]
+                    if first_rep is not None and first_rep.get("validation_status") == "INVALID_IMAGE":
+                        return ChatResponse(
+                            session_id=req.session_id,
+                            response=(
+                                f"⚠️ **Ảnh không hợp lệ**: {first_rep.get('validation_message')}\n\n"
+                                "Vui lòng chọn lại file ảnh rõ nét (định dạng JPG, PNG hoặc WEBP, kích thước tối thiểu 64×64 px, dung lượng tối đa 10MB)."
+                            ),
+                            tool_calls=[],
+                            damage_report=None,
+                        )
+                    subject = first_val.detected_subject or "đối tượng không phải ô tô"
+                    reason_line = f"\n- **Chi tiết**: {first_val.reason_vi}" if first_val.reason_vi else ""
+                    return ChatResponse(
+                        session_id=req.session_id,
+                        response=(
+                            f"⚠️ **Ảnh không phải xe ô tô**: Hệ thống nhận diện ảnh bạn gửi là **{subject}**, "
+                            "không phải ảnh ô tô hoặc bộ phận ngoại thất xe."
+                            f"{reason_line}\n\n"
+                            "Vui lòng chụp rõ phần thân vỏ, cản, đèn, kính hoặc lốp xe ô tô để AI giám định hư hỏng chính xác."
+                        ),
+                        tool_calls=[],
+                        damage_report=None,
+                    )
+                return ChatResponse(
+                    session_id=req.session_id,
+                    response=(
+                        "⚠️ **Không có ảnh xe hợp lệ để phân tích**:\n"
+                        + "\n".join(rejected_notes)
+                        + "\n\nVui lòng gửi ảnh rõ nét chụp ngoại thất xe ô tô (JPG, PNG, WEBP)."
+                    ),
+                    tool_calls=[],
+                    damage_report=None,
+                )
+
+            if is_multi:
+                formatted_text, report_data = await merge_multi_image_damage_reports(
+                    http_client,
+                    valid_reports,
+                    vehicle_brand=effective_brand,
+                    auth_token=effective_auth_token,
                 )
             else:
-                user_text += (
-                    "\n[Người dùng đã đính kèm ảnh xe. Hãy gọi công cụ analyze_vehicle_damage() không truyền tham số "
-                    "để lấy diện tích bị hư hỏng và báo giá sửa chữa.]"
+                report_data = valid_reports[0][1]
+                formatted_text = single_formatted_text
+
+            if rejected_notes:
+                formatted_text = (
+                    "⚠️ **Lưu ý ảnh bị bỏ qua**:\n"
+                    + "\n".join(rejected_notes)
+                    + "\n\n"
+                    + formatted_text
                 )
+
+            damage_capture["report"] = report_data
+            damage_capture["formatted_text"] = formatted_text
+            clarity_note = ""
+            if any_unclear_zero and report_data.get("num_detections", 0) == 0:
+                clarity_note = (
+                    "\n[LƯU Ý ĐỘ RÕ ẢNH]: Một số ảnh hơi mờ/thiếu sáng nên mô hình khó phát hiện vết trầy móp nhỏ. "
+                    "Hãy khuyên khách chụp lại gần hơn ở nơi đủ sáng."
+                )
+            user_text += (
+                f"\n\n[KẾT QUẢ PHÂN TÍCH {len(valid_reports)} ẢNH XE TỪ HỆ THỐNG YOLOv8-SEG (ĐÃ CHẠY THÀNH CÔNG)]:\n"
+                f"{formatted_text}{clarity_note}\n"
+                "[Hãy dựa trực tiếp vào số liệu diện tích bị hư hỏng (cm², %, px), dòng xe & hệ số giá, "
+                "chiết khấu combo (nếu có), phương án khắc phục và bảng giá tiền sửa chữa tương ứng ở trên "
+                "(hoặc thông báo rõ nếu không phát hiện hư hỏng nào) để trình bày câu trả lời tư vấn cho khách hàng. "
+                "Không cần gọi lại công cụ analyze_vehicle_damage.]"
+            )
         except Exception as exc:
-            logger.warning("Pre-detection on attached image failed: %s", exc)
+            logger.warning("Pre-detection on attached image(s) failed: %s", exc)
             user_text += (
                 "\n[Người dùng đã đính kèm ảnh xe. Hãy gọi công cụ analyze_vehicle_damage() không truyền tham số "
                 "để lấy diện tích bị hư hỏng và báo giá sửa chữa.]"
             )
 
-    effective_auth_token = (req.auth_token or authorization or "").strip() or None
     sources_capture: list[dict[str, Any]] = []
 
+    first_img_url, first_img_b64 = attached_images[0] if attached_images else (None, None)
     graph = build_agent_graph(
         qdrant,
         _session_factory,
         http_client,
         checkpointer=checkpointer,
-        attached_image_url=req.image_url,
-        attached_image_base64=req.image_base64,
+        attached_image_url=first_img_url,
+        attached_image_base64=first_img_b64,
         attached_vehicle_brand=effective_brand,
         attached_vehicle_segment=effective_segment,
         damage_capture=damage_capture,

@@ -59,6 +59,14 @@ export const bookingApi = {
     );
   },
 
+  /** Tải ảnh hư hỏng (base64/data URL) lên booking-service để lưu vào storage và nhận URL. */
+  uploadDamageImage: async (imageBase64: string): Promise<{ url: string }> => {
+    return client.request<{ url: string }>("/api/bookings/damage-images", {
+      method: "POST",
+      body: { imageBase64 },
+    });
+  },
+
   /** Tạo lịch hẹn cho khách hàng đang đăng nhập. */
   createBooking: async (
     payload: BookingCreateRequest,

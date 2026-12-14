@@ -136,6 +136,11 @@ spring:
               predicates:
                 - Path=/api/services/**
 
+            - id: inventory-service-symptoms
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/symptoms,/api/symptoms/**
+
             - id: inventory-service-part-categories
               uri: lb://inventory-service
               predicates:

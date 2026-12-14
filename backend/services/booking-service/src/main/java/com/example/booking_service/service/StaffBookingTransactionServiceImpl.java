@@ -171,6 +171,12 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
             String customerNote,
             UUID advisorId
     ) {
+        String effectiveCondition = (vehicleCondition != null && !vehicleCondition.isBlank())
+                ? vehicleCondition
+                : booking.getSymptomSummary();
+        String effectiveNote = (customerNote != null && !customerNote.isBlank())
+                ? customerNote
+                : booking.getCustomerNote();
         eventPublisher.publishEvent(new VehicleCheckedInDomainEvent(
                 UUID.randomUUID(),
                 booking.getId(),
@@ -178,8 +184,8 @@ public class StaffBookingTransactionServiceImpl implements StaffBookingTransacti
                 booking.getVehicleId(),
                 advisorId,
                 odometerIn,
-                vehicleCondition,
-                customerNote,
+                effectiveCondition,
+                effectiveNote,
                 Instant.now(clock)));
     }
 

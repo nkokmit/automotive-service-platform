@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  IconCar,
   IconCheck,
   IconClock,
+  IconClose,
+  IconSearch,
   IconWarning,
   IconWrench,
 } from "../../components/icons";
@@ -11,10 +14,13 @@ import { inventoryApi } from "../../api/endpoints/inventory";
 import { bookingApi } from "../../api/endpoints/booking";
 import { useAuth } from "../../data/authStore";
 import { normalizeLicensePlate } from "../../utils/vehicleData";
+import { isUuid, parseBrandModel } from "../../utils/damagePricing";
 import type {
   AvailabilitySlotResponse,
   BookingResponse,
   ServiceResponse,
+  SymptomResponse,
+  SymptomSuggestedServiceResponse,
 } from "../../api/types";
 
 function toLocalDateStr(offsetDays = 0): string {
@@ -64,14 +70,108 @@ function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString("vi-VN")} VNĐ`;
 }
 
+function normalizeViText(value?: string | null): string {
+  if (!value) return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const SYMPTOM_CATEGORY_TABS: Array<{
+  key: string;
+  label: string;
+  codes: string[];
+}> = [
+  { key: "ALL", label: "Tất cả", codes: [] },
+  {
+    key: "EXTERIOR",
+    label: "Thân vỏ & Ngoại thất",
+    codes: [
+      "MOP_THAN_VO",
+      "TRAY_XUOC_SON",
+      "NUT_VO_CAN",
+      "NUT_VO_KINH",
+      "VO_HONG_DEN",
+      "CUA_KINH_DIEN_KET",
+    ],
+  },
+  {
+    key: "CHASSIS",
+    label: "Lốp, Phanh & Gầm",
+    codes: ["XEP_NO_LOP", "PHANH_KEU_RUNG", "KEU_GAM_LECH_LAI"],
+  },
+  {
+    key: "ENGINE",
+    label: "Động cơ & Hộp số",
+    codes: [
+      "XE_RUNG_GIAT",
+      "RO_RI_DAU_NUOC",
+      "HOP_SO_GIAT_TRUOT",
+      "DEN_BAO_LOI",
+    ],
+  },
+  {
+    key: "ELECTRIC",
+    label: "Điện, Điều hòa & Kiểm tra",
+    codes: ["DIEU_HOA_KHONG_MAT", "KHO_NO_AC_QUY", "KIEM_TRA_AN_TOAN"],
+  },
+];
+
+function matchSymptomWithText(sym: SymptomResponse, normText: string): boolean {
+  if (!normText) return false;
+  const compactText = normText.replace(/[\s-]+/g, "");
+  const normName = normalizeViText(sym.name);
+  if (normName && (normText.includes(normName) || normName.includes(normText))) {
+    return true;
+  }
+  if (sym.keywords) {
+    for (const rawKw of sym.keywords.split(",")) {
+      const kw = normalizeViText(rawKw);
+      if (kw.length < 2) continue;
+      if (normText.includes(kw)) {
+        return true;
+      }
+      // Bắt thêm biến thể viết liền / thiếu dấu cách (VD: "acquy" vs "ac quy")
+      const compactKw = kw.replace(/[\s-]+/g, "");
+      if (compactKw.length >= 4 && compactText.includes(compactKw)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export interface ServiceQuoteOverride {
+  price: number;
+  durationMin?: number;
+  pricingSource?: string;
+}
+
 export interface InlineBookingFormProps {
   initialNote?: string;
+  initialServiceIds?: string[];
+  initialVehicleBrand?: string;
+  initialPriceOverrides?: Record<string, ServiceQuoteOverride>;
+  initialSymptomSummary?: string;
+  initialSymptomQuery?: string;
+  initialDamageImageBase64?: string;
   initialBooked?: BookingResponse | null;
   onBooked?: (booking: BookingResponse) => void;
 }
 
 export default function InlineBookingForm({
   initialNote = "",
+  initialServiceIds = [],
+  initialVehicleBrand = "",
+  initialPriceOverrides,
+  initialSymptomSummary,
+  initialSymptomQuery,
+  initialDamageImageBase64,
   initialBooked = null,
   onBooked,
 }: InlineBookingFormProps) {
@@ -82,7 +182,40 @@ export default function InlineBookingForm({
 
   const [services, setServices] = useState<ServiceResponse[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
+    Array.from(new Set(initialServiceIds.filter((id) => isUuid(id)))),
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCatalogPicker, setShowCatalogPicker] = useState(
+    initialServiceIds.length === 0,
+  );
+
+  // Triệu chứng xe & dịch vụ gợi ý tham khảo (tùy chọn, không bắt buộc)
+  const [symptoms, setSymptoms] = useState<SymptomResponse[]>([]);
+  const [selectedSymptomIds, setSelectedSymptomIds] = useState<string[]>([]);
+  const [autoMatchedFromPrompt, setAutoMatchedFromPrompt] = useState(false);
+  const [symptomCategory, setSymptomCategory] = useState<string>("ALL");
+  const [symptomSearch, setSymptomSearch] = useState("");
+  const [showSymptomPicker, setShowSymptomPicker] = useState(false);
+  const [symptomSuggestions, setSymptomSuggestions] = useState<
+    SymptomSuggestedServiceResponse[]
+  >([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+  const [vehicleBrand, setVehicleBrand] = useState<string>(() => {
+    const clean = (initialVehicleBrand || "").split("/")[0]?.trim() ?? "";
+    if (
+      clean.toLowerCase().includes("phổ thông") ||
+      clean.toLowerCase().includes("mặc định")
+    ) {
+      return "";
+    }
+    return clean;
+  });
+  const [quoteMap, setQuoteMap] = useState<Record<string, ServiceQuoteOverride>>(
+    () => initialPriceOverrides ?? {},
+  );
+  const [loadingQuotes, setLoadingQuotes] = useState(false);
 
   const [date, setDate] = useState<string>(tomorrow);
   const [slots, setSlots] = useState<AvailabilitySlotResponse[]>([]);
@@ -96,6 +229,17 @@ export default function InlineBookingForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [booked, setBooked] = useState<BookingResponse | null>(initialBooked);
 
+  // Đồng bộ khi initialServiceIds thay đổi (VD: nhấn nút Đặt lịch trên báo cáo hư hỏng)
+  const initialIdsKey = useMemo(
+    () => initialServiceIds.filter((id) => isUuid(id)).join(","),
+    [initialServiceIds],
+  );
+  useEffect(() => {
+    if (!initialIdsKey) return;
+    const ids = Array.from(new Set(initialIdsKey.split(",").filter(Boolean)));
+    setSelectedServiceIds((prev) => (prev.length === 0 ? ids : prev));
+  }, [initialIdsKey]);
+
   // 1. Tải danh sách dịch vụ đang hoạt động từ inventory-service (public)
   useEffect(() => {
     if (booked) {
@@ -105,11 +249,14 @@ export default function InlineBookingForm({
     let cancelled = false;
     setLoadingServices(true);
     inventoryApi
-      .listServices({ isActive: true, size: 50 })
+      .listServices({ isActive: true, size: 100 })
       .then((page) => {
         if (cancelled) return;
         const items = page.items ?? [];
         setServices(items);
+        // Lọc lại selectedServiceIds chỉ giữ các id thực sự có trong catalog đang hoạt động
+        const validSet = new Set(items.map((s) => s.id));
+        setSelectedServiceIds((prev) => prev.filter((id) => validSet.has(id)));
       })
       .catch(() => {
         if (!cancelled) setServices([]);
@@ -122,7 +269,120 @@ export default function InlineBookingForm({
     };
   }, [booked]);
 
-  // 2. Tự động tải khung giờ còn trống mỗi khi đổi dịch vụ hoặc ngày hẹn
+  // 1b. Tải danh mục triệu chứng phổ biến & tự động khớp với prompt / kết quả AI trước đó (nếu có)
+  useEffect(() => {
+    if (booked) return;
+    let cancelled = false;
+    inventoryApi
+      .listSymptoms()
+      .then((list) => {
+        if (cancelled) return;
+        const safeList = list ?? [];
+        setSymptoms(safeList);
+        const contextText = normalizeViText(
+          [initialSymptomQuery, initialSymptomSummary, initialNote]
+            .filter(Boolean)
+            .join(" "),
+        );
+        if (contextText) {
+          const matchedIds = safeList
+            .filter((sym) => matchSymptomWithText(sym, contextText))
+            .map((sym) => sym.id);
+          if (matchedIds.length > 0) {
+            setSelectedSymptomIds((prev) =>
+              prev.length === 0 ? matchedIds : prev,
+            );
+            setAutoMatchedFromPrompt(true);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSymptoms([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [booked, initialSymptomQuery, initialSymptomSummary, initialNote]);
+
+  // 1c. Tra dịch vụ gợi ý tham khảo theo triệu chứng & dòng xe đang nhập
+  const selectedSymptomIdsKey = useMemo(
+    () => selectedSymptomIds.join(","),
+    [selectedSymptomIds],
+  );
+  useEffect(() => {
+    if (booked || selectedSymptomIds.length === 0) {
+      setSymptomSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const { brand, model } = parseBrandModel(vehicleBrand);
+    setLoadingSuggestions(true);
+    inventoryApi
+      .suggestServicesBySymptoms({
+        symptomIds: selectedSymptomIds,
+        brand,
+        model,
+      })
+      .then((res) => {
+        if (!cancelled) setSymptomSuggestions(res ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setSymptomSuggestions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSuggestions(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [booked, selectedSymptomIdsKey, vehicleBrand]);
+
+  // 2. Tra giá tham khảo thực tế từ DB theo hãng/dòng xe mỗi khi đổi dòng xe hoặc thêm dịch vụ
+  const selectedIdsKey = useMemo(
+    () => selectedServiceIds.join(","),
+    [selectedServiceIds],
+  );
+  useEffect(() => {
+    if (booked || selectedServiceIds.length === 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const { brand, model } = parseBrandModel(vehicleBrand);
+      setLoadingQuotes(true);
+      Promise.all(
+        selectedServiceIds.map((svcId) =>
+          inventoryApi
+            .getServiceQuote(svcId, { brand, model })
+            .then((q) => ({ svcId, q }))
+            .catch(() => null),
+        ),
+      )
+        .then((results) => {
+          if (cancelled) return;
+          setQuoteMap((prev) => {
+            const next = { ...prev };
+            for (const entry of results) {
+              if (!entry) continue;
+              next[entry.svcId] = {
+                price: Math.round(entry.q.unitPrice),
+                durationMin: entry.q.durationMinutes,
+                pricingSource: entry.q.pricingSource,
+              };
+            }
+            return next;
+          });
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingQuotes(false);
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [booked, selectedIdsKey, vehicleBrand]);
+
+  // 3. Tự động tải khung giờ còn trống mỗi khi đổi dịch vụ hoặc ngày hẹn
   useEffect(() => {
     if (booked || !user || selectedServiceIds.length === 0 || !date) {
       setSlots([]);
@@ -170,17 +430,58 @@ export default function InlineBookingForm({
     setSubmitError(null);
   };
 
-  const selectedServices = useMemo(
-    () => services.filter((s) => selectedServiceIds.includes(s.id)),
-    [services, selectedServiceIds],
-  );
+  const filteredSymptoms = useMemo(() => {
+    const activeTab = SYMPTOM_CATEGORY_TABS.find(
+      (t) => t.key === symptomCategory,
+    );
+    const normSearch = normalizeViText(symptomSearch);
+    return symptoms.filter((sym) => {
+      if (
+        activeTab &&
+        activeTab.key !== "ALL" &&
+        !activeTab.codes.includes(sym.code)
+      ) {
+        return false;
+      }
+      if (!normSearch) return true;
+      return (
+        normalizeViText(sym.name).includes(normSearch) ||
+        normalizeViText(sym.keywords).includes(normSearch)
+      );
+    });
+  }, [symptoms, symptomCategory, symptomSearch]);
+
+  const selectedServices = useMemo(() => {
+    const byId = new Map(services.map((s) => [s.id, s]));
+    return selectedServiceIds
+      .map((id) => byId.get(id))
+      .filter((s): s is ServiceResponse => Boolean(s));
+  }, [services, selectedServiceIds]);
+
+  const filteredServices = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return services;
+    return services.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.code && s.code.toLowerCase().includes(q)) ||
+        (s.categoryName && s.categoryName.toLowerCase().includes(q)),
+    );
+  }, [services, searchQuery]);
+
+  const getServicePrice = (svc: ServiceResponse): number =>
+    quoteMap[svc.id]?.price ?? svc.baseLaborPrice ?? 0;
+
+  const getServiceDuration = (svc: ServiceResponse): number =>
+    quoteMap[svc.id]?.durationMin ?? svc.duration_minutes ?? 0;
+
   const totalDuration = useMemo(
-    () => selectedServices.reduce((sum, s) => sum + (s.duration_minutes || 0), 0),
-    [selectedServices],
+    () => selectedServices.reduce((sum, s) => sum + getServiceDuration(s), 0),
+    [selectedServices, quoteMap],
   );
   const totalLabor = useMemo(
-    () => selectedServices.reduce((sum, s) => sum + (s.baseLaborPrice || 0), 0),
-    [selectedServices],
+    () => selectedServices.reduce((sum, s) => sum + getServicePrice(s), 0),
+    [selectedServices, quoteMap],
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -205,19 +506,59 @@ export default function InlineBookingForm({
       return;
     }
 
+    const parsedVehicle = parseBrandModel(vehicleBrand);
+    const trimmedVehicle = vehicleBrand.trim();
+    const fallbackParts = trimmedVehicle ? trimmedVehicle.split(/\s+/) : [];
+    const reqBrand =
+      parsedVehicle.brand ||
+      (fallbackParts.length > 0 ? fallbackParts[0] : undefined);
+    const reqModel =
+      parsedVehicle.model ||
+      (fallbackParts.length > 1 ? fallbackParts.slice(1).join(" ") : undefined);
+
     setSubmitting(true);
     try {
+      let uploadedDamageUrl: string | undefined;
+      if (initialDamageImageBase64 && initialDamageImageBase64.trim()) {
+        try {
+          const uploaded = await bookingApi.uploadDamageImage(
+            initialDamageImageBase64,
+          );
+          uploadedDamageUrl = uploaded?.url || undefined;
+        } catch {
+          // Không chặn đặt lịch nếu tải ảnh phụ trợ gặp sự cố
+        }
+      }
+
+      const selectedSymptomNames = symptoms
+        .filter((s) => selectedSymptomIds.includes(s.id))
+        .map((s) => s.name);
+      const mergedSymptomSummary = [
+        initialSymptomSummary?.trim(),
+        selectedSymptomNames.length > 0
+          ? `Triệu chứng khách chọn: ${selectedSymptomNames.join(", ")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
       const created = await bookingApi.createBooking({
         startAt: selectedSlotStartAt,
         serviceIds: selectedServiceIds,
         licensePlate: cleanPlate,
         customerNote: customerNote.trim() || undefined,
+        vehicleBrand: reqBrand,
+        vehicleModel: reqModel,
+        symptomSummary: mergedSymptomSummary || undefined,
+        damageImageUrl: uploadedDamageUrl,
       });
       setBooked(created);
       onBooked?.(created);
     } catch (err: unknown) {
       setSubmitError(
-        err instanceof Error ? err.message : "Đặt lịch không thành công. Vui lòng thử lại.",
+        err instanceof Error
+          ? err.message
+          : "Đặt lịch không thành công. Vui lòng thử lại.",
       );
     } finally {
       setSubmitting(false);
@@ -266,67 +607,393 @@ export default function InlineBookingForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mt-3 bg-white rounded-xl border border-primary/20 shadow-sm overflow-hidden text-ink"
+      className="mt-3 bg-white rounded-xl border border-primary/25 shadow-sm overflow-hidden text-ink"
     >
-      <div className="px-3.5 py-2.5 bg-primary/5 border-b border-primary/15 flex items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 bg-primary/5 border-b border-primary/15 flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 font-bold text-xs text-primary">
           <IconWrench size={14} />
-          <span>Form Đặt lịch nhanh tại AutoCare</span>
+          <span>Đặt lịch sửa chữa tại AutoCare</span>
         </div>
         {totalDuration > 0 && (
-          <span className="text-[11px] font-medium text-ink-muted">
-            ~{totalDuration} phút · {formatVnd(totalLabor)}
+          <span className="text-[11px] font-semibold text-ink">
+            {selectedServices.length} dịch vụ · ~{totalDuration} phút ·{" "}
+            <span className="text-primary">{formatVnd(totalLabor)}</span>
           </span>
         )}
       </div>
 
       <div className="p-3.5 space-y-3">
-        {/* 1. Chọn dịch vụ */}
+        {(initialDamageImageBase64 || initialSymptomSummary) && (
+          <div className="p-2 rounded-lg bg-primary/5 border border-primary/15 flex items-center gap-2.5 text-[11px] text-ink">
+            {initialDamageImageBase64 && (
+              <img
+                src={
+                  initialDamageImageBase64.startsWith("data:")
+                    ? initialDamageImageBase64
+                    : `data:image/jpeg;base64,${initialDamageImageBase64}`
+                }
+                alt="Ảnh hư hỏng đính kèm"
+                className="w-11 h-11 rounded-md object-cover border border-ink/10 shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <div className="font-semibold text-primary">
+                Hồ sơ giám định AI sẽ được lưu kèm lịch hẹn
+              </div>
+              <div className="text-ink-muted truncate">
+                Ảnh hư hỏng, hãng/dòng xe và triệu chứng AI sẽ hiển thị trực tiếp cho Tư vấn viên &amp; Thợ.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 0. Dòng xe áp dụng báo giá DB */}
         <div>
-          <label className="block text-xs font-semibold text-ink mb-1.5">
-            1. Chọn dịch vụ <span className="text-red-500">*</span>
+          <label className="block text-xs font-semibold text-ink mb-1 flex items-center gap-1">
+            <IconCar size={13} className="text-primary" />
+            <span>Hãng &amp; dòng xe (để tính giá tham khảo theo DB)</span>
           </label>
-          {loadingServices ? (
-            <div className="text-xs text-ink-muted py-2">
-              Đang tải danh sách dịch vụ...
+          <input
+            type="text"
+            value={vehicleBrand}
+            onChange={(e) => setVehicleBrand(e.target.value)}
+            placeholder="VD: Toyota Vios, Mazda CX-5, Mercedes C200, Kia Morning..."
+            maxLength={80}
+            className="w-full h-8 px-2.5 rounded-lg border border-ink/15 bg-white text-xs text-ink outline-none focus:border-primary"
+          />
+          {loadingQuotes && (
+            <div className="text-[10px] text-primary mt-0.5">
+              Đang cập nhật giá tham khảo theo dòng xe từ DB...
             </div>
-          ) : services.length === 0 ? (
-            <div className="text-xs text-ink-muted py-1">
-              Chưa tải được danh sách dịch vụ.
-            </div>
-          ) : (
-            <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-              {services.map((svc) => {
-                const checked = selectedServiceIds.includes(svc.id);
-                return (
+          )}
+        </div>
+
+        {/* 0b. Gợi ý dịch vụ theo triệu chứng (tự khớp prompt + phân loại nhóm dễ chọn) */}
+        {symptoms.length > 0 && (
+          <div className="rounded-lg border border-ink/10 bg-bgsoft/40 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-ink">
+                🩺 Gợi ý dịch vụ theo triệu chứng{" "}
+                <span className="font-normal text-[11px] text-ink-muted">
+                  (tuỳ chọn, có thể bỏ qua)
+                </span>
+              </span>
+              <div className="flex items-center gap-2">
+                {selectedSymptomIds.length > 0 && (
                   <button
-                    key={svc.id}
                     type="button"
-                    onClick={() => toggleService(svc.id)}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-colors flex items-center justify-between gap-2 ${
-                      checked
-                        ? "border-primary bg-primary/10 text-ink"
-                        : "border-ink/10 bg-bgsoft/50 hover:border-primary/40 text-ink"
-                    }`}
+                    onClick={() => {
+                      setSelectedSymptomIds([]);
+                      setAutoMatchedFromPrompt(false);
+                    }}
+                    className="text-[11px] text-ink-muted hover:text-red-600"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                          checked
-                            ? "bg-primary border-primary text-white"
-                            : "border-ink/25 bg-white"
+                    Bỏ chọn
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowSymptomPicker((v) => !v)}
+                  className="text-[11px] font-semibold text-primary hover:underline shrink-0"
+                >
+                  {showSymptomPicker
+                    ? "Thu gọn bộ chọn"
+                    : selectedSymptomIds.length > 0
+                      ? `Đổi / thêm triệu chứng (${selectedSymptomIds.length})`
+                      : "Chọn theo nhóm triệu chứng"}
+                </button>
+              </div>
+            </div>
+
+            {autoMatchedFromPrompt && selectedSymptomIds.length > 0 && (
+              <div className="text-[11px] text-primary bg-primary/5 border border-primary/15 rounded-md px-2 py-1">
+                Đã tự động nhận diện triệu chứng từ nội dung bạn vừa trao đổi:
+                {" "}
+                <strong>
+                  {symptoms
+                    .filter((s) => selectedSymptomIds.includes(s.id))
+                    .map((s) => s.name)
+                    .join(", ")}
+                </strong>
+              </div>
+            )}
+
+            {showSymptomPicker && (
+              <div className="space-y-2 pt-1">
+                {/* Phân loại nhóm triệu chứng */}
+                <div className="flex items-center gap-1 flex-wrap">
+                  {SYMPTOM_CATEGORY_TABS.map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setSymptomCategory(tab.key)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors ${
+                        symptomCategory === tab.key
+                          ? "bg-primary/10 text-primary border-primary/40"
+                          : "bg-white text-ink-muted border-ink/10 hover:border-primary/30"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Ô tìm nhanh triệu chứng */}
+                <div className="relative">
+                  <IconSearch
+                    size={12}
+                    className="text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={symptomSearch}
+                    onChange={(e) => setSymptomSearch(e.target.value)}
+                    placeholder="Lọc triệu chứng (VD: phanh kêu, điều hòa, móp, xẹp lốp...)"
+                    className="w-full h-7 pl-7 pr-2.5 rounded-md border border-ink/15 bg-white text-[11px] text-ink outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {filteredSymptoms.length === 0 ? (
+                    <span className="text-[11px] text-ink-muted italic">
+                      Không có triệu chứng khớp từ khóa trong nhóm này.
+                    </span>
+                  ) : (
+                    filteredSymptoms.map((sym) => {
+                      const active = selectedSymptomIds.includes(sym.id);
+                      return (
+                        <button
+                          key={sym.id}
+                          type="button"
+                          onClick={() => {
+                            setAutoMatchedFromPrompt(false);
+                            setSelectedSymptomIds((prev) =>
+                              prev.includes(sym.id)
+                                ? prev.filter((x) => x !== sym.id)
+                                : [...prev, sym.id],
+                            );
+                          }}
+                          className={`px-2 py-1 rounded-full text-[11px] border transition-colors ${
+                            active
+                              ? "bg-primary text-white border-primary font-medium"
+                              : "bg-white text-ink border-ink/15 hover:border-primary/40"
+                          }`}
+                        >
+                          {sym.name}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
+            {loadingSuggestions && (
+              <div className="text-[11px] text-ink-muted">
+                Đang gợi ý dịch vụ phù hợp...
+              </div>
+            )}
+
+            {!loadingSuggestions && symptomSuggestions.length > 0 && (
+              <div className="space-y-1.5 pt-1 border-t border-ink/10">
+                <div className="text-[11px] text-ink-muted">
+                  Dịch vụ đề xuất tham khảo (bấm <strong>+ Thêm</strong> nếu bạn muốn đặt, không bắt buộc):
+                </div>
+                {symptomSuggestions.map((sg) => {
+                  const picked = selectedServiceIds.includes(sg.serviceId);
+                  const isRec = sg.suggestionType === "RECOMMENDED";
+                  return (
+                    <div
+                      key={sg.serviceId}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-ink/10 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0 ${
+                              isRec
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-ink/5 text-ink-muted"
+                            }`}
+                          >
+                            {isRec ? "Khuyên kiểm tra" : "Tùy chọn"}
+                          </span>
+                          <span className="font-medium text-ink truncate">
+                            {sg.serviceName}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-ink-muted truncate">
+                          ~{sg.durationMinutes}p ·{" "}
+                          <strong className="text-primary">
+                            {formatVnd(sg.unitPrice)}
+                          </strong>
+                          {sg.reason ? ` · ${sg.reason}` : ""}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleService(sg.serviceId)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold shrink-0 transition-colors ${
+                          picked
+                            ? "bg-green-100 text-green-800 hover:bg-red-50 hover:text-red-700"
+                            : "bg-primary/10 text-primary hover:bg-primary hover:text-white"
                         }`}
                       >
-                        {checked && <IconCheck size={11} />}
-                      </span>
-                      <span className="font-medium truncate">{svc.name}</span>
+                        {picked ? "Đã chọn ✓" : "+ Thêm"}
+                      </button>
                     </div>
-                    <span className="text-[11px] text-ink-muted shrink-0">
-                      {svc.duration_minutes}p · {formatVnd(svc.baseLaborPrice)}
-                    </span>
-                  </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 1. Dịch vụ đã gắn sẵn & tìm kiếm thêm/xóa */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-xs font-semibold text-ink">
+              1. Dịch vụ sửa chữa <span className="text-red-500">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowCatalogPicker((v) => !v)}
+              className="text-[11px] font-semibold text-primary hover:underline"
+            >
+              {showCatalogPicker
+                ? "Thu gọn danh sách"
+                : "+ Tìm & thêm dịch vụ khác"}
+            </button>
+          </div>
+
+          {/* Danh sách dịch vụ đang được chọn (tích sẵn từ AI hoặc khách chọn) */}
+          {selectedServices.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] text-ink-muted">
+                Đã chọn ({selectedServices.length}) — bấm × để bỏ chọn:
+              </div>
+              {selectedServices.map((svc) => {
+                const q = quoteMap[svc.id];
+                const price = getServicePrice(svc);
+                const dur = getServiceDuration(svc);
+                const isVehiclePriced =
+                  q?.pricingSource === "EXACT" || q?.pricingSource === "BRAND";
+                return (
+                  <div
+                    key={svc.id}
+                    className="px-2.5 py-2 rounded-lg border border-primary/40 bg-primary/5 text-xs flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-ink truncate">
+                        {svc.name}
+                      </div>
+                      <div className="text-[11px] text-ink-muted flex items-center gap-1.5 flex-wrap">
+                        <span>{dur} phút</span>
+                        <span>·</span>
+                        <span className="font-semibold text-primary">
+                          {formatVnd(price)}
+                        </span>
+                        {isVehiclePriced && (
+                          <span className="px-1.5 py-0.2 rounded bg-green-100 text-green-800 text-[10px] font-medium">
+                            Giá DB theo xe
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleService(svc.id)}
+                      title="Bỏ dịch vụ này"
+                      className="w-6 h-6 rounded-full bg-white hover:bg-red-50 text-ink-muted hover:text-red-600 border border-ink/10 flex items-center justify-center shrink-0 transition-colors"
+                    >
+                      <IconClose size={12} />
+                    </button>
+                  </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Bộ tìm kiếm & tích chọn thêm/bớt dịch vụ từ catalog DB */}
+          {(showCatalogPicker || selectedServices.length === 0) && (
+            <div className="space-y-1.5 pt-1">
+              <div className="relative">
+                <IconSearch
+                  size={13}
+                  className="text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm dịch vụ theo tên, nhóm hoặc mã (VD: gò móp, sơn, đèn, kính, lốp...)"
+                  className="w-full h-8 pl-8 pr-7 rounded-lg border border-ink/15 bg-bgsoft/40 text-xs text-ink outline-none focus:border-primary focus:bg-white"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                  >
+                    <IconClose size={12} />
+                  </button>
+                )}
+              </div>
+
+              {loadingServices ? (
+                <div className="text-xs text-ink-muted py-2">
+                  Đang tải danh sách dịch vụ...
+                </div>
+              ) : filteredServices.length === 0 ? (
+                <div className="text-xs text-ink-muted py-1.5">
+                  Không tìm thấy dịch vụ phù hợp với "{searchQuery}".
+                </div>
+              ) : (
+                <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
+                  {filteredServices.map((svc) => {
+                    const checked = selectedServiceIds.includes(svc.id);
+                    const price = getServicePrice(svc);
+                    const dur = getServiceDuration(svc);
+                    return (
+                      <button
+                        key={svc.id}
+                        type="button"
+                        onClick={() => toggleService(svc.id)}
+                        className={`w-full text-left px-2.5 py-2 rounded-lg border text-xs transition-colors flex items-center justify-between gap-2 ${
+                          checked
+                            ? "border-primary bg-primary/10 text-ink"
+                            : "border-ink/10 bg-bgsoft/50 hover:border-primary/40 text-ink"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                              checked
+                                ? "bg-primary border-primary text-white"
+                                : "border-ink/25 bg-white"
+                            }`}
+                          >
+                            {checked && <IconCheck size={11} />}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">
+                              {svc.name}
+                            </div>
+                            {svc.categoryName && (
+                              <div className="text-[10px] text-ink-muted truncate">
+                                {svc.categoryName}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <span className="text-[11px] text-ink-muted shrink-0">
+                          {dur}p · {formatVnd(price)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -53,6 +53,7 @@ import type {
   EstimateSummaryResponse,
   EstimateType,
   PartResponse,
+  SymptomSuggestedServiceResponse,
   ServiceResponse,
   ServiceQuoteResponse,
   ServiceVehiclePricingResponse,
@@ -528,8 +529,25 @@ export default function AdminWorkOrderDetail({
           </InfoBox>
         </div>
 
-        {(order.customerNote || order.vehicleCondition) && (
-          <div className="bg-bgsoft/60 rounded-lg p-3 text-sm text-ink-light space-y-1">
+        {(order.customerNote ||
+          order.vehicleCondition ||
+          order.damageImageUrl ||
+          order.booking?.damageImageUrl ||
+          order.vehicleBrandSnapshot ||
+          order.vehicleModelSnapshot) && (
+          <div className="bg-bgsoft/60 rounded-lg p-3 text-sm text-ink-light space-y-2">
+            {(order.vehicleBrandSnapshot || order.vehicleModelSnapshot) && (
+              <div>
+                <span className="font-medium text-ink">
+                  Dòng xe từ lịch hẹn:{" "}
+                </span>
+                <span className="font-semibold text-primary">
+                  {[order.vehicleBrandSnapshot, order.vehicleModelSnapshot]
+                    .filter(Boolean)
+                    .join(" ")}
+                </span>
+              </div>
+            )}
             {order.customerNote && (
               <div>
                 <span className="font-medium text-ink">Ghi chú khách: </span>
@@ -537,9 +555,37 @@ export default function AdminWorkOrderDetail({
               </div>
             )}
             {order.vehicleCondition && (
-              <div>
-                <span className="font-medium text-ink">Tình trạng xe: </span>
+              <div className="whitespace-pre-line">
+                <span className="font-medium text-ink">
+                  Tình trạng xe / Triệu chứng AI:{" "}
+                </span>
                 {order.vehicleCondition}
+              </div>
+            )}
+            {(order.damageImageUrl || order.booking?.damageImageUrl) && (
+              <div className="pt-1">
+                <div className="font-medium text-ink mb-1.5">
+                  Ảnh hư hỏng khách gửi (AI):
+                </div>
+                <a
+                  href={
+                    (order.damageImageUrl || order.booking?.damageImageUrl) ??
+                    undefined
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block rounded-xl overflow-hidden border border-ink/15 hover:opacity-90 transition-opacity"
+                  title="Bấm để mở ảnh kích thước đầy đủ"
+                >
+                  <img
+                    src={
+                      (order.damageImageUrl || order.booking?.damageImageUrl) ??
+                      undefined
+                    }
+                    alt="Ảnh hư hỏng xe"
+                    className="max-h-56 w-auto object-contain bg-white"
+                  />
+                </a>
               </div>
             )}
           </div>
@@ -1368,6 +1414,9 @@ function AddServiceToEstimate({
   /** Chỉ người có quyền sửa catalog mới thấy khối "Lưu giá vào dịch vụ". */
   const can = useCallback((a: string) => hasTokenAuthority(a), []);
   const [services, setServices] = useState<ServiceResponse[]>([]);
+  const [symptomSuggestions, setSymptomSuggestions] = useState<
+    SymptomSuggestedServiceResponse[]
+  >([]);
   const [keyword, setKeyword] = useState("");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<ServiceResponse | null>(null);
@@ -1414,8 +1463,45 @@ function AddServiceToEstimate({
     return () => { cancelled = true; };
   }, [keyword]);
 
-  const brand = workOrder.vehicle?.make ?? null;
-  const model = workOrder.vehicle?.model ?? null;
+  const brand =
+    workOrder.vehicle?.make ??
+    workOrder.vehicleBrandSnapshot ??
+    workOrder.booking?.vehicleBrandSnapshot ??
+    null;
+  const model =
+    workOrder.vehicle?.model ??
+    workOrder.vehicleModelSnapshot ??
+    workOrder.booking?.vehicleModelSnapshot ??
+    null;
+
+  // Tự động gợi ý dịch vụ tham khảo dựa trên triệu chứng/tình trạng xe (tư vấn viên có thể bỏ qua)
+  const symptomHint = (
+    workOrder.vehicleCondition ??
+    workOrder.booking?.symptomSummary ??
+    ""
+  ).trim();
+  useEffect(() => {
+    if (!symptomHint) {
+      setSymptomSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    inventoryApi
+      .suggestServicesBySymptoms({
+        keyword: symptomHint,
+        brand,
+        model,
+      })
+      .then((res) => {
+        if (!cancelled) setSymptomSuggestions(res ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setSymptomSuggestions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [symptomHint, brand, model]);
   /**
    * Chuẩn hoá khoá xe giống backend (`VehicleKeyNormalizer.normalize`):
    * trim → uppercase, rỗng/null → `ALL`.
@@ -1662,6 +1748,50 @@ function AddServiceToEstimate({
 
   return (
     <div className="border border-ink/8 rounded-lg p-3 mb-3 bg-bgsoft/30">
+      {symptomSuggestions.length > 0 && (
+        <div className="mb-2.5 p-2.5 rounded-lg bg-primary/5 border border-primary/15 space-y-1.5">
+          <div className="text-xs font-semibold text-primary">
+            🩺 Gợi ý dịch vụ theo triệu chứng (tham khảo — bấm để chọn nhanh, có thể bỏ qua):
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {symptomSuggestions.map((sg) => {
+              const isRec = sg.suggestionType === "RECOMMENDED";
+              return (
+                <button
+                  key={sg.serviceId}
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    const existing = services.find((s) => s.id === sg.serviceId);
+                    if (existing) {
+                      selectService(existing);
+                      return;
+                    }
+                    try {
+                      const fetched = await inventoryApi.getService(sg.serviceId);
+                      selectService(fetched);
+                    } catch {
+                      setKeyword(sg.serviceName);
+                    }
+                  }}
+                  title={sg.reason ?? sg.serviceName}
+                  className={`px-2 py-1 rounded-md text-xs border transition-colors flex items-center gap-1 ${
+                    selected?.id === sg.serviceId
+                      ? "bg-primary text-white border-primary"
+                      : isRec
+                        ? "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                        : "bg-white text-ink border-ink/15 hover:border-primary/40"
+                  }`}
+                >
+                  <span>{isRec ? "★" : "+"}</span>
+                  <span>{sg.serviceName}</span>
+                  <span className="opacity-75">({fmtMoney(sg.unitPrice)})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between mb-2">
         <input
           type="text"

@@ -16,17 +16,46 @@ public final class BookingMapper {
     }
 
     public static BookingResponse toResponse(Booking booking, List<BookingService> serviceLines) {
-        return new BookingResponse(booking.getId(), booking.getCustomerId(), booking.getVehicleId(),
-                booking.getLicensePlateSnapshot(), booking.getStartAt(), booking.getEndAt(), booking.getStatus(),
-                booking.getCustomerNote(), toServiceResponses(serviceLines),
-                booking.getCreatedAt(), booking.getUpdatedAt());
+        return new BookingResponse(
+                booking.getId(),
+                booking.getCustomerId(),
+                booking.getVehicleId(),
+                booking.getLicensePlateSnapshot(),
+                booking.getVehicleBrandSnapshot(),
+                booking.getVehicleModelSnapshot(),
+                booking.getStartAt(),
+                booking.getEndAt(),
+                booking.getStatus(),
+                booking.getCustomerNote(),
+                booking.getSymptomSummary(),
+                booking.getDamageImageUrl(),
+                toServiceResponses(serviceLines),
+                booking.getCreatedAt(),
+                booking.getUpdatedAt());
     }
 
     public static StaffBookingResponse toStaffResponse(Booking b, List<BookingService> serviceLines) {
-        return new StaffBookingResponse(b.getId(), b.getCustomerId(), b.getVehicleId(), b.getWorkOrderId(),
-                b.getLicensePlateSnapshot(), b.getStartAt(), b.getEndAt(), b.getStatus(), b.getSource(),
-                b.getCreatedBy(), b.getCustomerNote(), toServiceResponses(serviceLines),
-                b.getCreatedAt(), b.getUpdatedAt(), b.getCancelledAt(), b.getCheckedInAt());
+        return new StaffBookingResponse(
+                b.getId(),
+                b.getCustomerId(),
+                b.getVehicleId(),
+                b.getWorkOrderId(),
+                b.getLicensePlateSnapshot(),
+                b.getVehicleBrandSnapshot(),
+                b.getVehicleModelSnapshot(),
+                b.getStartAt(),
+                b.getEndAt(),
+                b.getStatus(),
+                b.getSource(),
+                b.getCreatedBy(),
+                b.getCustomerNote(),
+                b.getSymptomSummary(),
+                b.getDamageImageUrl(),
+                toServiceResponses(serviceLines),
+                b.getCreatedAt(),
+                b.getUpdatedAt(),
+                b.getCancelledAt(),
+                b.getCheckedInAt());
     }
 
     public static ServiceSlot toServiceSlot(BookingService line) {
