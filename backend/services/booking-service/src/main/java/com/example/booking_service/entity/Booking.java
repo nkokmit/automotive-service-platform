@@ -53,6 +53,12 @@ public class Booking {
     @Column(name = "license_plate_snapshot", length = 20, nullable = false)
     private String licensePlateSnapshot;
 
+    @Column(name = "vehicle_brand_snapshot", length = 100)
+    private String vehicleBrandSnapshot;
+
+    @Column(name = "vehicle_model_snapshot", length = 100)
+    private String vehicleModelSnapshot;
+
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
 
@@ -74,6 +80,12 @@ public class Booking {
 
     @Column(name = "customer_note", length = 1000)
     private String customerNote;
+
+    @Column(name = "symptom_summary", columnDefinition = "TEXT")
+    private String symptomSummary;
+
+    @Column(name = "damage_image_url", length = 500)
+    private String damageImageUrl;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

@@ -31,20 +31,38 @@ public class WorkOrderMapper {
         List<WorkOrderStatusHistoryResponse> historyResponses = history.stream()
                 .map(this::toHistoryResponse)
                 .toList();
+        String effectiveBrand = workOrder.getVehicleBrandSnapshot() != null
+                ? workOrder.getVehicleBrandSnapshot()
+                : booking.vehicleBrandSnapshot();
+        String effectiveModel = workOrder.getVehicleModelSnapshot() != null
+                ? workOrder.getVehicleModelSnapshot()
+                : booking.vehicleModelSnapshot();
+        String effectiveDamageImage = workOrder.getDamageImageUrl() != null
+                ? workOrder.getDamageImageUrl()
+                : booking.damageImageUrl();
+        String effectiveCondition = workOrder.getVehicleCondition() != null && !workOrder.getVehicleCondition().isBlank()
+                ? workOrder.getVehicleCondition()
+                : booking.symptomSummary();
         return new WorkOrderResponse(
                 workOrder.getId(),
                 workOrder.getCode(),
                 workOrder.getBookingId(),
                 workOrder.getCustomerId(),
                 workOrder.getVehicleId(),
+                effectiveBrand,
+                effectiveModel,
                 new BookingSummaryResponse(
                         booking.id(),
                         booking.licensePlateSnapshot(),
+                        booking.vehicleBrandSnapshot(),
+                        booking.vehicleModelSnapshot(),
                         booking.startAt(),
                         booking.endAt(),
                         booking.status(),
                         booking.source(),
                         booking.customerNote(),
+                        booking.symptomSummary(),
+                        booking.damageImageUrl(),
                         booking.services().stream()
                                 .map(service -> new BookingServiceSummaryResponse(
                                         service.serviceId(),
@@ -72,8 +90,9 @@ public class WorkOrderMapper {
                 workOrder.getStatus(),
                 workOrder.getOdometerIn(),
                 workOrder.getOdometerOut(),
-                workOrder.getVehicleCondition(),
+                effectiveCondition,
                 workOrder.getCustomerNote(),
+                effectiveDamageImage,
                 workOrder.getCreatedAt(),
                 workOrder.getUpdatedAt(),
                 estimates,

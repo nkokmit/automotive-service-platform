@@ -26,6 +26,8 @@ settings = get_settings()
 
 _detector: YoloOnnxDetector | None = None
 MAX_INFER_DIM = 1600
+MIN_IMAGE_DIM = 64
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 def get_detector() -> YoloOnnxDetector:
@@ -40,23 +42,37 @@ def _decode_base64_bytes(raw_b64: str) -> bytes:
     if "," in clean and clean.startswith("data:"):
         clean = clean.split(",", 1)[1].strip()
     clean = "".join(clean.split())
+    if not clean:
+        raise ValueError("Dữ liệu ảnh base64 trống.")
     pad = len(clean) % 4
     if pad:
         clean += "=" * (4 - pad)
     try:
-        return base64.b64decode(clean)
+        data = base64.b64decode(clean, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise ValueError(f"Invalid base64 image data: {exc}") from exc
+        raise ValueError("Dữ liệu ảnh base64 không hợp lệ.") from exc
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ValueError("Kích thước ảnh vượt quá giới hạn 10MB.")
+    return data
 
 
 def _decode_image(data: bytes) -> np.ndarray:
     if not data:
-        raise ValueError("Empty image bytes")
+        raise ValueError("File ảnh trống, không có dữ liệu.")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise ValueError("Kích thước ảnh vượt quá giới hạn 10MB.")
     arr = np.frombuffer(data, dtype=np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if img is None:
-        raise ValueError("Failed to decode image")
+        raise ValueError("File không phải định dạng ảnh hợp lệ (hỗ trợ JPG, PNG, WEBP) hoặc file đã bị hỏng.")
     h, w = img.shape[:2]
+    if min(h, w) < MIN_IMAGE_DIM:
+        raise ValueError(
+            f"Độ phân giải ảnh quá nhỏ ({w}×{h} px). Vui lòng dùng ảnh có kích thước tối thiểu {MIN_IMAGE_DIM}×{MIN_IMAGE_DIM} px."
+        )
+    # Reject completely blank, solid-color, or pitch-black frames
+    if float(np.std(img)) < 3.0:
+        raise ValueError("Ảnh bị trống, tối đen hoặc đồng màu, không có chi tiết để phân tích.")
     if max(h, w) > MAX_INFER_DIM:
         scale = MAX_INFER_DIM / float(max(h, w))
         new_w = max(1, int(round(w * scale)))
@@ -68,14 +84,21 @@ def _decode_image(data: bytes) -> np.ndarray:
 async def _fetch_image_url(url: str) -> bytes:
     clean_url = (url or "").strip()
     if not clean_url.startswith(("http://", "https://")):
-        raise ValueError("image_url must start with http:// or https://")
+        raise ValueError("URL ảnh không hợp lệ (phải bắt đầu bằng http:// hoặc https://).")
     try:
         async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
             resp = await client.get(clean_url)
             resp.raise_for_status()
+            ctype = (resp.headers.get("content-type") or "").lower()
+            if ctype and not ctype.startswith("image/") and "octet-stream" not in ctype:
+                raise ValueError(f"URL không trả về file ảnh hợp lệ (Content-Type: {ctype}).")
+            if len(resp.content) > MAX_IMAGE_BYTES:
+                raise ValueError("Ảnh từ URL vượt quá giới hạn 10MB.")
             return resp.content
+    except ValueError:
+        raise
     except httpx.HTTPError as exc:
-        raise ValueError(f"Could not fetch image_url: {exc}") from exc
+        raise ValueError(f"Không thể tải ảnh từ URL: {exc}") from exc
 
 
 @router.post("/detect", response_model=DetectionResponse)
@@ -114,8 +137,17 @@ async def detect_damage(
             vehicle_segment=req.vehicle_segment,
         )
 
+        v_status = "OK" if damages else "NO_DAMAGE"
+        v_msg = (
+            ""
+            if damages
+            else "Không phát hiện vùng hư hỏng ngoại thất rõ ràng trên ảnh. Nếu xe có vết xước nhỏ, hãy chụp cận hơn ở nơi đủ sáng hoặc đặt lịch kiểm tra trực tiếp."
+        )
+
         return DetectionResponse(
             success=True,
+            validation_status=v_status,
+            validation_message=v_msg,
             num_detections=len(damages),
             damages=damages,
             overall_severity=overall,
@@ -156,6 +188,12 @@ async def detect_damage_upload(
     detector: YoloOnnxDetector = Depends(get_detector),
 ):
     """Detect vehicle damage from an uploaded image file with optional vehicle brand/segment."""
+    ctype = (file.content_type or "").lower()
+    if ctype and not ctype.startswith("image/") and ctype != "application/octet-stream":
+        raise HTTPException(
+            status_code=422,
+            detail=f"File tải lên không phải hình ảnh hợp lệ (nhận được: {ctype}). Vui lòng chọn JPG, PNG hoặc WEBP.",
+        )
     img_bytes = await file.read()
     try:
         bgr = _decode_image(img_bytes)
@@ -177,8 +215,17 @@ async def detect_damage_upload(
             vehicle_segment=vehicle_segment,
         )
 
+        v_status = "OK" if damages else "NO_DAMAGE"
+        v_msg = (
+            ""
+            if damages
+            else "Không phát hiện vùng hư hỏng ngoại thất rõ ràng trên ảnh. Nếu xe có vết xước nhỏ, hãy chụp cận hơn ở nơi đủ sáng hoặc đặt lịch kiểm tra trực tiếp."
+        )
+
         return DetectionResponse(
             success=True,
+            validation_status=v_status,
+            validation_message=v_msg,
             num_detections=len(damages),
             damages=damages,
             overall_severity=overall,

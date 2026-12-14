@@ -85,12 +85,16 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
         Booking booking = Booking.builder()
                 .customerId(customerId)
                 .licensePlateSnapshot(LicensePlateNormalizer.normalize(request.licensePlate()))
+                .vehicleBrandSnapshot(normalizeNote(request.vehicleBrand()))
+                .vehicleModelSnapshot(normalizeNote(request.vehicleModel()))
                 .startAt(capacity.requestStart())
                 .endAt(capacity.requestEnd())
                 .status(BookingStatus.CONFIRMED)
                 .source(source)
                 .createdBy(createdBy)
                 .customerNote(normalizeNote(request.customerNote()))
+                .symptomSummary(normalizeNote(request.symptomSummary()))
+                .damageImageUrl(normalizeNote(request.damageImageUrl()))
                 .build();
         Booking saved = bookingRepository.save(booking);
 

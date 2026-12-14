@@ -41,6 +41,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET,
                                 "/api/services/**",
                                 "/api/service-categories/**",
+                                "/api/symptoms",
+                                "/api/symptoms/**",
                                 "/api/parts/**",
                                 "/api/part-categories/**"
                         ).permitAll()
@@ -56,7 +58,9 @@ public class SecurityConfig {
                                 "/api/news-comments/**",
                                 // Ảnh bài viết là tài nguyên tĩnh, hiển thị
                                 // trong bài cho cả khách chưa đăng nhập.
-                                "/api/news-images/**"
+                                "/api/news-images/**",
+                                // Ảnh hư hỏng đính kèm lịch hẹn (UUID ngẫu nhiên, hiển thị trong thẻ <img>)
+                                "/api/bookings/damage-images/**"
                         ).permitAll()
 
                         // ── Đánh giá sửa chữa công khai ─────────────────────────────

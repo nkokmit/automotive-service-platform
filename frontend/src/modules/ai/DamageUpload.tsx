@@ -8,13 +8,28 @@ import {
   IconArrowRight,
   IconWarning,
   IconCar,
+  IconClose,
 } from "../../components/icons";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
 import Badge from "../../components/Badge";
 import { damageApi } from "../../api/endpoints/ai";
-import type { DetectionResponse, Severity } from "../../api/endpoints/ai";
+import type {
+  DetectionResponse,
+  PerImageDetectionResult,
+  Severity,
+} from "../../api/endpoints/ai";
 import { normalizeAiLink } from "../../utils/links";
+import InlineBookingForm, {
+  type ServiceQuoteOverride,
+} from "./InlineBookingForm";
+import {
+  buildSymptomSummaryFromReport,
+  isUuid,
+  resolveDbRecommendedServices,
+  VEHICLE_BRAND_LIST,
+  VEHICLE_BRAND_MODELS,
+} from "../../utils/damagePricing";
 
 type Tone = "primary" | "warning" | "accent" | "default";
 
@@ -23,33 +38,6 @@ const severityTone: Record<Severity, Tone> = {
   medium: "warning",
   high: "accent",
 };
-
-const VEHICLE_PRESETS: Array<{
-  label: string;
-  brand: string;
-  segment: string;
-}> = [
-  {
-    label: "Sedan / Hatchback phổ thông Hạng B–C: Vios / City / Accent / Mazda 3 (Hệ số 1.0x)",
-    brand: "Toyota Vios / Sedan Hạng B-C",
-    segment: "standard",
-  },
-  {
-    label: "Xe cỡ nhỏ Hạng A: Kia Morning / Grand i10 / VF3 / VF5 (Hệ số 0.85x)",
-    brand: "Kia Morning / Hạng A",
-    segment: "economy",
-  },
-  {
-    label: "SUV / CUV / Bán tải: Mazda CX-5 / CR-V / VF8 / SantaFe / Ranger (Hệ số 1.3x)",
-    brand: "Mazda CX-5 / SUV-CUV",
-    segment: "suv_mpv",
-  },
-  {
-    label: "Xe sang Cao cấp: Mercedes / BMW / Lexus / Audi / Porsche (Hệ số 2.2x)",
-    brand: "Mercedes-Benz / Xe sang",
-    segment: "luxury",
-  },
-];
 
 const CLASS_LABEL_VI: Record<string, string> = {
   dent: "Móp méo thân vỏ (Dent)",
@@ -108,51 +96,317 @@ function overallTone(severity: DetectionResponse["overall_severity"]): Tone {
   }
 }
 
+const MAX_UPLOAD_IMAGES = 5;
+
+const SEVERITY_RANK: Record<DetectionResponse["overall_severity"], number> = {
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+};
+
 export default function DamageUpload() {
   const [stage, setStage] = useState<"upload" | "analyzing" | "result">("upload");
-  const [preview, setPreview] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [result, setResult] = useState<DetectionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pickedFile, setPickedFile] = useState<File | null>(null);
-  const [selectedPresetIdx, setSelectedPresetIdx] = useState<number>(0);
-  const [customBrand, setCustomBrand] = useState<string>("");
+  const [pickedFiles, setPickedFiles] = useState<File[]>([]);
+  const [activeImageIdx, setActiveImageIdx] = useState<number>(0);
+  const [vehicleBrand, setVehicleBrand] = useState<string>("");
+  const [vehicleModel, setVehicleModel] = useState<string>("");
   const [viewMode, setViewMode] = useState<"annotated" | "original">("annotated");
   const [showBoxesOnOriginal, setShowBoxesOnOriginal] = useState<boolean>(true);
+  const [showBookingForm, setShowBookingForm] = useState<boolean>(false);
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Vui lòng chọn file ảnh (JPG, PNG, WEBP).");
+  function readFileAsBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const idx = dataUrl.indexOf(",");
+        resolve(idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl);
+      };
+      reader.onerror = () => reject(new Error("Không đọc được file ảnh."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function probeImageFile(file: File): Promise<{ file: File; url: string }> {
+    return new Promise((resolve, reject) => {
+      if (!file.type.startsWith("image/")) {
+        reject(new Error(`"${file.name}" không phải file ảnh hợp lệ (JPG, PNG, WEBP).`));
+        return;
+      }
+      if (file.size === 0) {
+        reject(new Error(`"${file.name}" là file ảnh trống.`));
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        reject(new Error(`"${file.name}" vượt quá 10MB.`));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const probe = new Image();
+      probe.onload = () => {
+        if (probe.naturalWidth < 64 || probe.naturalHeight < 64) {
+          URL.revokeObjectURL(url);
+          reject(
+            new Error(
+              `"${file.name}" có độ phân giải quá nhỏ (${probe.naturalWidth}×${probe.naturalHeight} px). Tối thiểu 64×64 px.`,
+            ),
+          );
+          return;
+        }
+        resolve({ file, url });
+      };
+      probe.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error(`"${file.name}" bị hỏng hoặc không đọc được.`));
+      };
+      probe.src = url;
+    });
+  }
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (fileList.length === 0) return;
+
+    const remaining = MAX_UPLOAD_IMAGES - pickedFiles.length;
+    if (remaining <= 0) {
+      setError(`Bạn chỉ có thể tải lên tối đa ${MAX_UPLOAD_IMAGES} ảnh mỗi lần phân tích.`);
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Ảnh tối đa 10MB.");
-      return;
+
+    const toProcess = fileList.slice(0, remaining);
+    const errors: string[] = [];
+    if (fileList.length > remaining) {
+      errors.push(`Chỉ giữ ${remaining} ảnh đầu tiên (tối đa ${MAX_UPLOAD_IMAGES} ảnh/lần).`);
     }
+
+    const settled = await Promise.allSettled(toProcess.map(probeImageFile));
+    const acceptedFiles: File[] = [];
+    const acceptedUrls: string[] = [];
+    for (const item of settled) {
+      if (item.status === "fulfilled") {
+        acceptedFiles.push(item.value.file);
+        acceptedUrls.push(item.value.url);
+      } else {
+        errors.push(item.reason instanceof Error ? item.reason.message : "File ảnh không hợp lệ.");
+      }
+    }
+
+    if (acceptedFiles.length > 0) {
+      setPickedFiles((prev) => [...prev, ...acceptedFiles]);
+      setPreviews((prev) => [...prev, ...acceptedUrls]);
+    }
+    setError(errors.length > 0 ? errors.join(" ") : null);
+  };
+
+  const removePickedAt = (idx: number) => {
+    setPreviews((prev) => {
+      const target = prev[idx];
+      if (target) URL.revokeObjectURL(target);
+      return prev.filter((_, i) => i !== idx);
+    });
+    setPickedFiles((prev) => prev.filter((_, i) => i !== idx));
     setError(null);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    setPickedFile(file);
   };
 
   const handleAnalyze = async () => {
-    if (!pickedFile) return;
+    if (pickedFiles.length === 0) return;
+    const cleanBrand = vehicleBrand.trim();
+    const cleanModel = vehicleModel.trim();
+    if (!cleanBrand || !cleanModel) {
+      setError(
+        "Vui lòng nhập đầy đủ Hãng xe và Dòng xe (bắt buộc) trước khi phân tích hư hỏng.",
+      );
+      return;
+    }
     setStage("analyzing");
     setError(null);
-    const preset = VEHICLE_PRESETS[selectedPresetIdx] ?? VEHICLE_PRESETS[0];
-    const effectiveBrand = customBrand.trim() || preset.brand;
-    const effectiveSegment = customBrand.trim() ? undefined : preset.segment;
+    setActiveImageIdx(0);
+    const effectiveBrand = `${cleanBrand} ${cleanModel}`;
+    const effectiveSegment = undefined;
 
     try {
-      const res = await damageApi.upload(
-        pickedFile,
-        0.25,
-        effectiveBrand,
-        effectiveSegment,
+      const perFileOutputs = await Promise.all(
+        pickedFiles.map(async (file, idx) => {
+          const b64 = await readFileAsBase64(file).catch(() => "");
+          const [res, validation] = await Promise.all([
+            damageApi.upload(file, 0.25, effectiveBrand, effectiveSegment),
+            b64
+              ? damageApi.validateVehicleImage(b64).catch(() => null)
+              : Promise.resolve(null),
+          ]);
+          return { idx, file, res, validation };
+        }),
       );
-      setResult(res);
-      setViewMode(res.annotated_image_base64 ? "annotated" : "original");
+
+      const skippedNotes: string[] = [];
+      const validEntries: typeof perFileOutputs = [];
+      for (const item of perFileOutputs) {
+        if (item.validation && item.validation.is_vehicle === false) {
+          const subject = item.validation.detected_subject || "đối tượng không phải ô tô";
+          skippedNotes.push(`Ảnh #${item.idx + 1} (${subject})`);
+          continue;
+        }
+        if (
+          item.validation &&
+          item.validation.is_clear_enough === false &&
+          item.res.num_detections === 0
+        ) {
+          item.res.validation_message =
+            item.validation.reason_vi ||
+            "Ảnh hơi mờ hoặc thiếu sáng nên AI chưa phát hiện rõ vết hư hỏng.";
+        }
+        validEntries.push(item);
+      }
+
+      if (validEntries.length === 0) {
+        setError(
+          `Không có ảnh xe ô tô hợp lệ (${skippedNotes.join(", ")}). Vui lòng chọn ảnh ngoại thất xe ô tô để giám định hư hỏng.`,
+        );
+        setStage("upload");
+        return;
+      }
+
+      let merged: DetectionResponse;
+      if (validEntries.length === 1) {
+        const only = validEntries[0].res;
+        const taggedDamages = (only.damages ?? []).map((d) => ({
+          ...d,
+          image_index: 1,
+        }));
+        merged = {
+          ...only,
+          damages: taggedDamages,
+          image_count: 1,
+          image_results: [
+            {
+              image_index: 1,
+              num_detections: only.num_detections,
+              overall_severity: only.overall_severity,
+              annotated_image_base64: only.annotated_image_base64,
+              image_width: only.image_width,
+              image_height: only.image_height,
+              summary: only.summary,
+              validation_message: only.validation_message,
+            },
+          ],
+        };
+        if (skippedNotes.length > 0) {
+          merged.summary = `${merged.summary} (Đã bỏ qua ảnh không phải xe: ${skippedNotes.join(", ")}.)`;
+        }
+      } else {
+        const allDamages: DetectionResponse["damages"] = [];
+        const imageResults: PerImageDetectionResult[] = [];
+        let overallSeverity: DetectionResponse["overall_severity"] = "none";
+        let totalAreaCm2 = 0;
+        let totalAreaRatio = 0;
+        let totalCostVnd = 0;
+        let totalMinCost = 0;
+        let totalMaxCost = 0;
+        let totalProcMs = 0;
+        let primaryAnnotated: string | undefined;
+        let primaryWidth = validEntries[0].res.image_width;
+        let primaryHeight = validEntries[0].res.image_height;
+
+        validEntries.forEach(({ res: r }, pos) => {
+          const imgIdx = pos + 1;
+          for (const d of r.damages ?? []) {
+            allDamages.push({ ...d, image_index: imgIdx });
+          }
+          imageResults.push({
+            image_index: imgIdx,
+            num_detections: r.num_detections,
+            overall_severity: r.overall_severity,
+            annotated_image_base64: r.annotated_image_base64,
+            image_width: r.image_width,
+            image_height: r.image_height,
+            summary: r.summary,
+            validation_message: r.validation_message,
+          });
+          if (SEVERITY_RANK[r.overall_severity] > SEVERITY_RANK[overallSeverity]) {
+            overallSeverity = r.overall_severity;
+          }
+          totalAreaCm2 += r.total_estimated_area_cm2 ?? 0;
+          totalAreaRatio += r.total_area_ratio ?? 0;
+          totalCostVnd += r.total_estimated_cost_vnd ?? 0;
+          totalMinCost += r.total_min_cost_vnd ?? 0;
+          totalMaxCost += r.total_max_cost_vnd ?? 0;
+          totalProcMs += r.processing_time_ms ?? 0;
+          if (!primaryAnnotated && r.annotated_image_base64 && r.num_detections > 0) {
+            primaryAnnotated = r.annotated_image_base64;
+            primaryWidth = r.image_width;
+            primaryHeight = r.image_height;
+          }
+        });
+
+        if (!primaryAnnotated) {
+          primaryAnnotated = validEntries[0].res.annotated_image_base64;
+        }
+
+        const first = validEntries[0].res;
+        const skippedSuffix =
+          skippedNotes.length > 0
+            ? ` (Đã bỏ qua ảnh không phải xe: ${skippedNotes.join(", ")}.)`
+            : "";
+
+        merged = {
+          ...first,
+          num_detections: allDamages.length,
+          damages: allDamages,
+          overall_severity: overallSeverity,
+          total_estimated_area_cm2: Number(totalAreaCm2.toFixed(1)),
+          total_area_ratio: Number((totalAreaRatio / validEntries.length).toFixed(4)),
+          total_estimated_cost_vnd: totalCostVnd,
+          total_min_cost_vnd: totalMinCost,
+          total_max_cost_vnd: totalMaxCost,
+          processing_time_ms: totalProcMs,
+          annotated_image_base64: primaryAnnotated,
+          image_width: primaryWidth,
+          image_height: primaryHeight,
+          image_count: validEntries.length,
+          image_results: imageResults,
+          summary:
+            allDamages.length > 0
+              ? `Đã phân tích tổng hợp ${validEntries.length} ảnh xe ${effectiveBrand}: phát hiện ${allDamages.length} vùng hư hỏng (tổng ~${totalAreaCm2.toFixed(1)} cm²), mức độ tổng thể ${overallSeverity.toUpperCase()}.${skippedSuffix}`
+              : `Đã kiểm tra ${validEntries.length} ảnh xe ${effectiveBrand} nhưng không phát hiện hư hỏng ngoại thất rõ ràng.${skippedSuffix}`,
+        };
+      }
+
+      if (merged.damages && merged.damages.length > 0) {
+        const dbItems = await resolveDbRecommendedServices(
+          merged.damages,
+          effectiveBrand || merged.vehicle_info,
+        );
+        if (dbItems.length > 0) {
+          merged.recommended_items = dbItems;
+          merged.db_pricing_applied = true;
+          merged.db_reference_total_vnd = dbItems.reduce(
+            (sum, it) => sum + (it.estimated_price_vnd || 0),
+            0,
+          );
+        }
+      }
+
+      // Đồng bộ lại previews theo đúng danh sách ảnh hợp lệ để tab Ảnh gốc khớp chỉ số
+      if (validEntries.length !== pickedFiles.length) {
+        const validSet = new Set(validEntries.map((v) => v.idx));
+        setPreviews((prev) => {
+          prev.forEach((u, i) => {
+            if (!validSet.has(i)) URL.revokeObjectURL(u);
+          });
+          return prev.filter((_, i) => validSet.has(i));
+        });
+        setPickedFiles(validEntries.map((v) => v.file));
+      }
+
+      setResult(merged);
+      setShowBookingForm(false);
+      setViewMode(merged.annotated_image_base64 ? "annotated" : "original");
       setStage("result");
     } catch (err) {
       setError(
@@ -165,20 +419,23 @@ export default function DamageUpload() {
   };
 
   const handleReset = () => {
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(null);
-    setPickedFile(null);
+    previews.forEach((u) => URL.revokeObjectURL(u));
+    setPreviews([]);
+    setPickedFiles([]);
+    setActiveImageIdx(0);
     setResult(null);
     setError(null);
     setStage("upload");
     setViewMode("annotated");
+    setShowBookingForm(false);
   };
 
   useEffect(() => {
     return () => {
-      if (preview) URL.revokeObjectURL(preview);
+      previews.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [preview]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="container-page py-8 md:py-12">
@@ -199,53 +456,87 @@ export default function DamageUpload() {
         {stage === "upload" && (
           <Card>
             <div className="p-6 md:p-10">
-              {/* Chọn dòng xe trước khi phân tích */}
+              {/* Bắt buộc nhập Hãng xe & Dòng xe trước khi phân tích */}
               <div className="mb-6 p-4 rounded-2xl bg-bgsoft border border-ink/10 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <IconCar size={18} className="text-primary" />
-                  <span>Chọn phân khúc hoặc nhập tên dòng xe để định giá chính xác:</span>
+                  <span>
+                    Nhập Hãng xe &amp; Dòng xe{" "}
+                    <span className="text-red-500">*</span> (bắt buộc để áp dụng đúng bảng giá DB):
+                  </span>
                 </div>
                 <div className="grid sm:grid-cols-12 gap-2.5">
-                  <div className="sm:col-span-7">
-                    <select
-                      value={selectedPresetIdx}
-                      onChange={(e) => setSelectedPresetIdx(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl border border-ink/15 bg-white text-xs text-ink outline-none focus:border-primary"
-                    >
-                      {VEHICLE_PRESETS.map((p, idx) => (
-                        <option key={idx} value={idx}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="sm:col-span-5">
+                  <div className="sm:col-span-6">
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                      Hãng xe <span className="text-red-500">*</span>
+                    </label>
                     <input
                       type="text"
-                      value={customBrand}
-                      onChange={(e) => setCustomBrand(e.target.value)}
-                      placeholder="Hoặc nhập tên xe (VD: Mazda CX-5, C300...)"
-                      className="w-full h-10 px-3 rounded-xl border border-ink/15 bg-white text-xs text-ink outline-none focus:border-primary"
+                      list="upload-vehicle-brands"
+                      value={vehicleBrand}
+                      onChange={(e) => {
+                        setVehicleBrand(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="VD: Toyota, Honda, Mazda, Mercedes-Benz..."
+                      className={`w-full h-10 px-3 rounded-xl border bg-white text-xs text-ink outline-none focus:border-primary ${
+                        !vehicleBrand.trim()
+                          ? "border-amber-400"
+                          : "border-ink/15"
+                      }`}
                     />
+                    <datalist id="upload-vehicle-brands">
+                      {VEHICLE_BRAND_LIST.map((b) => (
+                        <option key={b} value={b} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div className="sm:col-span-6">
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                      Dòng xe <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      list="upload-vehicle-models"
+                      value={vehicleModel}
+                      onChange={(e) => {
+                        setVehicleModel(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="VD: Vios, CX-5, C200, VF8, Morning..."
+                      className={`w-full h-10 px-3 rounded-xl border bg-white text-xs text-ink outline-none focus:border-primary ${
+                        !vehicleModel.trim()
+                          ? "border-amber-400"
+                          : "border-ink/15"
+                      }`}
+                    />
+                    <datalist id="upload-vehicle-models">
+                      {(VEHICLE_BRAND_MODELS[vehicleBrand.trim()] ?? []).map(
+                        (m) => (
+                          <option key={m} value={m} />
+                        ),
+                      )}
+                    </datalist>
                   </div>
                 </div>
               </div>
 
               <label
                 htmlFor="file-upload"
-                className="block border-2 border-dashed border-ink/20 rounded-2xl p-10 text-center cursor-pointer hover:bg-bgsoft hover:border-primary transition-colors"
+                className="block border-2 border-dashed border-ink/20 rounded-2xl p-8 text-center cursor-pointer hover:bg-bgsoft hover:border-primary transition-colors"
               >
-                <IconUpload size={48} className="text-primary mx-auto mb-4" />
+                <IconUpload size={44} className="text-primary mx-auto mb-3" />
                 <p className="font-medium mb-1">
-                  Kéo thả ảnh vào đây hoặc nhấn để chọn
+                  Nhấn để chọn 1 hoặc nhiều ảnh hư hỏng (tối đa {MAX_UPLOAD_IMAGES} ảnh)
                 </p>
                 <p className="text-sm text-ink-muted">
-                  Hỗ trợ JPG, PNG · Tối đa 10MB
+                  Hỗ trợ JPG, PNG, WEBP · Tối đa 10MB/ảnh · Có thể chọn thêm nhiều góc chụp
                 </p>
                 <input
                   id="file-upload"
                   type="file"
                   accept="image/*"
+                  multiple
                   onChange={handleFile}
                   className="hidden"
                 />
@@ -258,24 +549,75 @@ export default function DamageUpload() {
                 </div>
               )}
 
-              {preview && (
+              {previews.length > 0 && (
                 <div className="mt-6">
-                  <div className="aspect-video rounded-2xl overflow-hidden bg-bgsoft mb-4">
-                    <img
-                      src={preview}
-                      alt="preview"
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-ink">
+                      Đã chọn {previews.length}/{MAX_UPLOAD_IMAGES} ảnh
+                    </span>
+                    {previews.length < MAX_UPLOAD_IMAGES && (
+                      <label
+                        htmlFor="file-upload"
+                        className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                      >
+                        + Thêm ảnh khác
+                      </label>
+                    )}
+                  </div>
+                  <div
+                    className={`grid gap-3 mb-4 ${
+                      previews.length === 1
+                        ? "grid-cols-1"
+                        : "grid-cols-2 sm:grid-cols-3"
+                    }`}
+                  >
+                    {previews.map((url, idx) => (
+                      <div
+                        key={url}
+                        className={`relative rounded-2xl overflow-hidden bg-bgsoft border border-ink/10 ${
+                          previews.length === 1 ? "aspect-video" : "aspect-4/3"
+                        }`}
+                      >
+                        <img
+                          src={url}
+                          alt={`Ảnh #${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute top-2 left-2 bg-black/70 text-white text-[11px] font-bold px-2 py-0.5 rounded-md">
+                          Ảnh #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removePickedAt(idx)}
+                          title="Xoá ảnh này"
+                          className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+                        >
+                          <IconClose size={12} />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                   <div className="flex gap-2">
-                    <Button onClick={handleAnalyze} fullWidth>
+                    <Button
+                      onClick={handleAnalyze}
+                      fullWidth
+                      disabled={!vehicleBrand.trim() || !vehicleModel.trim()}
+                    >
                       <IconSparkles size={16} />
-                      Đo diện tích (cm²) & Báo giá theo dòng xe ngay
+                      {previews.length > 1
+                        ? `Phân tích tổng hợp ${previews.length} ảnh & Báo giá ngay`
+                        : "Đo diện tích (cm²) & Báo giá theo dòng xe ngay"}
                     </Button>
                     <Button variant="outline" onClick={handleReset}>
                       Chọn lại
                     </Button>
                   </div>
+                  {(!vehicleBrand.trim() || !vehicleModel.trim()) && (
+                    <p className="text-xs text-amber-700 font-medium mt-2">
+                      * Vui lòng nhập đầy đủ <strong>Hãng xe</strong> và{" "}
+                      <strong>Dòng xe</strong> ở phía trên để mở nút phân tích.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -306,19 +648,32 @@ export default function DamageUpload() {
         {stage === "analyzing" && (
           <Card>
             <div className="p-10 text-center">
-              {preview && (
-                <div className="aspect-video rounded-2xl overflow-hidden bg-bgsoft mb-6 max-w-md mx-auto">
-                  <img src={preview} alt="" className="w-full h-full object-cover" />
+              {previews.length > 0 && (
+                <div
+                  className={`grid gap-2 mb-6 max-w-md mx-auto ${
+                    previews.length === 1 ? "grid-cols-1" : "grid-cols-3"
+                  }`}
+                >
+                  {previews.map((u, i) => (
+                    <div
+                      key={u}
+                      className="aspect-video rounded-xl overflow-hidden bg-bgsoft border border-ink/10"
+                    >
+                      <img src={u} alt={`Ảnh #${i + 1}`} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
                 </div>
               )}
               <div className="inline-flex w-16 h-16 rounded-full bg-accent items-center justify-center mb-4 animate-pulse">
                 <IconSparkles size={28} className="text-primary" />
               </div>
               <h3 className="font-semibold text-lg mb-2">
-                AI đang đo diện tích phân đoạn (cm²) & tính giá theo dòng xe...
+                {previews.length > 1
+                  ? `AI đang phân tích song song ${previews.length} ảnh & tổng hợp báo giá...`
+                  : "AI đang đo diện tích phân đoạn (cm²) & tính giá theo dòng xe..."}
               </h3>
               <p className="text-sm text-ink-light">
-                Đang giải mã ONNX mask prototype, quy đổi diện tích cm² và áp dụng hệ số phân khúc xe (~1-2 giây)
+                Đang giải mã ONNX mask prototype, quy đổi diện tích cm² và áp dụng hệ số phân khúc xe (~1-3 giây)
               </p>
             </div>
           </Card>
@@ -388,60 +743,114 @@ export default function DamageUpload() {
                   )}
                 </div>
 
+                {/* Thanh chuyển ảnh khi có nhiều ảnh */}
+                {result.image_results && result.image_results.length > 1 && (
+                  <div className="flex items-center gap-1.5 mb-3 flex-wrap">
+                    <span className="text-xs font-semibold text-ink-muted mr-1">
+                      Chọn ảnh ({result.image_results.length}):
+                    </span>
+                    {result.image_results.map((ir, idx) => (
+                      <button
+                        key={ir.image_index}
+                        type="button"
+                        onClick={() => setActiveImageIdx(idx)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                          activeImageIdx === idx
+                            ? "bg-primary text-white border-primary shadow-sm"
+                            : "bg-white text-ink-light border-ink/15 hover:border-primary/40"
+                        }`}
+                      >
+                        Ảnh #{ir.image_index} ({ir.num_detections} vùng)
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {/* Khung hiển thị ảnh kết quả */}
-                <div className="relative rounded-2xl overflow-hidden bg-bgsoft mb-5 border border-ink/10 shadow-sm">
-                  {viewMode === "annotated" && result.annotated_image_base64 ? (
-                    <div>
-                      <img
-                        src={`data:image/jpeg;base64,${result.annotated_image_base64}`}
-                        alt="Ảnh phân đoạn tô màu AI"
-                        className="w-full h-auto block"
-                      />
-                      <div className="absolute bottom-2 right-2 bg-black/70 backdrop-blur text-white text-[11px] px-2.5 py-1 rounded-md font-mono">
-                        YOLOv8s-seg · {result.num_detections} vùng phân đoạn
-                      </div>
+                {(() => {
+                  const activeImgResult =
+                    result.image_results && result.image_results.length > 0
+                      ? result.image_results[
+                          Math.min(activeImageIdx, result.image_results.length - 1)
+                        ]
+                      : undefined;
+                  const activeAnnotatedB64 =
+                    activeImgResult?.annotated_image_base64 ??
+                    result.annotated_image_base64;
+                  const activeOriginalUrl =
+                    previews[
+                      Math.min(activeImageIdx, Math.max(0, previews.length - 1))
+                    ];
+                  const activeImgNumber = activeImgResult?.image_index ?? 1;
+                  const activeDamages = result.damages.filter(
+                    (d) => (d.image_index ?? 1) === activeImgNumber,
+                  );
+                  return (
+                    <div className="relative rounded-2xl overflow-hidden bg-bgsoft mb-5 border border-ink/10 shadow-sm">
+                      {viewMode === "annotated" && activeAnnotatedB64 ? (
+                        <div>
+                          <img
+                            src={`data:image/jpeg;base64,${activeAnnotatedB64}`}
+                            alt={`Ảnh phân đoạn tô màu AI #${activeImgNumber}`}
+                            className="w-full h-auto block"
+                          />
+                          <div className="absolute bottom-2 right-2 bg-black/70 backdrop-blur text-white text-[11px] px-2.5 py-1 rounded-md font-mono">
+                            YOLOv8s-seg · Ảnh #{activeImgNumber} ·{" "}
+                            {activeImgResult?.num_detections ?? result.num_detections}{" "}
+                            vùng phân đoạn
+                          </div>
+                        </div>
+                      ) : activeOriginalUrl ? (
+                        <div className="relative">
+                          <img
+                            src={activeOriginalUrl}
+                            alt={`Ảnh gốc #${activeImgNumber}`}
+                            className="w-full h-auto block"
+                          />
+                          {showBoxesOnOriginal &&
+                            activeDamages.map((d, i) => {
+                              const [x1, y1, x2, y2] = d.bbox;
+                              const borderColor = classColor(d.class_name);
+                              return (
+                                <div
+                                  key={i}
+                                  className="absolute border-2 rounded-md pointer-events-none transition-all"
+                                  style={{
+                                    borderColor: borderColor,
+                                    left: `${x1 * 100}%`,
+                                    top: `${y1 * 100}%`,
+                                    width: `${(x2 - x1) * 100}%`,
+                                    height: `${(y2 - y1) * 100}%`,
+                                  }}
+                                >
+                                  <span
+                                    className="absolute -top-5 left-0 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow"
+                                    style={{ backgroundColor: borderColor }}
+                                  >
+                                    #{i + 1} {labelVi(d.class_name, d.class_label_vi)}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      ) : null}
                     </div>
-                  ) : preview ? (
-                    <div className="relative">
-                      <img
-                        src={preview}
-                        alt="Ảnh gốc"
-                        className="w-full h-auto block"
-                      />
-                      {showBoxesOnOriginal &&
-                        result.damages.map((d, i) => {
-                          const [x1, y1, x2, y2] = d.bbox;
-                          const borderColor = classColor(d.class_name);
-                          return (
-                            <div
-                              key={i}
-                              className="absolute border-2 rounded-md pointer-events-none transition-all"
-                              style={{
-                                borderColor: borderColor,
-                                left: `${x1 * 100}%`,
-                                top: `${y1 * 100}%`,
-                                width: `${(x2 - x1) * 100}%`,
-                                height: `${(y2 - y1) * 100}%`,
-                              }}
-                            >
-                              <span
-                                className="absolute -top-5 left-0 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow"
-                                style={{ backgroundColor: borderColor }}
-                              >
-                                #{i + 1} {labelVi(d.class_name, d.class_label_vi)}
-                              </span>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  ) : null}
-                </div>
+                  );
+                })()}
 
                 {/* Bảng chi tiết từng vùng phân đoạn hư hỏng */}
                 {result.damages.length === 0 ? (
-                  <div className="p-6 rounded-xl bg-green-50 border border-green-200 text-sm text-green-700 flex items-start gap-2">
+                  <div className="p-5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-start gap-2.5">
                     <IconCheck size={18} className="mt-0.5 shrink-0" />
-                    Không phát hiện hư hỏng rõ ràng trên ảnh. Vui lòng thử ảnh ở góc khác hoặc chụp cận hơn.
+                    <div>
+                      <div className="font-semibold mb-1">
+                        Không phát hiện hư hỏng ngoại thất rõ ràng trên ảnh
+                      </div>
+                      <p className="text-xs text-emerald-700">
+                        {result.validation_message ||
+                          "Nếu xe có vết trầy xước nhỏ hoặc khuất góc, hãy chụp cận hơn ở nơi đủ sáng hoặc đặt lịch kiểm tra trực tiếp tại xưởng."}
+                      </p>
+                    </div>
                   </div>
                 ) : (
                   <div>
@@ -468,6 +877,11 @@ export default function DamageUpload() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                {(result.image_count ?? 1) > 1 && d.image_index && (
+                                  <span className="text-[11px] font-bold bg-ink/10 text-ink px-1.5 py-0.5 rounded">
+                                    Ảnh #{d.image_index}
+                                  </span>
+                                )}
                                 <span className="font-semibold text-sm">
                                   {labelVi(d.class_name, d.class_label_vi)}
                                 </span>
@@ -579,8 +993,17 @@ export default function DamageUpload() {
 
                 {result.recommended_items && result.recommended_items.length > 0 && (
                   <div className="pt-2 border-t border-ink/10 space-y-2">
-                    <div className="text-xs font-semibold text-ink">
-                      🛠️ Gói Dịch vụ & Phụ tùng khuyến nghị trên sàn:
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="text-xs font-semibold text-ink">
+                        🛠️ Dịch vụ đề xuất &amp; Giá tham khảo từ DB xưởng:
+                      </div>
+                      {result.db_reference_total_vnd !== undefined &&
+                        result.db_reference_total_vnd > 0 && (
+                          <div className="text-xs font-bold text-primary">
+                            Tổng tham khảo DB:{" "}
+                            {formatVND(result.db_reference_total_vnd)}
+                          </div>
+                        )}
                     </div>
                     <div className="grid sm:grid-cols-2 gap-2">
                       {result.recommended_items.map((item) => (
@@ -590,8 +1013,16 @@ export default function DamageUpload() {
                           className="p-3 rounded-xl bg-white hover:bg-primary/5 border border-ink/10 flex items-center justify-between gap-2 transition-colors"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-primary truncate">
-                              {item.name}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-semibold text-primary truncate">
+                                {item.name}
+                              </span>
+                              {(item.pricing_source === "EXACT" ||
+                                item.pricing_source === "BRAND") && (
+                                <span className="px-1.5 py-0.2 rounded bg-green-100 text-green-800 text-[10px] font-medium shrink-0">
+                                  Giá DB theo xe
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-ink-muted truncate">
                               {item.category} · {formatVND(item.estimated_price_vnd)}
@@ -604,12 +1035,64 @@ export default function DamageUpload() {
                   </div>
                 )}
 
-                <Link to="/services?category=S%E1%BB%ADa%20ch%E1%BB%AFa" className="block">
-                  <Button fullWidth size="lg">
-                    Đặt lịch sửa chữa tại xưởng
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Button
+                    fullWidth
+                    size="lg"
+                    type="button"
+                    onClick={() => setShowBookingForm((v) => !v)}
+                  >
+                    {showBookingForm
+                      ? "Thu gọn bảng đặt lịch"
+                      : "Đặt lịch sửa chữa (gắn sẵn dịch vụ)"}
                     <IconArrowRight size={16} />
                   </Button>
-                </Link>
+                  <Link
+                    to="/services?category=S%E1%BB%ADa%20ch%E1%BB%AFa"
+                    className="sm:w-auto shrink-0"
+                  >
+                    <Button variant="outline" size="lg" fullWidth>
+                      Xem tất cả dịch vụ
+                    </Button>
+                  </Link>
+                </div>
+
+                {showBookingForm && (() => {
+                  const items = result.recommended_items ?? [];
+                  const initialServiceIds = Array.from(
+                    new Set(
+                      items
+                        .map((it) => it.service_id ?? it.id)
+                        .filter((id): id is string => isUuid(id)),
+                    ),
+                  );
+                  const initialPriceOverrides: Record<
+                    string,
+                    ServiceQuoteOverride
+                  > = {};
+                  for (const it of items) {
+                    const sid = it.service_id ?? it.id;
+                    if (isUuid(sid)) {
+                      initialPriceOverrides[sid] = {
+                        price: it.estimated_price_vnd,
+                        durationMin: it.duration_minutes,
+                        pricingSource: it.pricing_source,
+                      };
+                    }
+                  }
+                  return (
+                    <InlineBookingForm
+                      initialServiceIds={initialServiceIds}
+                      initialVehicleBrand={result.vehicle_info || ""}
+                      initialPriceOverrides={initialPriceOverrides}
+                      initialSymptomSummary={buildSymptomSummaryFromReport(
+                        result,
+                      )}
+                      initialDamageImageBase64={result.annotated_image_base64}
+                      initialNote={`Sửa chữa ${result.num_detections} hạng mục hư hỏng từ ảnh AI`}
+                    />
+                  );
+                })()}
               </div>
             </Card>
           </div>

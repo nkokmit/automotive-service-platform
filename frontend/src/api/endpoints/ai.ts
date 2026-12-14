@@ -27,10 +27,15 @@ export type VehicleSegment = "economy" | "standard" | "suv_mpv" | "luxury";
 
 export interface RecommendedItem {
   id: string;
+  service_id?: string;
+  code?: string;
   name: string;
   item_type: "service" | "part" | string;
   category: string;
   estimated_price_vnd: number;
+  duration_minutes?: number;
+  pricing_source?: "EXACT" | "BRAND" | "BASE" | string;
+  damage_class?: string;
   link: string;
   reason: string;
 }
@@ -62,10 +67,27 @@ export interface DamageRegion {
   unit_price_note?: string;
   /** Đánh giá kỹ thuật và phương án khắc phục đề xuất. */
   repair_recommendation?: string;
+  /** Thứ tự ảnh (1-based) khi phân tích nhiều ảnh cùng lúc. */
+  image_index?: number;
+}
+
+export interface PerImageDetectionResult {
+  image_index: number;
+  num_detections: number;
+  overall_severity: OverallSeverity | string;
+  annotated_image_base64?: string;
+  image_width: number;
+  image_height: number;
+  total_estimated_area_cm2?: number;
+  total_estimated_cost_vnd?: number;
+  summary?: string;
+  validation_message?: string;
 }
 
 export interface DetectionResponse {
   success: boolean;
+  validation_status?: "OK" | "NO_DAMAGE" | "NOT_A_VEHICLE" | "INVALID_IMAGE" | string;
+  validation_message?: string;
   num_detections: number;
   damages: DamageRegion[];
   overall_severity: OverallSeverity;
@@ -83,6 +105,10 @@ export interface DetectionResponse {
   total_min_cost_vnd?: number;
   total_max_cost_vnd?: number;
   recommended_items?: RecommendedItem[];
+  db_pricing_applied?: boolean;
+  db_reference_total_vnd?: number;
+  matched_vehicle_brand?: string;
+  matched_vehicle_model?: string;
   overall_assessment?: string;
   /** Câu tóm tắt bằng tiếng Việt do service build sẵn. */
   summary: string;
@@ -91,6 +117,10 @@ export interface DetectionResponse {
   processing_time_ms: number;
   /** Ảnh JPEG đã vẽ mask phân đoạn bán trong suốt + bounding box (dạng base64). */
   annotated_image_base64?: string;
+  /** Số ảnh đã phân tích tổng hợp (mặc định 1). */
+  image_count?: number;
+  /** Kết quả chi tiết từng ảnh khi người dùng gửi nhiều ảnh. */
+  image_results?: PerImageDetectionResult[];
 }
 
 // ── Chat (LangGraph ReAct Agent) ──────────────────────────────────────────────
@@ -128,13 +158,33 @@ export interface ChatRequest {
   user_id?: string;
   image_url?: string;
   image_base64?: string;
+  images_base64?: string[];
+  image_urls?: string[];
   vehicle_brand?: string;
   vehicle_segment?: string;
   /** Bật SSE streaming. Mặc định false - nếu true cần dùng `streamChat()`. */
   stream?: boolean;
 }
 
+export interface VehicleImageValidationResponse {
+  is_vehicle: boolean;
+  detected_subject: string;
+  is_clear_enough: boolean;
+  reason_vi: string;
+}
+
 export const damageApi = {
+  /** Kiểm tra ảnh có phải xe ô tô hay không qua Vision của agent-service. */
+  validateVehicleImage(imageBase64: string): Promise<VehicleImageValidationResponse> {
+    return client.request<VehicleImageValidationResponse>(
+      "/ai/validate-vehicle-image",
+      {
+        method: "POST",
+        body: { image_base64: imageBase64 },
+      },
+    );
+  },
+
   /**
    * Upload file trực tiếp tới damage-detection-service.
    * Endpoint backend: `POST /api/v1/detect/upload` (multipart).

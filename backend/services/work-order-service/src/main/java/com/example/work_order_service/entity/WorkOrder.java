@@ -53,6 +53,12 @@ public class WorkOrder {
     @Column(name = "vehicle_id", length = 36, nullable = false)
     private UUID vehicleId;
 
+    @Column(name = "vehicle_brand_snapshot", length = 100)
+    private String vehicleBrandSnapshot;
+
+    @Column(name = "vehicle_model_snapshot", length = 100)
+    private String vehicleModelSnapshot;
+
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "advisor_id", length = 36, nullable = false)
     private UUID advisorId;
@@ -74,6 +80,9 @@ public class WorkOrder {
 
     @Column(name = "customer_note", columnDefinition = "TEXT")
     private String customerNote;
+
+    @Column(name = "damage_image_url", length = 500)
+    private String damageImageUrl;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

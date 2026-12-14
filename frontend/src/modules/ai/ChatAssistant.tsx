@@ -19,7 +19,17 @@ import Badge from "../../components/Badge";
 import { chatSuggestions } from "../../data/mock";
 import { agentApi } from "../../api/endpoints/ai";
 import { normalizeAiLink } from "../../utils/links";
-import InlineBookingForm from "./InlineBookingForm";
+import InlineBookingForm, {
+  type ServiceQuoteOverride,
+} from "./InlineBookingForm";
+import {
+  buildSymptomSummaryFromReport,
+  extractVehicleFromPrompt,
+  isUuid,
+  resolveDbRecommendedServices,
+  VEHICLE_BRAND_LIST,
+  VEHICLE_BRAND_MODELS,
+} from "../../utils/damagePricing";
 import type {
   ChatRequest,
   ChatSource,
@@ -35,38 +45,6 @@ const severityTone: Record<Severity, Tone> = {
   medium: "warning",
   high: "accent",
 };
-
-const VEHICLE_PRESETS: Array<{
-  label: string;
-  brand: string;
-  segment: string;
-}> = [
-  {
-    label: "Tự động nhận diện dòng xe từ tin nhắn (Mặc định 1.0x)",
-    brand: "",
-    segment: "",
-  },
-  {
-    label: "Hạng A cỡ nhỏ: Kia Morning / Grand i10 / VF3 / VF5 (Hệ số 0.85x)",
-    brand: "Kia Morning / Hạng A",
-    segment: "economy",
-  },
-  {
-    label: "Sedan/Hatchback Hạng B–C: Vios / City / Accent / Mazda 3 (Hệ số 1.0x)",
-    brand: "Toyota Vios / Sedan Hạng B-C",
-    segment: "standard",
-  },
-  {
-    label: "SUV / CUV / Bán tải: Mazda CX-5 / CR-V / VF8 / SantaFe / Ranger (Hệ số 1.3x)",
-    brand: "Mazda CX-5 / SUV-CUV",
-    segment: "suv_mpv",
-  },
-  {
-    label: "Xe sang Cao cấp: Mercedes / BMW / Lexus / Audi / Porsche (Hệ số 2.2x)",
-    brand: "Mercedes-Benz / Xe sang",
-    segment: "luxury",
-  },
-];
 
 const CLASS_LABEL_VI: Record<string, string> = {
   dent: "Móp méo thân vỏ (Dent)",
@@ -127,10 +105,17 @@ interface Msg {
   role: "user" | "assistant";
   content: string;
   imagePreviewUrl?: string;
+  imagePreviewUrls?: string[];
   damageReport?: DetectionResponse | null;
   sources?: ChatSource[];
   showBookingForm?: boolean;
   bookingFormNote?: string;
+  bookingFormServiceIds?: string[];
+  bookingFormVehicleBrand?: string;
+  bookingFormPriceOverrides?: Record<string, ServiceQuoteOverride>;
+  bookingFormSymptomSummary?: string;
+  bookingFormSymptomQuery?: string;
+  bookingFormDamageImageBase64?: string;
   bookedResult?: BookingResponse | null;
 }
 
@@ -148,6 +133,68 @@ function shouldShowBookingForm(userMessage: string, toolCalls: string[] = []): b
     return true;
   }
   return BOOKING_INTENT_RE.test(userMessage);
+}
+
+/**
+ * Thu thập toàn bộ mô tả triệu chứng của khách từ các lượt trao đổi trước đó
+ * (tính từ sau lần đặt lịch gần nhất trong phiên chat) để không bỏ sót triệu chứng
+ * đã nêu ban đầu (VD: khách hỏi về ắc quy trước rồi mới gửi ảnh và bấm đặt lịch).
+ */
+function collectConversationSymptomContext(
+  msgs: Msg[],
+  extraText?: string,
+): { symptomQuery?: string; customerSymptomLines?: string } {
+  // Tìm mốc đặt lịch gần nhất để chỉ lấy ngữ cảnh của yêu cầu hiện tại
+  let startIdx = 0;
+  for (let idx = msgs.length - 1; idx >= 0; idx--) {
+    if (msgs[idx]?.bookedResult) {
+      startIdx = idx + 1;
+      break;
+    }
+  }
+
+  const rawUserTexts = msgs
+    .slice(startIdx)
+    .filter((m) => m.role === "user")
+    .map((m) => m.content);
+  if (extraText && extraText.trim()) {
+    rawUserTexts.push(extraText.trim());
+  }
+
+  const cleanedNotes: string[] = [];
+  const allForMatching: string[] = [];
+
+  for (const t of rawUserTexts) {
+    const cleaned = t
+      .replace(/\[Dòng xe:[^\]]*\]/gi, "")
+      .replace(/^📷\s*/u, "")
+      .trim();
+    if (!cleaned) continue;
+    allForMatching.push(cleaned);
+
+    const lower = cleaned.toLowerCase();
+    const isGenericImage =
+      lower.includes("kiểm tra tình trạng xe trong ảnh này giúp tôi") ||
+      lower === DEFAULT_IMAGE_QUESTION.toLowerCase();
+    const isPureBookingCmd =
+      cleaned.length < 36 &&
+      BOOKING_INTENT_RE.test(cleaned) &&
+      !/(lỗi|kêu|rung|giật|móp|xước|lốp|ắc\s*quy|ac\s*quy|phanh|điều\s*hòa|đèn|kính|chảy\s*dầu|khó\s*nổ|hộp\s*số|gầm)/i.test(
+        cleaned,
+      );
+
+    if (!isGenericImage && !isPureBookingCmd && !cleanedNotes.includes(cleaned)) {
+      cleanedNotes.push(cleaned);
+    }
+  }
+
+  const symptomQuery = allForMatching.join(" ").trim() || undefined;
+  const customerSymptomLines =
+    cleanedNotes.length > 0
+      ? `[Khách mô tả trong chat]:\n${cleanedNotes.map((line) => `- ${line}`).join("\n")}`
+      : undefined;
+
+  return { symptomQuery, customerSymptomLines };
 }
 
 function randomUUID(): string {
@@ -294,8 +341,18 @@ function persistChatState(sid: string, msgs: Msg[]) {
         imagePreviewUrl: m.imagePreviewUrl?.startsWith("blob:")
           ? undefined
           : m.imagePreviewUrl,
+        imagePreviewUrls: m.imagePreviewUrls?.filter(
+          (u) => !u.startsWith("blob:"),
+        ),
         damageReport: m.damageReport
-          ? { ...m.damageReport, annotated_image_base64: undefined }
+          ? {
+              ...m.damageReport,
+              annotated_image_base64: undefined,
+              image_results: m.damageReport.image_results?.map((ir) => ({
+                ...ir,
+                annotated_image_base64: undefined,
+              })),
+            }
           : m.damageReport,
       }));
       sessionStorage.setItem(
@@ -323,10 +380,10 @@ export default function ChatAssistant({
   const [typing, setTyping] = useState(false);
   const [typingWithImage, setTypingWithImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [attachedFile, setAttachedFile] = useState<File | null>(null);
-  const [attachedPreview, setAttachedPreview] = useState<string | null>(null);
-  const [selectedPresetIdx, setSelectedPresetIdx] = useState<number>(0);
-  const [customVehicleBrand, setCustomVehicleBrand] = useState<string>("");
+  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [attachedPreviews, setAttachedPreviews] = useState<string[]>([]);
+  const [vehicleBrandInput, setVehicleBrandInput] = useState<string>("");
+  const [vehicleModelInput, setVehicleModelInput] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -348,8 +405,8 @@ export default function ChatAssistant({
     }
     setMessages(fresh);
     setError(null);
-    setAttachedFile(null);
-    setAttachedPreview(null);
+    setAttachedFiles([]);
+    setAttachedPreviews([]);
   };
 
   // Khi mở trang toàn màn hình `/ai/assistant`, luôn đặt cửa sổ trình duyệt ở đầu trang
@@ -373,49 +430,78 @@ export default function ChatAssistant({
     container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [messages, typing]);
 
-  const selectImageFile = (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      setError("Vui lòng chọn định dạng file ảnh (JPG, PNG, WEBP).");
-      return;
+  const MAX_ATTACHED_IMAGES = 5;
+
+  const addImageFiles = (files: FileList | File[]) => {
+    const incoming = Array.from(files);
+    if (incoming.length === 0) return;
+
+    const validFiles: File[] = [];
+    for (const file of incoming) {
+      if (!file.type.startsWith("image/")) {
+        setError("Vui lòng chỉ chọn file ảnh (JPG, PNG, WEBP).");
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setError("Mỗi ảnh có kích thước tối đa là 10MB.");
+        continue;
+      }
+      validFiles.push(file);
     }
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Kích thước ảnh tối đa là 10MB.");
-      return;
-    }
+    if (validFiles.length === 0) return;
+
     setError(null);
-    if (attachedPreview) {
-      URL.revokeObjectURL(attachedPreview);
-    }
-    const previewUrl = URL.createObjectURL(file);
-    setAttachedFile(file);
-    setAttachedPreview(previewUrl);
+    setAttachedFiles((prev) => {
+      const remaining = MAX_ATTACHED_IMAGES - prev.length;
+      if (remaining <= 0) {
+        setError(`Tối đa gửi ${MAX_ATTACHED_IMAGES} ảnh trong một lần phân tích.`);
+        return prev;
+      }
+      const accepted = validFiles.slice(0, remaining);
+      if (validFiles.length > remaining) {
+        setError(`Đã chọn tối đa ${MAX_ATTACHED_IMAGES} ảnh trong một lần gửi.`);
+      }
+      const newUrls = accepted.map((f) => URL.createObjectURL(f));
+      setAttachedPreviews((prevUrls) => [...prevUrls, ...newUrls]);
+      return [...prev, ...accepted];
+    });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      selectImageFile(file);
+    if (e.target.files && e.target.files.length > 0) {
+      addImageFiles(e.target.files);
     }
     e.target.value = "";
   };
 
+  const removeAttachmentAt = (idx: number) => {
+    setAttachedPreviews((prev) => {
+      const target = prev[idx];
+      if (target) URL.revokeObjectURL(target);
+      return prev.filter((_, i) => i !== idx);
+    });
+    setAttachedFiles((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const clearAttachment = () => {
-    setAttachedFile(null);
-    setAttachedPreview(null);
+    attachedPreviews.forEach((u) => URL.revokeObjectURL(u));
+    setAttachedFiles([]);
+    setAttachedPreviews([]);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
+    const pasted: File[] = [];
     for (const item of Array.from(items)) {
       if (item.type.startsWith("image/")) {
         const file = item.getAsFile();
-        if (file) {
-          e.preventDefault();
-          selectImageFile(file);
-          break;
-        }
+        if (file) pasted.push(file);
       }
+    }
+    if (pasted.length > 0) {
+      e.preventDefault();
+      addImageFiles(pasted);
     }
   };
 
@@ -432,54 +518,74 @@ export default function ChatAssistant({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      selectImageFile(file);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      addImageFiles(e.dataTransfer.files);
     }
   };
 
   const send = async (text?: string) => {
     const rawText = (text ?? input).trim();
-    const currentFile = attachedFile;
-    const currentPreview = attachedPreview;
+    const currentFiles = attachedFiles;
+    const currentPreviews = attachedPreviews;
+    const hasImages = currentFiles.length > 0;
 
-    if (!rawText && !currentFile) return;
+    if (!rawText && !hasImages) return;
 
-    const preset = VEHICLE_PRESETS[selectedPresetIdx] ?? VEHICLE_PRESETS[0];
+    const cleanBrand = vehicleBrandInput.trim();
+    const cleanModel = vehicleModelInput.trim();
+    if (hasImages && (!cleanBrand || !cleanModel)) {
+      setError(
+        "Vui lòng nhập đầy đủ Hãng xe và Dòng xe (bắt buộc) trước khi gửi ảnh phân tích hư hỏng.",
+      );
+      return;
+    }
+
     const effectiveBrand =
-      customVehicleBrand.trim() || preset.brand || undefined;
-    const effectiveSegment = preset.segment || undefined;
+      hasImages && cleanBrand && cleanModel
+        ? `${cleanBrand} ${cleanModel}`
+        : undefined;
+    const effectiveSegment = undefined;
 
     const vehicleTag = effectiveBrand ? ` [Dòng xe: ${effectiveBrand}]` : "";
+    const defaultImgText =
+      currentFiles.length > 1
+        ? `📷 Kiểm tra tình trạng xe trong ${currentFiles.length} ảnh này giúp tôi.`
+        : "📷 Kiểm tra tình trạng xe trong ảnh này giúp tôi.";
     const displayContent =
-      (rawText || "📷 Kiểm tra tình trạng xe trong ảnh này giúp tôi.") +
-      (currentFile && vehicleTag ? vehicleTag : "");
+      (rawText || defaultImgText) + (hasImages && vehicleTag ? vehicleTag : "");
     const effectiveMessage = rawText || DEFAULT_IMAGE_QUESTION;
 
     const userMsg: Msg = {
       role: "user",
       content: displayContent,
-      imagePreviewUrl: currentPreview ?? undefined,
+      imagePreviewUrl: currentPreviews[0] ?? undefined,
+      imagePreviewUrls: currentPreviews.length > 0 ? currentPreviews : undefined,
     };
 
     setMessages((m) => [...m, userMsg]);
     setInput("");
-    setAttachedFile(null);
-    setAttachedPreview(null);
+    setAttachedFiles([]);
+    setAttachedPreviews([]);
     setError(null);
-    setTypingWithImage(Boolean(currentFile));
+    setTypingWithImage(hasImages);
     setTyping(true);
 
     try {
-      let imageBase64: string | undefined;
-      if (currentFile) {
-        imageBase64 = await fileToBase64(currentFile);
+      let imagesBase64: string[] = [];
+      if (hasImages) {
+        imagesBase64 = await Promise.all(
+          currentFiles.map((file) => fileToBase64(file)),
+        );
       }
 
       const payload: ChatRequest = {
         message: effectiveMessage,
         session_id: sessionId,
-        ...(imageBase64 ? { image_base64: imageBase64 } : {}),
+        ...(imagesBase64.length === 1
+          ? { image_base64: imagesBase64[0] }
+          : imagesBase64.length > 1
+            ? { images_base64: imagesBase64, image_base64: imagesBase64[0] }
+            : {}),
         ...(effectiveBrand ? { vehicle_brand: effectiveBrand } : {}),
         ...(effectiveSegment ? { vehicle_segment: effectiveSegment } : {}),
       };
@@ -487,16 +593,110 @@ export default function ChatAssistant({
       const res = await agentApi.send(payload);
       sessionId = res.session_id;
       const showForm = shouldShowBookingForm(effectiveMessage, res.tool_calls);
+
+      // Chỉ gán sẵn thông tin khi có sẵn (dòng xe từ prompt / báo cáo AI gần nhất, dịch vụ từ phân tích AI)
+      let prefillServiceIds: string[] | undefined;
+      let prefillVehicleBrand: string | undefined;
+      let prefillPriceOverrides: Record<string, ServiceQuoteOverride> | undefined;
+      let prefillSymptomSummary: string | undefined;
+      let prefillSymptomQuery: string | undefined;
+      let prefillDamageImageBase64: string | undefined;
+      let prefillNote: string | undefined = res.damage_report?.summary || undefined;
+
+      if (showForm) {
+        // Gom toàn bộ triệu chứng khách đã trao đổi trong phiên chat (VD: ắc quy ở lượt đầu + ảnh ở lượt sau)
+        const { symptomQuery, customerSymptomLines } =
+          collectConversationSymptomContext(messages, rawText);
+        prefillSymptomQuery = symptomQuery;
+        const promptVehicle = extractVehicleFromPrompt(rawText);
+        // Tìm báo cáo hư hỏng gần nhất chưa đặt lịch (ưu tiên báo cáo ở lượt hiện tại)
+        const latestReport =
+          (res.damage_report && res.damage_report.damages?.length > 0
+            ? res.damage_report
+            : null) ??
+          [...messages]
+            .reverse()
+            .find(
+              (item) =>
+                item.damageReport &&
+                item.damageReport.damages?.length > 0 &&
+                !item.bookedResult,
+            )?.damageReport ??
+          null;
+
+        if (latestReport) {
+          let items = latestReport.recommended_items ?? [];
+          const hasDbIds = items.some((it) => isUuid(it.service_id ?? it.id));
+          if (!hasDbIds && latestReport.damages?.length > 0) {
+            const resolved = await resolveDbRecommendedServices(
+              latestReport.damages,
+              promptVehicle || latestReport.vehicle_info,
+            );
+            if (resolved.length > 0) items = resolved;
+          }
+          const ids = Array.from(
+            new Set(
+              items
+                .map((it) => it.service_id ?? it.id)
+                .filter((id): id is string => isUuid(id)),
+            ),
+          );
+          if (ids.length > 0) {
+            prefillServiceIds = ids;
+            const overrides: Record<string, ServiceQuoteOverride> = {};
+            for (const it of items) {
+              const sid = it.service_id ?? it.id;
+              if (isUuid(sid)) {
+                overrides[sid] = {
+                  price: it.estimated_price_vnd,
+                  durationMin: it.duration_minutes,
+                  pricingSource: it.pricing_source,
+                };
+              }
+            }
+            prefillPriceOverrides = overrides;
+          }
+          if (!prefillNote && latestReport.damages?.length > 0) {
+            prefillNote = `Sửa chữa ${latestReport.damages.length} hạng mục hư hỏng từ ảnh AI`;
+          }
+          const aiSummary = buildSymptomSummaryFromReport(latestReport);
+          prefillSymptomSummary = [customerSymptomLines, aiSummary]
+            .filter(Boolean)
+            .join("\n\n");
+          prefillDamageImageBase64 = latestReport.annotated_image_base64 || undefined;
+        } else if (customerSymptomLines) {
+          prefillSymptomSummary = customerSymptomLines;
+        }
+
+        const reportVehicle = latestReport?.vehicle_info || "";
+        const cleanReportVehicle =
+          reportVehicle.toLowerCase().includes("phổ thông") ||
+          reportVehicle.toLowerCase().includes("mặc định")
+            ? ""
+            : reportVehicle;
+
+        prefillVehicleBrand =
+          promptVehicle || effectiveBrand || cleanReportVehicle || undefined;
+      }
+
       setMessages((m) => [
         ...m,
         {
           role: "assistant",
           content: res.response,
-          imagePreviewUrl: currentPreview ?? undefined,
+          imagePreviewUrl: currentPreviews[0] ?? undefined,
+          imagePreviewUrls:
+            currentPreviews.length > 0 ? currentPreviews : undefined,
           damageReport: res.damage_report ?? null,
           sources: res.sources && res.sources.length > 0 ? res.sources : undefined,
           showBookingForm: showForm,
-          bookingFormNote: res.damage_report?.summary || undefined,
+          bookingFormNote: prefillNote,
+          bookingFormServiceIds: prefillServiceIds,
+          bookingFormVehicleBrand: prefillVehicleBrand,
+          bookingFormPriceOverrides: prefillPriceOverrides,
+          bookingFormSymptomSummary: prefillSymptomSummary,
+          bookingFormSymptomQuery: prefillSymptomQuery,
+          bookingFormDamageImageBase64: prefillDamageImageBase64,
         },
       ]);
     } catch (err) {
@@ -640,7 +840,81 @@ export default function ChatAssistant({
                 <MessageBubble
                   key={i}
                   msg={m}
-                  onQuickAsk={(q) => send(q)}
+                  onOpenBookingForm={async (report) => {
+                    let items = report.recommended_items ?? [];
+                    const hasDbIds = items.some((it) =>
+                      isUuid(it.service_id ?? it.id),
+                    );
+                    if (!hasDbIds && report.damages?.length > 0) {
+                      const resolved = await resolveDbRecommendedServices(
+                        report.damages,
+                        report.vehicle_info,
+                      );
+                      if (resolved.length > 0) {
+                        items = resolved;
+                      }
+                    }
+                    const serviceIds = Array.from(
+                      new Set(
+                        items
+                          .map((it) => it.service_id ?? it.id)
+                          .filter((id): id is string => isUuid(id)),
+                      ),
+                    );
+                    const priceOverrides: Record<string, ServiceQuoteOverride> =
+                      {};
+                    for (const it of items) {
+                      const sid = it.service_id ?? it.id;
+                      if (isUuid(sid)) {
+                        priceOverrides[sid] = {
+                          price: it.estimated_price_vnd,
+                          durationMin: it.duration_minutes,
+                          pricingSource: it.pricing_source,
+                        };
+                      }
+                    }
+                    const noteSummary = report.damages?.length
+                      ? `Sửa chữa ${report.damages.length} hạng mục hư hỏng từ ảnh AI`
+                      : "";
+                    const { symptomQuery, customerSymptomLines } =
+                      collectConversationSymptomContext(messages);
+                    const aiSummary = buildSymptomSummaryFromReport(report);
+                    const combinedSymptomSummary = [
+                      customerSymptomLines,
+                      aiSummary,
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n");
+                    setMessages((prev) =>
+                      prev.map((item, idx) =>
+                        idx === i
+                          ? {
+                              ...item,
+                              showBookingForm: true,
+                              bookingFormServiceIds: serviceIds,
+                              bookingFormVehicleBrand:
+                                report.vehicle_info || "",
+                              bookingFormPriceOverrides: priceOverrides,
+                              bookingFormSymptomSummary:
+                                combinedSymptomSummary || undefined,
+                              bookingFormSymptomQuery: symptomQuery,
+                              bookingFormDamageImageBase64:
+                                report.annotated_image_base64 || undefined,
+                              bookingFormNote:
+                                item.bookingFormNote || noteSummary,
+                              damageReport:
+                                items.length > 0 && !hasDbIds
+                                  ? {
+                                      ...report,
+                                      recommended_items: items,
+                                      db_pricing_applied: true,
+                                    }
+                                  : item.damageReport,
+                            }
+                          : item,
+                      ),
+                    );
+                  }}
                   onBooked={(booking) => {
                     setMessages((prev) =>
                       prev.map((item, idx) =>
@@ -685,68 +959,117 @@ export default function ChatAssistant({
               </div>
             )}
 
-            {/* Preview ảnh đính kèm + Chọn phân khúc dòng xe trước khi gửi */}
-            {attachedFile && attachedPreview && (
+            {/* Preview danh sách ảnh đính kèm (tối đa 5 ảnh) + Bắt buộc nhập Hãng/Dòng xe */}
+            {attachedFiles.length > 0 && (
               <div className="mx-4 mb-2 p-3 rounded-xl bg-bgsoft border border-primary/25 space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={attachedPreview}
-                      alt="Preview xe"
-                      className="w-14 h-14 rounded-lg object-cover border border-ink/10 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-ink truncate">
-                          {attachedFile.name}
-                        </span>
-                        <span className="text-[11px] text-ink-muted shrink-0">
-                          ({(attachedFile.size / 1024).toFixed(0)} KB)
-                        </span>
-                      </div>
-                      <p className="text-xs text-primary font-medium mt-0.5">
-                        Ảnh đã sẵn sàng - chọn dòng xe (tuỳ chọn) để ước tính chi phí sát hơn
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-xs text-primary font-semibold">
+                        Đã chọn {attachedFiles.length}/{MAX_ATTACHED_IMAGES} ảnh — bắt buộc nhập Hãng xe &amp; Dòng xe
                       </p>
+                      <div className="flex items-center gap-2">
+                        {attachedFiles.length < MAX_ATTACHED_IMAGES && (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="text-[11px] font-semibold text-primary hover:underline"
+                          >
+                            + Thêm ảnh
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={clearAttachment}
+                          className="text-[11px] text-ink-muted hover:text-red-600"
+                        >
+                          Xoá tất cả
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {attachedPreviews.map((url, idx) => (
+                        <div
+                          key={`${url}-${idx}`}
+                          className="relative w-14 h-14 rounded-lg overflow-hidden border border-ink/15 bg-white shrink-0 group"
+                        >
+                          <img
+                            src={url}
+                            alt={`Ảnh xe ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute bottom-0 left-0 bg-black/70 text-white text-[9px] px-1 rounded-tr font-mono">
+                            #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeAttachmentAt(idx)}
+                            title="Xoá ảnh này"
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 hover:bg-red-600 text-white flex items-center justify-center"
+                          >
+                            <IconClose size={10} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={clearAttachment}
-                    className="w-7 h-7 rounded-full bg-white hover:bg-red-50 text-ink-muted hover:text-red-600 flex items-center justify-center border border-ink/10 shrink-0 transition-colors"
-                    title="Xoá ảnh đính kèm"
-                  >
-                    <IconClose size={14} />
-                  </button>
                 </div>
 
-                {/* Bộ chọn dòng xe / phân khúc xe để nhân hệ số giá chính xác */}
+                {/* Bắt buộc nhập Hãng xe & Dòng xe khi gửi ảnh phân tích hư hỏng */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-ink/10 items-center">
-                  <div className="sm:col-span-7 flex items-center gap-1.5">
+                  <div className="sm:col-span-6 flex items-center gap-1.5">
                     <IconCar size={16} className="text-primary shrink-0" />
-                    <select
-                      value={selectedPresetIdx}
-                      onChange={(e) =>
-                        setSelectedPresetIdx(Number(e.target.value))
-                      }
-                      className="w-full h-9 px-2.5 rounded-lg border border-ink/15 bg-white text-xs text-ink outline-none focus:border-primary"
-                    >
-                      {VEHICLE_PRESETS.map((p, idx) => (
-                        <option key={idx} value={idx}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="sm:col-span-5">
                     <input
                       type="text"
-                      value={customVehicleBrand}
-                      onChange={(e) => setCustomVehicleBrand(e.target.value)}
-                      placeholder="Hoặc nhập tên xe (VD: Mazda CX-5, C200...)"
-                      className="w-full h-9 px-3 rounded-lg border border-ink/15 bg-white text-xs text-ink outline-none focus:border-primary"
+                      list="chat-vehicle-brands"
+                      value={vehicleBrandInput}
+                      onChange={(e) => {
+                        setVehicleBrandInput(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Hãng xe * (VD: Toyota, Mercedes-Benz...)"
+                      className={`w-full h-9 px-2.5 rounded-lg border bg-white text-xs text-ink outline-none focus:border-primary ${
+                        !vehicleBrandInput.trim()
+                          ? "border-amber-400"
+                          : "border-ink/15"
+                      }`}
                     />
+                    <datalist id="chat-vehicle-brands">
+                      {VEHICLE_BRAND_LIST.map((b) => (
+                        <option key={b} value={b} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div className="sm:col-span-6">
+                    <input
+                      type="text"
+                      list="chat-vehicle-models"
+                      value={vehicleModelInput}
+                      onChange={(e) => {
+                        setVehicleModelInput(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Dòng xe * (VD: Vios, CX-5, C200, VF8...)"
+                      className={`w-full h-9 px-3 rounded-lg border bg-white text-xs text-ink outline-none focus:border-primary ${
+                        !vehicleModelInput.trim()
+                          ? "border-amber-400"
+                          : "border-ink/15"
+                      }`}
+                    />
+                    <datalist id="chat-vehicle-models">
+                      {(VEHICLE_BRAND_MODELS[vehicleBrandInput.trim()] ?? []).map(
+                        (m) => (
+                          <option key={m} value={m} />
+                        ),
+                      )}
+                    </datalist>
                   </div>
                 </div>
+                {(!vehicleBrandInput.trim() || !vehicleModelInput.trim()) && (
+                  <p className="text-[11px] text-amber-700 font-medium">
+                    * Bắt buộc điền cả <strong>Hãng xe</strong> và <strong>Dòng xe</strong> trước khi gửi ảnh giám định AI.
+                  </p>
+                )}
               </div>
             )}
 
@@ -756,6 +1079,7 @@ export default function ChatAssistant({
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                multiple
                 onChange={handleFileChange}
                 className="hidden"
               />
@@ -763,15 +1087,19 @@ export default function ChatAssistant({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={typing}
-                title="Đính kèm ảnh xe"
+                title="Đính kèm 1 hoặc nhiều ảnh xe (tối đa 5 ảnh)"
                 className={`h-11 px-3 rounded-xl border flex items-center gap-1.5 text-xs font-medium transition-colors shrink-0 ${
-                  attachedFile
+                  attachedFiles.length > 0
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-ink/15 bg-bgsoft hover:bg-accent/50 text-ink"
                 }`}
               >
                 <IconCamera size={18} />
-                <span className="hidden sm:inline">Gửi ảnh</span>
+                <span className="hidden sm:inline">
+                  {attachedFiles.length > 0
+                    ? `Ảnh (${attachedFiles.length})`
+                    : "Gửi ảnh"}
+                </span>
               </button>
 
               <input
@@ -780,15 +1108,20 @@ export default function ChatAssistant({
                 onPaste={handlePaste}
                 onKeyDown={(e) => e.key === "Enter" && !typing && send()}
                 placeholder={
-                  attachedFile
-                    ? "Mô tả thêm (VD: Xe Mazda CX-5 bị móp cửa sau) hoặc bấm Gửi..."
+                  attachedFiles.length > 0
+                    ? "Mô tả thêm tình trạng xe (tuỳ chọn) hoặc bấm Gửi..."
                     : "Hỏi bất cứ điều gì về xe: bảo dưỡng, chăm sóc, tra cứu biển số, xe cũ…"
                 }
                 className="flex-1 h-11 px-4 rounded-xl border border-ink/15 bg-white outline-none text-sm focus:border-primary"
               />
               <Button
                 onClick={() => send()}
-                disabled={typing || (!input.trim() && !attachedFile)}
+                disabled={
+                  typing ||
+                  (!input.trim() && attachedFiles.length === 0) ||
+                  (attachedFiles.length > 0 &&
+                    (!vehicleBrandInput.trim() || !vehicleModelInput.trim()))
+                }
               >
                 <IconSend size={16} />
                 {!isWidget && <span className="hidden sm:inline">Gửi</span>}
@@ -926,19 +1259,35 @@ function renderFormattedText(text: string) {
 
 function MessageBubble({
   msg,
-  onQuickAsk,
+  onOpenBookingForm,
   onBooked,
 }: {
   msg: Msg;
-  onQuickAsk: (question: string) => void;
+  onOpenBookingForm?: (report: DetectionResponse) => void;
   onBooked?: (booking: BookingResponse) => void;
 }) {
   const isUser = msg.role === "user";
   const [viewMode, setViewMode] = useState<"annotated" | "original">(
     "annotated",
   );
+  const [activeImageIdx, setActiveImageIdx] = useState<number>(0);
 
   const report = msg.damageReport;
+  const userPreviews =
+    msg.imagePreviewUrls && msg.imagePreviewUrls.length > 0
+      ? msg.imagePreviewUrls
+      : msg.imagePreviewUrl
+        ? [msg.imagePreviewUrl]
+        : [];
+  const imageResults = report?.image_results ?? [];
+  const activePerImage =
+    imageResults.length > 0
+      ? (imageResults[activeImageIdx] ?? imageResults[0])
+      : null;
+  const activeAnnotatedB64 =
+    activePerImage?.annotated_image_base64 ?? report?.annotated_image_base64;
+  const activeOriginalUrl =
+    userPreviews[activeImageIdx] ?? userPreviews[0] ?? msg.imagePreviewUrl;
 
   return (
     <div className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
@@ -959,14 +1308,34 @@ function MessageBubble({
             : "bg-bgsoft text-ink rounded-tl-md border border-ink/5",
         ].join(" ")}
       >
-        {/* Nếu là tin nhắn của User có đính kèm ảnh */}
-        {isUser && msg.imagePreviewUrl && (
-          <div className="mb-2.5 rounded-xl overflow-hidden border border-white/20 max-w-xs">
-            <img
-              src={msg.imagePreviewUrl}
-              alt="Ảnh xe người dùng gửi"
-              className="w-full h-auto block object-cover max-h-56"
-            />
+        {/* Nếu là tin nhắn của User có đính kèm 1 hoặc nhiều ảnh */}
+        {isUser && userPreviews.length > 0 && (
+          <div
+            className={`mb-2.5 grid gap-1.5 ${
+              userPreviews.length === 1
+                ? "grid-cols-1 max-w-xs"
+                : "grid-cols-2 sm:grid-cols-3 max-w-md"
+            }`}
+          >
+            {userPreviews.map((url, idx) => (
+              <div
+                key={`${url}-${idx}`}
+                className="relative rounded-xl overflow-hidden border border-white/20"
+              >
+                <img
+                  src={url}
+                  alt={`Ảnh xe người dùng gửi #${idx + 1}`}
+                  className={`w-full block object-cover ${
+                    userPreviews.length === 1 ? "h-auto max-h-56" : "h-24"
+                  }`}
+                />
+                {userPreviews.length > 1 && (
+                  <span className="absolute bottom-1 left-1 bg-black/70 text-white text-[10px] px-1.5 py-0.2 rounded font-mono">
+                    Ảnh #{idx + 1}
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
         )}
 
@@ -996,11 +1365,30 @@ function MessageBubble({
             </div>
 
             <div className="p-3.5 space-y-3.5">
-              {/* Ảnh phân đoạn AI vs Ảnh gốc */}
-              {(report.annotated_image_base64 || msg.imagePreviewUrl) && (
-                <div>
-                  {report.annotated_image_base64 && msg.imagePreviewUrl && (
-                    <div className="flex gap-1 bg-bgsoft p-1 rounded-lg mb-2 w-fit">
+              {/* Ảnh phân đoạn AI vs Ảnh gốc (hỗ trợ chuyển qua lại khi có nhiều ảnh) */}
+              {(activeAnnotatedB64 || activeOriginalUrl) && (
+                <div className="space-y-2">
+                  {imageResults.length > 1 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {imageResults.map((ir, idx) => (
+                        <button
+                          key={ir.image_index}
+                          type="button"
+                          onClick={() => setActiveImageIdx(idx)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                            activeImageIdx === idx
+                              ? "bg-primary text-white border-primary"
+                              : "bg-bgsoft text-ink border-ink/10 hover:border-primary/40"
+                          }`}
+                        >
+                          Ảnh #{ir.image_index} ({ir.num_detections} lỗi)
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeAnnotatedB64 && activeOriginalUrl && (
+                    <div className="flex gap-1 bg-bgsoft p-1 rounded-lg w-fit">
                       <button
                         type="button"
                         onClick={() => setViewMode("annotated")}
@@ -1027,22 +1415,23 @@ function MessageBubble({
                   )}
 
                   <div className="relative rounded-xl overflow-hidden border border-ink/10 bg-black/5">
-                    {viewMode === "annotated" &&
-                    report.annotated_image_base64 ? (
+                    {viewMode === "annotated" && activeAnnotatedB64 ? (
                       <img
-                        src={`data:image/jpeg;base64,${report.annotated_image_base64}`}
+                        src={`data:image/jpeg;base64,${activeAnnotatedB64}`}
                         alt="Ảnh phân đoạn hư hỏng AI"
                         className="w-full max-h-80 object-contain mx-auto block"
                       />
-                    ) : msg.imagePreviewUrl ? (
+                    ) : activeOriginalUrl ? (
                       <img
-                        src={msg.imagePreviewUrl}
+                        src={activeOriginalUrl}
                         alt="Ảnh gốc"
                         className="w-full max-h-80 object-contain mx-auto block"
                       />
                     ) : null}
                     <div className="absolute bottom-2 right-2 bg-black/75 text-white text-[11px] px-2 py-0.5 rounded font-mono">
-                      {report.num_detections} vùng hư hỏng
+                      {activePerImage
+                        ? `Ảnh #${activePerImage.image_index}: ${activePerImage.num_detections} vùng hư hỏng`
+                        : `${report.num_detections} vùng hư hỏng`}
                     </div>
                   </div>
                 </div>
@@ -1248,8 +1637,16 @@ function MessageBubble({
                           className="p-2.5 rounded-xl bg-primary/5 hover:bg-primary/10 border border-primary/15 flex items-center justify-between gap-2 transition-colors"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-primary truncate">
-                              {item.name}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-semibold text-primary truncate">
+                                {item.name}
+                              </span>
+                              {(item.pricing_source === "EXACT" ||
+                                item.pricing_source === "BRAND") && (
+                                <span className="px-1.5 py-0.2 rounded bg-green-100 text-green-800 text-[10px] font-medium shrink-0">
+                                  Giá DB theo xe
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-ink-muted truncate">
                               {item.reason}
@@ -1275,15 +1672,15 @@ function MessageBubble({
                 <div className="pt-1 flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
-                    onClick={() =>
-                      onQuickAsk(
-                        `Kiểm tra lịch trống tại xưởng vào ngày mai để tôi đặt lịch sửa chữa xe ${report.vehicle_info || ""} theo báo giá vừa phân tích.`,
-                      )
-                    }
+                    onClick={() => onOpenBookingForm?.(report)}
                     className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-1.5"
                   >
                     <IconWrench size={13} />
-                    <span>Đặt lịch sửa chữa trên Chat</span>
+                    <span>
+                      {msg.showBookingForm
+                        ? "Đang mở bảng đặt lịch bên dưới"
+                        : "Đặt lịch sửa chữa (gắn sẵn dịch vụ)"}
+                    </span>
                   </button>
                   <Link
                     to="/services?category=S%E1%BB%ADa%20ch%E1%BB%AFa"
@@ -1307,6 +1704,18 @@ function MessageBubble({
         {!isUser && msg.showBookingForm && (
           <InlineBookingForm
             initialNote={msg.bookingFormNote}
+            initialServiceIds={msg.bookingFormServiceIds}
+            initialVehicleBrand={msg.bookingFormVehicleBrand}
+            initialPriceOverrides={msg.bookingFormPriceOverrides}
+            initialSymptomSummary={
+              msg.bookingFormSymptomSummary ??
+              buildSymptomSummaryFromReport(msg.damageReport)
+            }
+            initialSymptomQuery={msg.bookingFormSymptomQuery}
+            initialDamageImageBase64={
+              msg.bookingFormDamageImageBase64 ??
+              msg.damageReport?.annotated_image_base64
+            }
             initialBooked={msg.bookedResult ?? null}
             onBooked={onBooked}
           />

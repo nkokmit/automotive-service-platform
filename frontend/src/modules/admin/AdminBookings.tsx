@@ -190,6 +190,9 @@ export default function AdminBookings() {
       if (!s) return true;
       return (
         b.licensePlateSnapshot?.toLowerCase().includes(s) ||
+        b.vehicleBrandSnapshot?.toLowerCase().includes(s) ||
+        b.vehicleModelSnapshot?.toLowerCase().includes(s) ||
+        b.symptomSummary?.toLowerCase().includes(s) ||
         b.customerNote?.toLowerCase().includes(s) ||
         b.services.some((sv) =>
           sv.serviceNameSnapshot?.toLowerCase().includes(s),
@@ -522,14 +525,57 @@ export default function AdminBookings() {
                       className="border-b border-ink/5 hover:bg-bgsoft/40"
                     >
                       <td className="px-4 py-3">
-                        <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-lg text-xs">
-                          {b.licensePlateSnapshot}
-                        </span>
-                        {b.customerNote && (
-                          <div className="text-[11px] text-ink-muted mt-1 max-w-[220px] truncate">
-                            {b.customerNote}
+                        <div className="flex items-start gap-2.5">
+                          {b.damageImageUrl && (
+                            <a
+                              href={b.damageImageUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Bấm xem ảnh hư hỏng kích thước đầy đủ"
+                              className="shrink-0 block rounded-lg overflow-hidden border border-ink/15 hover:opacity-90 transition-opacity"
+                            >
+                              <img
+                                src={b.damageImageUrl}
+                                alt="Ảnh hư hỏng AI"
+                                className="w-12 h-12 object-cover"
+                              />
+                            </a>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-lg text-xs">
+                                {b.licensePlateSnapshot}
+                              </span>
+                              {(b.vehicleBrandSnapshot ||
+                                b.vehicleModelSnapshot) && (
+                                <span className="text-xs font-semibold text-ink">
+                                  {[
+                                    b.vehicleBrandSnapshot,
+                                    b.vehicleModelSnapshot,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                </span>
+                              )}
+                            </div>
+                            {b.symptomSummary && (
+                              <div
+                                className="text-[11px] text-primary bg-primary/5 border border-primary/15 rounded-md px-2 py-1 mt-1 max-w-[260px] whitespace-pre-line line-clamp-3"
+                                title={b.symptomSummary}
+                              >
+                                {b.symptomSummary}
+                              </div>
+                            )}
+                            {b.customerNote && (
+                              <div
+                                className="text-[11px] text-ink-muted mt-1 max-w-[240px] truncate"
+                                title={b.customerNote}
+                              >
+                                {b.customerNote}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         {b.services.length === 0 ? (
@@ -786,7 +832,7 @@ function BookingCheckInModal({
   const [loading, setLoading] = useState(true);
   const [vehicleId, setVehicleId] = useState("");
   const [odometer, setOdometer] = useState("");
-  const [condition, setCondition] = useState("");
+  const [condition, setCondition] = useState(booking.symptomSummary ?? "");
   const [busy, setBusy] = useState(false);
   /** Đang mở modal thêm phương tiện mới. */
   const [addingVehicle, setAddingVehicle] = useState(false);
@@ -857,9 +903,41 @@ function BookingCheckInModal({
               Biển số{" "}
               <span className="font-mono font-semibold text-ink">
                 {booking.licensePlateSnapshot}
-              </span>{" "}
+              </span>
+              {(booking.vehicleBrandSnapshot ||
+                booking.vehicleModelSnapshot) && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span className="font-semibold text-ink">
+                    {[
+                      booking.vehicleBrandSnapshot,
+                      booking.vehicleModelSnapshot,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </span>
+                </>
+              )}{" "}
               · {booking.startAt ? fmtTime(booking.startAt) : ""}
             </p>
+            {booking.damageImageUrl && (
+              <div className="mt-2 flex items-center gap-2">
+                <a
+                  href={booking.damageImageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs text-primary font-medium hover:underline"
+                >
+                  <img
+                    src={booking.damageImageUrl}
+                    alt="Ảnh hư hỏng từ lịch hẹn"
+                    className="w-10 h-10 rounded-lg object-cover border border-ink/15"
+                  />
+                  <span>Xem ảnh hư hỏng khách gửi (AI) ↗</span>
+                </a>
+              </div>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -935,14 +1013,14 @@ function BookingCheckInModal({
 
           <div>
             <label className="text-sm font-medium text-ink mb-1.5 block">
-              Tình trạng xe
+              Tình trạng xe &amp; triệu chứng khách báo
             </label>
-            <input
-              type="text"
-              placeholder="VD: xướt chốt sân, vô-lăng bển…"
+            <textarea
+              rows={5}
+              placeholder="VD: Khách báo xe khó nổ nghi ắc quy yếu, xước cản trước, lốp xẹp…"
               value={condition}
               onChange={(e) => setCondition(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+              className="w-full p-3 rounded-xl border border-ink/15 bg-white text-sm leading-relaxed outline-none focus:border-primary resize-y"
             />
           </div>
 
