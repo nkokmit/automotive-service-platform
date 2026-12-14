@@ -54,6 +54,8 @@ class BookingTransactionServiceImplManageTest {
     private BookingStatusHistoryService bookingStatusHistoryService;
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
+    @Mock
+    private BookingProtectionService protectionService;
 
     private BookingTransactionServiceImpl service;
     private Booking booking;
@@ -63,7 +65,7 @@ class BookingTransactionServiceImplManageTest {
     void setUp() {
         service = new BookingTransactionServiceImpl(bookingRepository, bookingServiceRepository,
                 capacityCheckService, bookingStatusHistoryService, applicationEventPublisher,
-                ZoneId.of("Asia/Ho_Chi_Minh"));
+                ZoneId.of("Asia/Ho_Chi_Minh"), protectionService);
         Instant start = Instant.now().plusSeconds(86_400);
         booking = Booking.builder()
                 .id(BOOKING_ID)

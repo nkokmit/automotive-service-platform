@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,9 +44,16 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
     private final BookingStatusHistoryService bookingStatusHistoryService;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final ZoneId scheduleZoneId;
+    private final BookingProtectionService protectionService;
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
+    public java.util.Optional<BookingResponse> findCreationReplay(UUID customerId, BookingCreateRequest request) {
+        return protectionService.findReplay(customerId, request).map(id -> findMine(customerId, id));
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse create(
             BookingCreateRequest request,
             UUID customerId,
@@ -58,7 +66,7 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse create(
             BookingCreateRequest request,
             UUID customerId,
@@ -69,12 +77,25 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
             UUID createdBy,
             String initialReason
     ) {
+        // Always acquire customer before day. This also serializes requests on different dates.
+        protectionService.lockCustomer(customerId);
+        if (source == BookingSource.ONLINE) {
+            var replay = protectionService.findReplay(customerId, request);
+            if (replay.isPresent()) {
+                return findMine(customerId, replay.get());
+            }
+            protectionService.checkCustomerQuota(customerId);
+        }
         // Bookings do not span midnight, so locking the start date serializes all overlapping bookings.
         LocalDate lockDate = request.startAt().atZone(scheduleZoneId).toLocalDate();
         bookingRepository.insertCapacityDayLockIfAbsent(lockDate);
         if (bookingRepository.lockCapacityDay(lockDate) == null) {
             throw new IllegalStateException("Booking capacity day lock row is missing");
         }
+
+        Instant requestedEnd = com.example.booking_service.capacity.SequentialDemandBuilder
+                .build(request.startAt(), serviceSlots).getLast().end();
+        protectionService.checkPlateOverlap(request.licensePlate(), request.startAt(), requestedEnd, null);
 
         CapacityCheckResult capacity = capacityCheckService.check(request.startAt(), serviceSlots, supply);
         if (!capacity.feasible()) {
@@ -112,6 +133,11 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
         }
         bookingServiceRepository.saveAll(serviceEntities);
         bookingStatusHistoryService.recordInitialStatus(saved, changedBy, initialReason);
+        if (source == BookingSource.ONLINE && request.idempotencyKey() != null) {
+            // JDBC receipt FK must see the JPA insert on the shared transaction connection.
+            bookingRepository.flush();
+            protectionService.recordReceipt(customerId, request, saved.getId());
+        }
         applicationEventPublisher.publishEvent(new BookingCreatedDomainEvent(
                 UUID.randomUUID(),
                 saved.getId(),
@@ -176,7 +202,7 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse reschedule(
             UUID customerId,
             UUID bookingId,
@@ -188,7 +214,7 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public BookingResponse rescheduleByStaff(
             UUID bookingId,
             Instant requestedStartAt,
@@ -252,6 +278,10 @@ public class BookingTransactionServiceImpl implements BookingTransactionService 
         }
 
         lockCapacityDates(booking.getStartAt(), requestedStartAt);
+        Instant requestedEnd = com.example.booking_service.capacity.SequentialDemandBuilder
+                .build(requestedStartAt, services).getLast().end();
+        protectionService.checkPlateOverlap(booking.getLicensePlateSnapshot(), requestedStartAt,
+                requestedEnd, bookingId);
         CapacityCheckResult capacity = capacityCheckService.check(
                 requestedStartAt, services, supply, bookingId);
         if (!capacity.feasible()) {

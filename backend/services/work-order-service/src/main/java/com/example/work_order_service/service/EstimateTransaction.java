@@ -88,6 +88,7 @@ public class EstimateTransaction {
                 .code(codeGenerator.nextEstimateCode())
                 .workOrder(workOrder)
                 .type(request.type())
+                .note(normalizeNote(request.note()))
                 .status(EstimateStatus.DRAFT)
                 .createdBy(createdBy)
                 .build());
@@ -124,6 +125,19 @@ public class EstimateTransaction {
     @Transactional(readOnly = true)
     public EstimateResponse get(UUID estimateId) {
         return toResponse(findEstimate(estimateId));
+    }
+
+    @Transactional
+    public EstimateResponse updateNote(UUID estimateId, String note) {
+        Estimate estimate = findEstimateForUpdate(estimateId);
+        requireDraft(estimate);
+        estimate.setNote(normalizeNote(note));
+        estimateRepository.save(estimate);
+        return toResponse(estimate);
+    }
+
+    private String normalizeNote(String note) {
+        return note == null || note.isBlank() ? null : note.strip();
     }
 
     @Transactional

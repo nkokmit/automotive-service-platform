@@ -36,6 +36,7 @@ public class EstimateMapper {
                 estimate.getWorkOrder().getId(),
                 estimate.getType(),
                 estimate.getStatus(),
+                estimate.getNote(),
                 estimate.getTotalLaborAmount(),
                 estimate.getTotalPartsAmount(),
                 estimate.getTotalAmount(),

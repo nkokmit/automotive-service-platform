@@ -85,6 +85,12 @@ export default function EstimateReviewTab() {
       </div></Card>
       {estimate && <Card><div className="p-5 space-y-5">
         <div className="flex justify-between gap-3"><div><h2 className="font-semibold text-lg">Báo giá {estimate.code}</h2><p className="text-xs text-ink-muted">{estimate.type === "INITIAL" ? "Báo giá ban đầu" : "Báo giá bổ sung"}</p></div><Badge tone="warning">Chờ duyệt</Badge></div>
+        {estimate.note && (
+          <section className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <h3 className="text-sm font-semibold mb-2">Ghi chú từ xưởng · Lý do đề xuất dịch vụ</h3>
+            <p className="text-sm text-ink-light whitespace-pre-wrap break-words">{estimate.note}</p>
+          </section>
+        )}
         <div className="space-y-2">
           {estimate.serviceLines.map((line) => <DecisionRow key={line.id} id={line.id} name={line.snapshotName ?? "Dịch vụ"} detail="Dịch vụ" amount={line.totalPrice} value={decisions[line.id]} onChange={(value) => setDecisions((current) => ({ ...current, [line.id]: value }))} />)}
           {estimate.partLines.map((line) => <DecisionRow key={line.id} id={line.id} name={line.snapshotName ?? "Phụ tùng"} detail={`Phụ tùng · SL ${line.requestedQuantity}`} amount={line.totalPrice} value={decisions[line.id]} onChange={(value) => setDecisions((current) => ({ ...current, [line.id]: value }))} />)}

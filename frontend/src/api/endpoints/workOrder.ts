@@ -193,6 +193,17 @@ export const estimateApi = {
     );
   },
 
+  /** Cập nhật ghi chú giải thích cho báo giá DRAFT (ESTIMATE_UPDATE). */
+  updateNote: async (
+    estimateId: string,
+    note: string | null,
+  ): Promise<EstimateResponse> => {
+    return client.request<EstimateResponse>(`/api/estimates/${estimateId}/note`, {
+      method: "PATCH",
+      body: { note },
+    });
+  },
+
   /** Danh sách estimate (summary) của một Work Order. */
   listByWorkOrder: async (
     workOrderId: string,
