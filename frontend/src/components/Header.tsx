@@ -22,6 +22,7 @@ const navItems = [
   { to: "/services", label: "Đặt lịch sửa chữa" },
   { to: "/news", label: "Tin tức" },
   { to: "/about", label: "Về Chúng Tôi" },
+  { to: "/contact", label: "Liên hệ" },
 ];
 
 export default function Header() {

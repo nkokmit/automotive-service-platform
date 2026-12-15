@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import App from "./App";
 import Home from "./pages/Home";
 import About from "./pages/About";
+import Contact from "./pages/Contact";
 import { hydrateUser } from "./data/authStore";
 
 // Auth module
@@ -129,8 +130,9 @@ hydrateUser().finally(() => {
               <Route path="news" element={<NewsList />} />
               <Route path="news/:slug" element={<NewsDetail />} />
 
-              {/* ============ ABOUT US (về chúng tôi) ============ */}
+              {/* ============ ABOUT US & CONTACT ============ */}
               <Route path="about" element={<About />} />
+              <Route path="contact" element={<Contact />} />
 
               {/* ============ WARRANTY module (phiếu bảo hành) ============ */}
               <Route

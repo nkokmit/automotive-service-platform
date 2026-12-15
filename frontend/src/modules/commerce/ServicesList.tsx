@@ -14,6 +14,7 @@ import Card from "../../components/Card";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
+import Pagination, { useClientPagination } from "../../components/Pagination";
 import { SkeletonGrid } from "../../components/Loading";
 import { GARAGE } from "../../config/garage";
 import {
@@ -90,6 +91,19 @@ export default function ServicesList() {
     }
     return result;
   }, [services, filters, sort, query]);
+
+  const { page, setPage, pageSize, paged, total } = useClientPagination(
+    filtered,
+    {
+      pageSize: 8,
+      resetKey: `${filters.category}|${filters.maxPrice}|${sort}|${query}`,
+    },
+  );
+
+  const handlePageChange = (next: number) => {
+    setPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="container-page py-6 md:py-8">
@@ -222,11 +236,22 @@ export default function ServicesList() {
               </div>
             </Card>
           ) : (
-            <div className="space-y-4">
-              {filtered.map((s) => (
-                <ServiceCard key={s.id} service={s} />
-              ))}
-            </div>
+            <>
+              <div className="space-y-4">
+                {paged.map((s) => (
+                  <ServiceCard key={s.id} service={s} />
+                ))}
+              </div>
+              <div className="mt-6 rounded-2xl border border-ink/8 bg-white overflow-hidden">
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  totalItems={total}
+                  onPageChange={handlePageChange}
+                  itemLabel="dịch vụ"
+                />
+              </div>
+            </>
           )}
         </div>
       </div>

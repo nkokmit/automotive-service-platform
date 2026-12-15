@@ -101,7 +101,7 @@ export const mockServices: CatalogService[] = [
     requiredTechs: 2,
     priceFrom: 2500000,
     priceTo: 4500000,
-    image: IMG("photo-1632823471565-1ecdf5c6da77"),
+    image: "/images/services/paint-body.jpg",
     warrantyMonths: 12,
     includes: [
       "Sơn chính hãng theo mã màu xe",
@@ -301,7 +301,7 @@ export const mockParts: CatalogPart[] = [
     unit: "Cái",
     priceVND: 1450000,
     stockQty: 56,
-    image: IMG("photo-1620714223084-8fcacc6dfd75"),
+    image: "/images/services/electrical-battery.jpg",
     shortDescription:
       "Ắc quy khô miễn bảo dưỡng, phù hợp sedan/hatchback phổ thông.",
     compatibleCars: ["Toyota Vios", "Honda City", "Hyundai Accent", "Kia Morning"],
@@ -322,7 +322,7 @@ export const mockParts: CatalogPart[] = [
     priceVND: 520000,
     originalPriceVND: 580000,
     stockQty: 120,
-    image: IMG("photo-1632823471565-1ecdf5c6da77"),
+    image: "/images/services/oil-maintenance.jpg",
     shortDescription:
       "Dầu bán tổng hợp, bảo vệ động cơ ngay từ lúc khởi động.",
     compatibleCars: ["Toyota Vios", "Honda City", "Mazda 3", "Hyundai Accent"],
