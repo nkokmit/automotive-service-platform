@@ -12,6 +12,7 @@ import {
   IconCheck,
   IconWrench,
   IconCar,
+  IconRefresh,
 } from "../../components/icons";
 import Button from "../../components/Button";
 import Card from "../../components/Card";
@@ -23,7 +24,9 @@ import InlineBookingForm, {
   type ServiceQuoteOverride,
 } from "./InlineBookingForm";
 import {
+  buildShortRepairNoteFromReport,
   buildSymptomSummaryFromReport,
+  extractReportImagesBase64,
   extractVehicleFromPrompt,
   isUuid,
   resolveDbRecommendedServices,
@@ -101,9 +104,20 @@ function overallTone(severity: DetectionResponse["overall_severity"]): Tone {
   }
 }
 
+interface RetryPayload {
+  rawText: string;
+  effectiveMessage: string;
+  effectiveBrand?: string;
+  effectiveSegment?: string;
+  imagesBase64: string[];
+  previews: string[];
+}
+
 interface Msg {
   role: "user" | "assistant";
   content: string;
+  isError?: boolean;
+  retryPayload?: RetryPayload;
   imagePreviewUrl?: string;
   imagePreviewUrls?: string[];
   damageReport?: DetectionResponse | null;
@@ -116,6 +130,7 @@ interface Msg {
   bookingFormSymptomSummary?: string;
   bookingFormSymptomQuery?: string;
   bookingFormDamageImageBase64?: string;
+  bookingFormDamageImagesBase64?: string[];
   bookedResult?: BookingResponse | null;
 }
 
@@ -354,6 +369,15 @@ function persistChatState(sid: string, msgs: Msg[]) {
               })),
             }
           : m.damageReport,
+        retryPayload: m.retryPayload
+          ? {
+              ...m.retryPayload,
+              imagesBase64: [],
+              previews: m.retryPayload.previews.filter(
+                (u) => !u.startsWith("blob:"),
+              ),
+            }
+          : undefined,
       }));
       sessionStorage.setItem(
         CHAT_STORAGE_KEY,
@@ -380,8 +404,11 @@ export default function ChatAssistant({
   const [typing, setTyping] = useState(false);
   const [typingWithImage, setTypingWithImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
-  const [attachedPreviews, setAttachedPreviews] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<
+    Array<{ file: File; previewUrl: string }>
+  >([]);
+  const attachedFiles = attachments.map((a) => a.file);
+  const attachedPreviews = attachments.map((a) => a.previewUrl);
   const [vehicleBrandInput, setVehicleBrandInput] = useState<string>("");
   const [vehicleModelInput, setVehicleModelInput] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
@@ -405,8 +432,8 @@ export default function ChatAssistant({
     }
     setMessages(fresh);
     setError(null);
-    setAttachedFiles([]);
-    setAttachedPreviews([]);
+    attachments.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+    setAttachments([]);
   };
 
   // Khi mở trang toàn màn hình `/ai/assistant`, luôn đặt cửa sổ trình duyệt ở đầu trang
@@ -450,21 +477,24 @@ export default function ChatAssistant({
     }
     if (validFiles.length === 0) return;
 
-    setError(null);
-    setAttachedFiles((prev) => {
-      const remaining = MAX_ATTACHED_IMAGES - prev.length;
-      if (remaining <= 0) {
-        setError(`Tối đa gửi ${MAX_ATTACHED_IMAGES} ảnh trong một lần phân tích.`);
-        return prev;
-      }
-      const accepted = validFiles.slice(0, remaining);
-      if (validFiles.length > remaining) {
-        setError(`Đã chọn tối đa ${MAX_ATTACHED_IMAGES} ảnh trong một lần gửi.`);
-      }
-      const newUrls = accepted.map((f) => URL.createObjectURL(f));
-      setAttachedPreviews((prevUrls) => [...prevUrls, ...newUrls]);
-      return [...prev, ...accepted];
-    });
+    const remaining = MAX_ATTACHED_IMAGES - attachments.length;
+    if (remaining <= 0) {
+      setError(`Tối đa gửi ${MAX_ATTACHED_IMAGES} ảnh trong một lần phân tích.`);
+      return;
+    }
+
+    const accepted = validFiles.slice(0, remaining);
+    if (validFiles.length > remaining) {
+      setError(`Đã chọn tối đa ${MAX_ATTACHED_IMAGES} ảnh trong một lần gửi.`);
+    } else {
+      setError(null);
+    }
+
+    const newItems = accepted.map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    setAttachments((prev) => [...prev, ...newItems].slice(0, MAX_ATTACHED_IMAGES));
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -475,18 +505,14 @@ export default function ChatAssistant({
   };
 
   const removeAttachmentAt = (idx: number) => {
-    setAttachedPreviews((prev) => {
-      const target = prev[idx];
-      if (target) URL.revokeObjectURL(target);
-      return prev.filter((_, i) => i !== idx);
-    });
-    setAttachedFiles((prev) => prev.filter((_, i) => i !== idx));
+    const target = attachments[idx];
+    if (target) URL.revokeObjectURL(target.previewUrl);
+    setAttachments((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const clearAttachment = () => {
-    attachedPreviews.forEach((u) => URL.revokeObjectURL(u));
-    setAttachedFiles([]);
-    setAttachedPreviews([]);
+    attachments.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+    setAttachments([]);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
@@ -523,60 +549,26 @@ export default function ChatAssistant({
     }
   };
 
-  const send = async (text?: string) => {
-    const rawText = (text ?? input).trim();
-    const currentFiles = attachedFiles;
-    const currentPreviews = attachedPreviews;
-    const hasImages = currentFiles.length > 0;
-
-    if (!rawText && !hasImages) return;
-
-    const cleanBrand = vehicleBrandInput.trim();
-    const cleanModel = vehicleModelInput.trim();
-    if (hasImages && (!cleanBrand || !cleanModel)) {
-      setError(
-        "Vui lòng nhập đầy đủ Hãng xe và Dòng xe (bắt buộc) trước khi gửi ảnh phân tích hư hỏng.",
-      );
-      return;
+  const executeAgentRequest = async (
+    retryData: RetryPayload,
+    replaceErrorIndex?: number,
+  ) => {
+    if (replaceErrorIndex !== undefined) {
+      setMessages((m) => m.filter((_, idx) => idx !== replaceErrorIndex));
     }
-
-    const effectiveBrand =
-      hasImages && cleanBrand && cleanModel
-        ? `${cleanBrand} ${cleanModel}`
-        : undefined;
-    const effectiveSegment = undefined;
-
-    const vehicleTag = effectiveBrand ? ` [Dòng xe: ${effectiveBrand}]` : "";
-    const defaultImgText =
-      currentFiles.length > 1
-        ? `📷 Kiểm tra tình trạng xe trong ${currentFiles.length} ảnh này giúp tôi.`
-        : "📷 Kiểm tra tình trạng xe trong ảnh này giúp tôi.";
-    const displayContent =
-      (rawText || defaultImgText) + (hasImages && vehicleTag ? vehicleTag : "");
-    const effectiveMessage = rawText || DEFAULT_IMAGE_QUESTION;
-
-    const userMsg: Msg = {
-      role: "user",
-      content: displayContent,
-      imagePreviewUrl: currentPreviews[0] ?? undefined,
-      imagePreviewUrls: currentPreviews.length > 0 ? currentPreviews : undefined,
-    };
-
-    setMessages((m) => [...m, userMsg]);
-    setInput("");
-    setAttachedFiles([]);
-    setAttachedPreviews([]);
     setError(null);
-    setTypingWithImage(hasImages);
+    setTypingWithImage(retryData.imagesBase64.length > 0);
     setTyping(true);
 
     try {
-      let imagesBase64: string[] = [];
-      if (hasImages) {
-        imagesBase64 = await Promise.all(
-          currentFiles.map((file) => fileToBase64(file)),
-        );
-      }
+      const {
+        rawText,
+        effectiveMessage,
+        effectiveBrand,
+        effectiveSegment,
+        imagesBase64,
+        previews: currentPreviews,
+      } = retryData;
 
       const payload: ChatRequest = {
         message: effectiveMessage,
@@ -601,7 +593,9 @@ export default function ChatAssistant({
       let prefillSymptomSummary: string | undefined;
       let prefillSymptomQuery: string | undefined;
       let prefillDamageImageBase64: string | undefined;
-      let prefillNote: string | undefined = res.damage_report?.summary || undefined;
+      let prefillDamageImagesBase64: string[] | undefined;
+      let prefillNote: string | undefined =
+        buildShortRepairNoteFromReport(res.damage_report) || undefined;
 
       if (showForm) {
         // Gom toàn bộ triệu chứng khách đã trao đổi trong phiên chat (VD: ắc quy ở lượt đầu + ảnh ở lượt sau)
@@ -657,13 +651,16 @@ export default function ChatAssistant({
             prefillPriceOverrides = overrides;
           }
           if (!prefillNote && latestReport.damages?.length > 0) {
-            prefillNote = `Sửa chữa ${latestReport.damages.length} hạng mục hư hỏng từ ảnh AI`;
+            prefillNote = buildShortRepairNoteFromReport(latestReport);
           }
           const aiSummary = buildSymptomSummaryFromReport(latestReport);
           prefillSymptomSummary = [customerSymptomLines, aiSummary]
             .filter(Boolean)
             .join("\n\n");
-          prefillDamageImageBase64 = latestReport.annotated_image_base64 || undefined;
+          const reportImgs = extractReportImagesBase64(latestReport);
+          prefillDamageImageBase64 = reportImgs[0] || undefined;
+          prefillDamageImagesBase64 =
+            reportImgs.length > 0 ? reportImgs : undefined;
         } else if (customerSymptomLines) {
           prefillSymptomSummary = customerSymptomLines;
         }
@@ -697,6 +694,7 @@ export default function ChatAssistant({
           bookingFormSymptomSummary: prefillSymptomSummary,
           bookingFormSymptomQuery: prefillSymptomQuery,
           bookingFormDamageImageBase64: prefillDamageImageBase64,
+          bookingFormDamageImagesBase64: prefillDamageImagesBase64,
         },
       ]);
     } catch (err) {
@@ -706,13 +704,85 @@ export default function ChatAssistant({
         ...m,
         {
           role: "assistant",
+          isError: true,
+          retryPayload: retryData,
           content:
-            "Xin lỗi, hiện tại tôi chưa xử lý được yêu cầu này. Vui lòng kiểm tra kết nối AI Service và thử lại.",
+            "Xin lỗi, kết nối tới AI Service bị gián đoạn hoặc chưa xử lý được yêu cầu này. Bạn có thể bấm **Thử gửi lại** bên dưới mà không cần nhập lại nội dung.",
         },
       ]);
     } finally {
       setTyping(false);
     }
+  };
+
+  const send = async (text?: string) => {
+    const rawText = (text ?? input).trim();
+    const currentFiles = attachedFiles;
+    const currentPreviews = attachedPreviews;
+    const hasImages = currentFiles.length > 0;
+
+    if (!rawText && !hasImages) return;
+
+    const cleanBrand = vehicleBrandInput.trim();
+    const cleanModel = vehicleModelInput.trim();
+    if (hasImages && (!cleanBrand || !cleanModel)) {
+      setError(
+        "Vui lòng nhập đầy đủ Hãng xe và Dòng xe (bắt buộc) trước khi gửi ảnh phân tích hư hỏng.",
+      );
+      return;
+    }
+
+    const effectiveBrand =
+      hasImages && cleanBrand && cleanModel
+        ? `${cleanBrand} ${cleanModel}`
+        : undefined;
+    const effectiveSegment = undefined;
+
+    const vehicleTag = effectiveBrand ? ` [Dòng xe: ${effectiveBrand}]` : "";
+    const defaultImgText =
+      currentFiles.length > 1
+        ? `📷 Kiểm tra tình trạng xe trong ${currentFiles.length} ảnh này giúp tôi.`
+        : "📷 Kiểm tra tình trạng xe trong ảnh này giúp tôi.";
+    const displayContent =
+      (rawText || defaultImgText) + (hasImages && vehicleTag ? vehicleTag : "");
+    const effectiveMessage = rawText || DEFAULT_IMAGE_QUESTION;
+
+    const userMsg: Msg = {
+      role: "user",
+      content: displayContent,
+      imagePreviewUrl: currentPreviews[0] ?? undefined,
+      imagePreviewUrls: currentPreviews.length > 0 ? currentPreviews : undefined,
+    };
+
+    setMessages((m) => [...m, userMsg]);
+    setInput("");
+    setAttachments([]);
+    setError(null);
+    setTypingWithImage(hasImages);
+    setTyping(true);
+
+    let imagesBase64: string[] = [];
+    if (hasImages) {
+      try {
+        imagesBase64 = await Promise.all(
+          currentFiles.map((file) => fileToBase64(file)),
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Không thể đọc file ảnh.";
+        setError(msg);
+        setTyping(false);
+        return;
+      }
+    }
+
+    await executeAgentRequest({
+      rawText,
+      effectiveMessage,
+      effectiveBrand,
+      effectiveSegment,
+      imagesBase64,
+      previews: currentPreviews,
+    });
   };
 
   const chatBox = (
@@ -873,9 +943,7 @@ export default function ChatAssistant({
                         };
                       }
                     }
-                    const noteSummary = report.damages?.length
-                      ? `Sửa chữa ${report.damages.length} hạng mục hư hỏng từ ảnh AI`
-                      : "";
+                    const noteSummary = buildShortRepairNoteFromReport(report);
                     const { symptomQuery, customerSymptomLines } =
                       collectConversationSymptomContext(messages);
                     const aiSummary = buildSymptomSummaryFromReport(report);
@@ -885,6 +953,7 @@ export default function ChatAssistant({
                     ]
                       .filter(Boolean)
                       .join("\n\n");
+                    const reportImgs = extractReportImagesBase64(report);
                     setMessages((prev) =>
                       prev.map((item, idx) =>
                         idx === i
@@ -899,7 +968,9 @@ export default function ChatAssistant({
                                 combinedSymptomSummary || undefined,
                               bookingFormSymptomQuery: symptomQuery,
                               bookingFormDamageImageBase64:
-                                report.annotated_image_base64 || undefined,
+                                reportImgs[0] || undefined,
+                              bookingFormDamageImagesBase64:
+                                reportImgs.length > 0 ? reportImgs : undefined,
                               bookingFormNote:
                                 item.bookingFormNote || noteSummary,
                               damageReport:
@@ -921,6 +992,17 @@ export default function ChatAssistant({
                         idx === i ? { ...item, bookedResult: booking } : item,
                       ),
                     );
+                  }}
+                  retryDisabled={typing}
+                  onRetry={(retryData) => {
+                    if (!typing) {
+                      void executeAgentRequest(retryData, i);
+                    }
+                  }}
+                  onRestoreToInput={(retryData) => {
+                    if (retryData.rawText) {
+                      setInput(retryData.rawText);
+                    }
                   }}
                 />
               ))}
@@ -1261,10 +1343,16 @@ function MessageBubble({
   msg,
   onOpenBookingForm,
   onBooked,
+  retryDisabled,
+  onRetry,
+  onRestoreToInput,
 }: {
   msg: Msg;
   onOpenBookingForm?: (report: DetectionResponse) => void;
   onBooked?: (booking: BookingResponse) => void;
+  retryDisabled?: boolean;
+  onRetry?: (retryData: RetryPayload) => void;
+  onRestoreToInput?: (retryData: RetryPayload) => void;
 }) {
   const isUser = msg.role === "user";
   const [viewMode, setViewMode] = useState<"annotated" | "original">(
@@ -1700,6 +1788,31 @@ function MessageBubble({
           {renderFormattedText(msg.content)}
         </div>
 
+        {/* Nút thử gửi lại khi mất kết nối / AI Service lỗi */}
+        {!isUser && msg.isError && msg.retryPayload && (
+          <div className="mt-3 pt-2.5 border-t border-red-200/80 flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={retryDisabled}
+              onClick={() => onRetry?.(msg.retryPayload!)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity"
+            >
+              <IconRefresh size={13} />
+              <span>Thử gửi lại</span>
+            </button>
+            {msg.retryPayload.rawText && (
+              <button
+                type="button"
+                disabled={retryDisabled}
+                onClick={() => onRestoreToInput?.(msg.retryPayload!)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-ink/15 text-ink text-xs font-medium hover:border-primary hover:text-primary disabled:opacity-50 transition-colors"
+              >
+                Đưa lại vào ô nhập
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Form đặt lịch trực tiếp ngay trong khung chat */}
         {!isUser && msg.showBookingForm && (
           <InlineBookingForm
@@ -1715,6 +1828,10 @@ function MessageBubble({
             initialDamageImageBase64={
               msg.bookingFormDamageImageBase64 ??
               msg.damageReport?.annotated_image_base64
+            }
+            initialDamageImagesBase64={
+              msg.bookingFormDamageImagesBase64 ??
+              extractReportImagesBase64(msg.damageReport)
             }
             initialBooked={msg.bookedResult ?? null}
             onBooked={onBooked}

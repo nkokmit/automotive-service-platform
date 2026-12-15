@@ -9,7 +9,7 @@ import {
   IconCar,
   IconBolt,
   IconShield,
-  IconCheck,
+  IconUser,
   IconPhone,
   IconClock,
 } from "../components/icons";
@@ -369,7 +369,11 @@ export default function Home() {
                 Upload ảnh xe, AI tự động phát hiện vết trầy xước, móp, vỡ...
                 và gợi ý chi phí sửa chữa tại {GARAGE.name}.
               </p>
-              <div className="mt-5 inline-flex items-center gap-1 text-sm font-medium">
+              <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-xs text-white/90">
+                <IconUser size={13} />
+                <span>Phải đăng nhập mới sử dụng</span>
+              </div>
+              <div className="mt-4 flex items-center gap-1 text-sm font-medium">
                 Thử ngay <IconArrowRight size={16} />
               </div>
             </div>
@@ -394,7 +398,11 @@ export default function Home() {
                 Hỏi đáp về bảo dưỡng, sửa chữa, linh kiện... Bằng ngôn ngữ
                 tự nhiên, có trích dẫn nguồn từ bài viết chuyên môn.
               </p>
-              <div className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary">
+              <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 text-xs text-primary font-medium">
+                <IconUser size={13} />
+                <span>Phải đăng nhập mới sử dụng</span>
+              </div>
+              <div className="mt-4 flex items-center gap-1 text-sm font-medium text-primary">
                 Trò chuyện ngay <IconArrowRight size={16} />
               </div>
             </div>
@@ -405,64 +413,6 @@ export default function Home() {
 
       {/* ============ ĐÁNH GIÁ KHÁCH HÀNG (GET /api/work-orders/reviews/summary) ============ */}
       <HomeReviewsSection />
-
-      {/* ============== VALUE PROP / TRUST ============== */}
-      <section className="container-page py-8 md:py-12">
-        <div className="grid sm:grid-cols-3 gap-4">
-          {[
-            {
-              icon: <IconShield size={22} className="text-primary" />,
-              title: "Phụ tùng chính hãng",
-              desc: "Mọi linh kiện dùng cho sửa chữa đều là chính hãng, có bảo hành từ nhà sản xuất.",
-            },
-            {
-              icon: <IconCheck size={22} className="text-primary" />,
-              title: "Bảo hành rõ ràng",
-              desc: "Bảo hành dịch vụ đến 12 tháng, cam kết minh bạch từng dòng báo giá.",
-            },
-            {
-              icon: <IconBolt size={22} className="text-primary" />,
-              title: "AI hỗ trợ tức thì",
-              desc: "Phân tích ảnh hư hỏng & tư vấn kỹ thuật mọi lúc.",
-            },
-          ].map((b) => (
-            <div
-              key={b.title}
-              className="bg-white border border-ink/8 rounded-2xl p-5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-bgsoft flex items-center justify-center mb-3">
-                {b.icon}
-              </div>
-              <h3 className="font-semibold mb-1">{b.title}</h3>
-              <p className="text-sm text-ink-light">{b.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ============== CTA ============== */}
-      <section className="container-page py-12 md:py-16">
-        <div className="bg-bgsoft rounded-3xl p-8 md:p-12 text-center">
-          <IconCar size={36} className="text-primary mx-auto mb-4" />
-          <h2 className="text-2xl md:text-3xl font-bold mb-3">
-            Sẵn sàng chăm sóc xe của bạn?
-          </h2>
-          <p className="text-ink-light max-w-xl mx-auto mb-6">
-            Đặt lịch sửa chữa tại {GARAGE.name}, hoặc chụp ảnh xe để AI đánh
-            giá hư hỏng và gợi ý phương án - tất cả chỉ vài thao tác.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link to="/services">
-              <Button size="lg">Đặt lịch ngay</Button>
-            </Link>
-            <Link to="/ai/damage">
-              <Button size="lg" variant="outline">
-                Phân tích hư hỏng
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

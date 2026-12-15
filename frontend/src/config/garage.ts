@@ -49,6 +49,8 @@ export interface GarageProfile {
   mapUrl: string;
   /** Link gọi nhanh. */
   telHref: string;
+  /** Link nhắn tin Zalo. */
+  zaloUrl: string;
 }
 
 const IMG = (seed: string) =>
@@ -92,6 +94,7 @@ export const GARAGE: GarageProfile = {
 
   mapUrl: "https://maps.google.com/?q=96A+Tran+Phu+Ha+Dong+Ha+Noi",
   telHref: "tel:02438761234",
+  zaloUrl: "https://zalo.me/02438761234",
 };
 
 /**

@@ -24,7 +24,9 @@ import InlineBookingForm, {
   type ServiceQuoteOverride,
 } from "./InlineBookingForm";
 import {
+  buildShortRepairNoteFromReport,
   buildSymptomSummaryFromReport,
+  extractReportImagesBase64,
   isUuid,
   resolveDbRecommendedServices,
   VEHICLE_BRAND_LIST,
@@ -1089,7 +1091,10 @@ export default function DamageUpload() {
                         result,
                       )}
                       initialDamageImageBase64={result.annotated_image_base64}
-                      initialNote={`Sửa chữa ${result.num_detections} hạng mục hư hỏng từ ảnh AI`}
+                      initialDamageImagesBase64={extractReportImagesBase64(
+                        result,
+                      )}
+                      initialNote={buildShortRepairNoteFromReport(result)}
                     />
                   );
                 })()}

@@ -625,7 +625,9 @@ function BookingCard({
       minute: "2-digit",
     });
 
-  const canCancel = ["CONFIRMED", "CHECKED_IN"].includes(booking.status);
+  const isCheckedIn = booking.status === "CHECKED_IN";
+  const showActions = booking.status === "CONFIRMED" || isCheckedIn;
+  const actionDisabled = busy || isCheckedIn;
 
   return (
     <Card>
@@ -684,13 +686,25 @@ function BookingCard({
         )}
 
         {/* Actions */}
-        {canCancel && (
-          <div className="flex flex-wrap gap-2 pt-3 border-t border-ink/8">
+        {showActions && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-ink/8">
             <Button
               variant="outline"
               size="sm"
-              disabled={busy}
-              onClick={() => setShowReschedule((v) => !v)}
+              disabled={actionDisabled}
+              title={
+                isCheckedIn
+                  ? "Xe đã được xưởng tiếp nhận, không thể đổi lịch"
+                  : undefined
+              }
+              onClick={() => {
+                if (!isCheckedIn) setShowReschedule((v) => !v);
+              }}
+              className={
+                isCheckedIn
+                  ? "opacity-40 cursor-not-allowed hover:bg-transparent"
+                  : ""
+              }
             >
               <IconRefresh size={14} />
               Đổi lịch
@@ -698,17 +712,33 @@ function BookingCard({
             <Button
               variant="ghost"
               size="sm"
-              disabled={busy}
-              onClick={onCancel}
-              className="text-red-600 hover:bg-red-50"
+              disabled={actionDisabled}
+              title={
+                isCheckedIn
+                  ? "Xe đã được xưởng tiếp nhận, không thể huỷ lịch"
+                  : undefined
+              }
+              onClick={() => {
+                if (!isCheckedIn) onCancel();
+              }}
+              className={
+                isCheckedIn
+                  ? "text-ink-muted opacity-40 cursor-not-allowed hover:bg-transparent"
+                  : "text-red-600 hover:bg-red-50"
+              }
             >
               <IconClose size={14} />
               Huỷ lịch
             </Button>
+            {isCheckedIn && (
+              <span className="text-xs text-ink-muted italic ml-1">
+                Xe đã được tiếp nhận tại xưởng — không thể đổi hoặc huỷ lịch.
+              </span>
+            )}
           </div>
         )}
 
-        {showReschedule && canCancel && (
+        {showReschedule && booking.status === "CONFIRMED" && (
           <ReschedulePanel
             serviceIds={booking.services.map((s) => s.serviceId)}
             onPick={onReschedule}

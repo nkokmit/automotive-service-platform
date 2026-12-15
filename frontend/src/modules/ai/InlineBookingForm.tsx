@@ -14,7 +14,11 @@ import { inventoryApi } from "../../api/endpoints/inventory";
 import { bookingApi } from "../../api/endpoints/booking";
 import { useAuth } from "../../data/authStore";
 import { normalizeLicensePlate } from "../../utils/vehicleData";
-import { isUuid, parseBrandModel } from "../../utils/damagePricing";
+import {
+  isUuid,
+  parseBrandModel,
+  serializeDamageImageUrls,
+} from "../../utils/damagePricing";
 import type {
   AvailabilitySlotResponse,
   BookingResponse,
@@ -122,28 +126,153 @@ const SYMPTOM_CATEGORY_TABS: Array<{
   },
 ];
 
-function matchSymptomWithText(sym: SymptomResponse, normText: string): boolean {
-  if (!normText) return false;
-  const compactText = normText.replace(/[\s-]+/g, "");
-  const normName = normalizeViText(sym.name);
-  if (normName && (normText.includes(normName) || normName.includes(normText))) {
-    return true;
-  }
-  if (sym.keywords) {
-    for (const rawKw of sym.keywords.split(",")) {
-      const kw = normalizeViText(rawKw);
-      if (kw.length < 2) continue;
-      if (normText.includes(kw)) {
-        return true;
-      }
-      // Bắt thêm biến thể viết liền / thiếu dấu cách (VD: "acquy" vs "ac quy")
-      const compactKw = kw.replace(/[\s-]+/g, "");
-      if (compactKw.length >= 4 && compactText.includes(compactKw)) {
-        return true;
-      }
+const STRICT_SYMPTOM_CUES: Record<
+  string,
+  { toned: string[]; ascii: string[] }
+> = {
+  PHANH_KEU_RUNG: {
+    toned: ["phanh", "thắng", "má phanh", "đĩa phanh"],
+    ascii: ["phanh", "ma phanh", "dia phanh", "keu phanh", "dap phanh"],
+  },
+  DIEU_HOA_KHONG_MAT: {
+    toned: ["điều hòa", "điều hoà", "máy lạnh", "gas lạnh", "lọc gió điều hòa"],
+    ascii: ["dieu hoa", "may lanh", "khong mat", "gas dieu hoa"],
+  },
+  XE_RUNG_GIAT: {
+    toned: ["rung giật", "hụt ga", "garanti", "bỏ máy", "chết máy", "kim phun", "bướm ga"],
+    ascii: ["rung giat", "hut ga", "garanti", "chet may", "kim phun", "buom ga"],
+  },
+  DEN_BAO_LOI: {
+    toned: ["đèn báo lỗi", "cá vàng", "táp lô", "báo lỗi"],
+    ascii: ["den bao loi", "check engine", "tap lo", "obd"],
+  },
+  KHO_NO_AC_QUY: {
+    toned: ["khó nổ", "không nổ", "đề yếu", "không đề", "ắc quy", "hết bình", "máy đề", "máy phát"],
+    ascii: ["kho no", "khong no", "de yeu", "ac quy", "acquy", "het binh", "may de", "may phat"],
+  },
+  RO_RI_DAU_NUOC: {
+    toned: ["rò dầu", "chảy dầu", "chảy nhớt", "nước làm mát", "quá nhiệt", "nóng máy", "sôi nước", "két nước"],
+    ascii: ["ro dau", "chay dau", "nuoc lam mat", "qua nhiet", "nong may", "soi nuoc", "ket nuoc"],
+  },
+  KEU_GAM_LECH_LAI: {
+    toned: ["kêu gầm", "lọc cọc", "phuộc", "giảm xóc", "thước lái", "lệch lái", "rô tuyn", "rung vô lăng", "gầm xe", "gầm kêu"],
+    ascii: ["keu gam", "loc coc", "giam xoc", "thuoc lai", "lech lai", "ro tuyn", "rung vo lang"],
+  },
+  HOP_SO_GIAT_TRUOT: {
+    toned: ["hộp số", "sang số", "trượt số", "ly hợp", "trượt côn", "vào số"],
+    ascii: ["hop so", "sang so", "truot so", "ly hop", "kho vao so"],
+  },
+  MOP_THAN_VO: {
+    toned: ["móp", "móp méo", "vết lõm", "bị lõm", "bị cấn", "thân vỏ"],
+    ascii: ["mop meo", "than vo", "pdr", "dent"],
+  },
+  TRAY_XUOC_SON: {
+    toned: ["xước", "trầy", "trầy xước", "tróc sơn", "bạc màu", "quẹt xe", "vết quẹt"],
+    ascii: ["tray xuoc", "tray son", "son dam", "scratch"],
+  },
+  NUT_VO_CAN: {
+    toned: ["nứt cản", "vỡ cản", "hở cản", "ba đờ sốc", "cản trước", "cản sau"],
+    ascii: ["nut can", "vo can", "ba do soc", "bumper"],
+  },
+  NUT_VO_KINH: {
+    toned: ["vỡ kính", "nứt kính", "rạn kính", "kính chắn gió", "kính cửa"],
+    ascii: ["vo kinh", "nut kinh", "kinh chan gio", "glass shatter"],
+  },
+  VO_HONG_DEN: {
+    toned: ["vỡ đèn", "nứt đèn", "đèn pha", "đèn hậu", "xi nhan", "đèn không sáng", "hấp hơi đèn"],
+    ascii: ["vo den", "den pha", "den hau", "xi nhan", "lamp broken"],
+  },
+  XEP_NO_LOP: {
+    toned: ["lốp", "vỏ xe", "xẹp lốp", "thủng lốp", "dính đinh", "nổ lốp", "rách lốp", "van lốp", "bánh xe"],
+    ascii: ["xep lop", "thung lop", "dinh dinh", "no lop", "rach lop", "lop xe", "tire flat"],
+  },
+  CUA_KINH_DIEN_KET: {
+    toned: ["kính điện", "lên kính", "kẹt kính", "khóa cửa", "tay nắm cửa", "gương chiếu hậu", "gập gương"],
+    ascii: ["kinh dien", "khoa cua", "tay nam cua", "guong chieu hau", "gap guong"],
+  },
+  KIEM_TRA_AN_TOAN: {
+    toned: ["đi xa", "đường dài", "kiểm tra tổng quát", "bảo dưỡng định kỳ", "kiểm tra xe cũ"],
+    ascii: ["di xa", "duong dai", "kiem tra tong quat", "bao duong dinh ky", "kiem tra xe cu"],
+  },
+};
+
+const HEAVY_OVERHAUL_SERVICE_CODES = new Set([
+  "SON_PHUC_HOI_SAU",
+  "SUA_VET_XUOC",
+  "GO_MOP_NANG_SON_CHI_TIET",
+  "SUA_MAY_NEN_DIEU_HOA",
+  "SUA_HOP_SO",
+  "THAY_PHUOC",
+  "SUA_CHUA_TAY_LAI",
+  "THAY_CAN_TRUOC_SAU",
+  "THAY_CUM_DEN_PHA",
+  "THAY_CUM_DEN_HAU",
+  "THAY_KINH_CHAN_GIO",
+  "THAY_KINH_CUA_SO",
+  "THAY_LOP_MOI",
+  "SUA_CHUA_KHONG_TAI",
+]);
+
+const SEVERE_TEXT_CUES = [
+  "nặng",
+  "sâu",
+  "chạm tôn",
+  "biến dạng",
+  "vỡ nát",
+  "nứt dài",
+  "rách",
+  "nổ lốp",
+  "nổ",
+  "phồng",
+  "gãy",
+  "chết lốc",
+  "hỏng lốc",
+  "trượt số mạnh",
+  "chảy dầu phuộc",
+  "chết máy",
+];
+
+function tokenizeTonedPadded(value?: string | null): string {
+  if (!value) return "";
+  const cleaned = value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned ? ` ${cleaned} ` : "";
+}
+
+function tokenizeAsciiPadded(value?: string | null): string {
+  const norm = normalizeViText(value);
+  if (!norm) return "";
+  const cleaned = norm
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned ? ` ${cleaned} ` : "";
+}
+
+function matchSymptomWithText(sym: SymptomResponse, rawText: string): boolean {
+  const toned = tokenizeTonedPadded(rawText);
+  const ascii = tokenizeAsciiPadded(rawText);
+  if (!toned && !ascii) return false;
+
+  const code = (sym.code || "").trim().toUpperCase();
+  const cues = STRICT_SYMPTOM_CUES[code];
+  if (cues) {
+    for (const w of cues.toned) {
+      const tw = tokenizeTonedPadded(w).trim();
+      if (tw && toned.includes(` ${tw} `)) return true;
     }
+    for (const w of cues.ascii) {
+      const aw = tokenizeAsciiPadded(w).trim();
+      if (aw && ascii.includes(` ${aw} `)) return true;
+    }
+    return false;
   }
-  return false;
+
+  const tonedName = tokenizeTonedPadded(sym.name).trim();
+  return Boolean(tonedName && toned.includes(` ${tonedName} `));
 }
 
 export interface ServiceQuoteOverride {
@@ -160,6 +289,7 @@ export interface InlineBookingFormProps {
   initialSymptomSummary?: string;
   initialSymptomQuery?: string;
   initialDamageImageBase64?: string;
+  initialDamageImagesBase64?: string[];
   initialBooked?: BookingResponse | null;
   onBooked?: (booking: BookingResponse) => void;
 }
@@ -172,6 +302,7 @@ export default function InlineBookingForm({
   initialSymptomSummary,
   initialSymptomQuery,
   initialDamageImageBase64,
+  initialDamageImagesBase64,
   initialBooked = null,
   onBooked,
 }: InlineBookingFormProps) {
@@ -269,7 +400,8 @@ export default function InlineBookingForm({
     };
   }, [booked]);
 
-  // 1b. Tải danh mục triệu chứng phổ biến & tự động khớp với prompt / kết quả AI trước đó (nếu có)
+  // 1b. Tải danh mục triệu chứng phổ biến & CHỈ tự động khớp từ lời mô tả thực tế của khách (`initialSymptomQuery`)
+  // Tuyệt đối không quét văn bản giải thuật của AI (`initialSymptomSummary`/`repair_recommendation`) để tránh suy diễn lan sang bộ phận khác.
   useEffect(() => {
     if (booked) return;
     let cancelled = false;
@@ -279,14 +411,10 @@ export default function InlineBookingForm({
         if (cancelled) return;
         const safeList = list ?? [];
         setSymptoms(safeList);
-        const contextText = normalizeViText(
-          [initialSymptomQuery, initialSymptomSummary, initialNote]
-            .filter(Boolean)
-            .join(" "),
-        );
-        if (contextText) {
+        const customerSpokenText = (initialSymptomQuery || "").trim();
+        if (customerSpokenText) {
           const matchedIds = safeList
-            .filter((sym) => matchSymptomWithText(sym, contextText))
+            .filter((sym) => matchSymptomWithText(sym, customerSpokenText))
             .map((sym) => sym.id);
           if (matchedIds.length > 0) {
             setSelectedSymptomIds((prev) =>
@@ -302,7 +430,7 @@ export default function InlineBookingForm({
     return () => {
       cancelled = true;
     };
-  }, [booked, initialSymptomQuery, initialSymptomSummary, initialNote]);
+  }, [booked, initialSymptomQuery]);
 
   // 1c. Tra dịch vụ gợi ý tham khảo theo triệu chứng & dòng xe đang nhập
   const selectedSymptomIdsKey = useMemo(
@@ -451,6 +579,67 @@ export default function InlineBookingForm({
     });
   }, [symptoms, symptomCategory, symptomSearch]);
 
+  const initialDirectServiceSet = useMemo(
+    () => new Set(initialServiceIds.filter((id) => isUuid(id))),
+    [initialServiceIds],
+  );
+
+  // Lọc gợi ý dịch vụ theo triệu chứng để không liệt kê dàn trải các gói mâu thuẫn nặng/nhẹ
+  // hoặc trùng nhóm hư hỏng đã được nhận diện trực tiếp từ ảnh AI.
+  const displayedSymptomSuggestions = useMemo(() => {
+    if (symptomSuggestions.length === 0) return [];
+    if (!autoMatchedFromPrompt) {
+      // Khi khách chủ động bấm chọn triệu chứng trong bộ lọc: vẫn giữ gọn (RECOMMENDED + tối đa 2 OPTIONAL sát nhất mỗi triệu chứng)
+      const optBySym = new Map<string, number>();
+      return symptomSuggestions.filter((sg) => {
+        if (sg.suggestionType === "RECOMMENDED") return true;
+        const key = sg.matchedSymptomCode || "_ALL_";
+        const c = optBySym.get(key) ?? 0;
+        if (c >= 2) return false;
+        optBySym.set(key, c + 1);
+        return true;
+      });
+    }
+
+    // Tìm các nhóm triệu chứng đã có dịch vụ khớp trực tiếp từ ảnh AI để không gợi ý đè các mức nhẹ/nặng mâu thuẫn
+    const symptomsCoveredByImage = new Set<string>();
+    for (const sg of symptomSuggestions) {
+      if (sg.matchedSymptomCode && initialDirectServiceSet.has(sg.serviceId)) {
+        symptomsCoveredByImage.add(sg.matchedSymptomCode);
+      }
+    }
+
+    const tonedQuery = tokenizeTonedPadded(initialSymptomQuery);
+    const hasSevereCue = SEVERE_TEXT_CUES.some((cue) => {
+      const tc = tokenizeTonedPadded(cue).trim();
+      return Boolean(tc && tonedQuery.includes(` ${tc} `));
+    });
+
+    const optBySym = new Map<string, number>();
+    return symptomSuggestions.filter((sg) => {
+      const symCode = sg.matchedSymptomCode || "_ALL_";
+      if (symptomsCoveredByImage.has(symCode)) {
+        return false;
+      }
+      if (sg.suggestionType === "RECOMMENDED") {
+        return true;
+      }
+      const svcCode = (sg.serviceCode || "").trim().toUpperCase();
+      if (!hasSevereCue && HEAVY_OVERHAUL_SERVICE_CODES.has(svcCode)) {
+        return false;
+      }
+      const c = optBySym.get(symCode) ?? 0;
+      const maxOpt = hasSevereCue ? 2 : 1;
+      if (c >= maxOpt) return false;
+      optBySym.set(symCode, c + 1);
+      return true;
+    });
+  }, [
+    symptomSuggestions,
+    autoMatchedFromPrompt,
+    initialDirectServiceSet,
+    initialSymptomQuery,
+  ]);
   const selectedServices = useMemo(() => {
     const byId = new Map(services.map((s) => [s.id, s]));
     return selectedServiceIds
@@ -519,28 +708,49 @@ export default function InlineBookingForm({
     setSubmitting(true);
     try {
       let uploadedDamageUrl: string | undefined;
-      if (initialDamageImageBase64 && initialDamageImageBase64.trim()) {
-        try {
-          const uploaded = await bookingApi.uploadDamageImage(
-            initialDamageImageBase64,
-          );
-          uploadedDamageUrl = uploaded?.url || undefined;
-        } catch {
-          // Không chặn đặt lịch nếu tải ảnh phụ trợ gặp sự cố
-        }
+      const imagesToUpload = (
+        initialDamageImagesBase64 && initialDamageImagesBase64.length > 0
+          ? initialDamageImagesBase64
+          : initialDamageImageBase64
+            ? [initialDamageImageBase64]
+            : []
+      )
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5);
+
+      if (imagesToUpload.length > 0) {
+        const uploadedUrls = await Promise.all(
+          imagesToUpload.map((b64) =>
+            bookingApi
+              .uploadDamageImage(b64)
+              .then((res) => res?.url?.trim() || "")
+              .catch(() => ""),
+          ),
+        );
+        uploadedDamageUrl = serializeDamageImageUrls(uploadedUrls);
       }
 
       const selectedSymptomNames = symptoms
         .filter((s) => selectedSymptomIds.includes(s.id))
         .map((s) => s.name);
+      const selectedServiceNames = selectedServices
+        .map((s) => s.name)
+        .filter(Boolean);
       const mergedSymptomSummary = [
         initialSymptomSummary?.trim(),
         selectedSymptomNames.length > 0
-          ? `Triệu chứng khách chọn: ${selectedSymptomNames.join(", ")}`
+          ? `[Triệu chứng khách chọn]: ${selectedSymptomNames.join(", ")}`
+          : "",
+        selectedServiceNames.length > 0
+          ? `[Dịch vụ khách đăng ký]: ${selectedServiceNames.join("; ")}`
+          : "",
+        customerNote.trim()
+          ? `[Ghi chú thêm của khách]: ${customerNote.trim()}`
           : "",
       ]
         .filter(Boolean)
-        .join("\n");
+        .join("\n\n");
 
       const created = await bookingApi.createBooking({
         startAt: selectedSlotStartAt,
@@ -794,12 +1004,12 @@ export default function InlineBookingForm({
               </div>
             )}
 
-            {!loadingSuggestions && symptomSuggestions.length > 0 && (
+            {!loadingSuggestions && displayedSymptomSuggestions.length > 0 && (
               <div className="space-y-1.5 pt-1 border-t border-ink/10">
                 <div className="text-[11px] text-ink-muted">
-                  Dịch vụ đề xuất tham khảo (bấm <strong>+ Thêm</strong> nếu bạn muốn đặt, không bắt buộc):
+                  Phân loại dịch vụ theo triệu chứng (bấm <strong>+ Thêm</strong> để đưa vào lịch hẹn, không bắt buộc):
                 </div>
-                {symptomSuggestions.map((sg) => {
+                {displayedSymptomSuggestions.map((sg) => {
                   const picked = selectedServiceIds.includes(sg.serviceId);
                   const isRec = sg.suggestionType === "RECOMMENDED";
                   return (
@@ -816,14 +1026,16 @@ export default function InlineBookingForm({
                                 : "bg-ink/5 text-ink-muted"
                             }`}
                           >
-                            {isRec ? "Khuyên kiểm tra" : "Tùy chọn"}
+                            {isRec
+                              ? "Khớp mô tả · Khuyên kiểm tra"
+                              : "Gợi ý tham khảo thêm"}
                           </span>
                           <span className="font-medium text-ink truncate">
                             {sg.serviceName}
                           </span>
                         </div>
                         <div className="text-[11px] text-ink-muted truncate">
-                          ~{sg.durationMinutes}p ·{" "}
+                          ~{sg.durationMinutes}p · Giá ước tính:{" "}
                           <strong className="text-primary">
                             {formatVnd(sg.unitPrice)}
                           </strong>
@@ -884,14 +1096,21 @@ export default function InlineBookingForm({
                     className="px-2.5 py-2 rounded-lg border border-primary/40 bg-primary/5 text-xs flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold text-ink truncate">
-                        {svc.name}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-ink truncate">
+                          {svc.name}
+                        </span>
+                        {initialDirectServiceSet.has(svc.id) && (
+                          <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold shrink-0">
+                            Khớp trực tiếp (Ảnh / AI)
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-ink-muted flex items-center gap-1.5 flex-wrap">
-                        <span>{dur} phút</span>
+                        <span>~{dur} phút</span>
                         <span>·</span>
                         <span className="font-semibold text-primary">
-                          {formatVnd(price)}
+                          Ước tính: {formatVnd(price)}
                         </span>
                         {isVehiclePriced && (
                           <span className="px-1.5 py-0.2 rounded bg-green-100 text-green-800 text-[10px] font-medium">
@@ -911,10 +1130,11 @@ export default function InlineBookingForm({
                   </div>
                 );
               })}
+              <div className="text-[10.5px] text-ink-muted italic pt-0.5">
+                * Lưu ý: Thời gian và mức giá trên là ước tính ban đầu để tham khảo đặt lịch; chi phí chính thức sẽ được xác nhận sau khi kiểm tra xe trực tiếp tại xưởng.
+              </div>
             </div>
           )}
-
-          {/* Bộ tìm kiếm & tích chọn thêm/bớt dịch vụ từ catalog DB */}
           {(showCatalogPicker || selectedServices.length === 0) && (
             <div className="space-y-1.5 pt-1">
               <div className="relative">
