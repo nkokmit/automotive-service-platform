@@ -29,7 +29,7 @@ import type {
   PartResponse,
   ServiceResponse,
 } from "../api/types";
-import { GARAGE, SERVICE_IMAGE_FALLBACK, partImageFor } from "../config/garage";
+import { GARAGE, serviceImageFor, partImageFor } from "../config/garage";
 import { mockParts, mockServices } from "./mock";
 import {
   makeSlug,
@@ -74,7 +74,7 @@ export function mapService(dto: ServiceResponse): CatalogService {
     requiredTechs: dto.required_techs ?? 1,
     priceFrom: price,
     priceTo: price,
-    image: SERVICE_IMAGE_FALLBACK,
+    image: serviceImageFor(dto.categoryName, dto.name),
     // Hạn bảo hành lấy từ backend (`services.warranty_months`). Trước đây
     // giá trị này bị hard-code 3 tháng cho MỌI dịch vụ vì backend chưa có
     // cột - giờ 0 nghĩa là dịch vụ không bảo hành.

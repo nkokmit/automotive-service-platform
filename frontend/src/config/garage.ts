@@ -66,7 +66,7 @@ export const GARAGE: GarageProfile = {
   address: "96A Đ. Trần Phú",
   city: "Hà Nội",
   district: "Hà Đông",
-  phone: "024 3876 1234",
+  phone: "0973 034 843",
   hotline: "1900 6868",
   email: "support@autocare.vn",
 
@@ -88,33 +88,147 @@ export const GARAGE: GarageProfile = {
   image: IMG("photo-1486006920555-c77dcf18193c"),
   gallery: [
     IMG("photo-1486006920555-c77dcf18193c"),
-    IMG("photo-1632823471565-1ecdf5c6da77"),
+    "/images/services/engine-repair.jpg",
     IMG("photo-1492144534655-ae79c964c9d7"),
   ],
 
   mapUrl: "https://maps.google.com/?q=96A+Tran+Phu+Ha+Dong+Ha+Noi",
-  telHref: "tel:02438761234",
-  zaloUrl: "https://zalo.me/02438761234",
+  telHref: "tel:0973034843",
+  zaloUrl: "https://zalo.me/0973034843",
 };
 
 /**
  * Ảnh placeholder theo nhóm dịch vụ - backend chưa trả field `image` cho
  * service/part nên catalog thật cần ảnh dự phòng cho tới khi có media service.
  */
-export const SERVICE_IMAGE_FALLBACK = IMG("photo-1487754180451-c456f719a1fc");
+export const SERVICE_IMAGE_FALLBACK = "/images/services/oil-maintenance.jpg";
 
-export const PART_IMAGE_FALLBACK: Record<string, string> = {
-  "Lốp xe": IMG("photo-1568844293986-8d0400bd4745"),
-  "Ắc quy": IMG("photo-1620714223084-8fcacc6dfd75"),
-  "Dầu nhớt": IMG("photo-1632823471565-1ecdf5c6da77"),
-  "Lọc dầu / Lọc gió": IMG("photo-1487754180451-c456f719a1fc"),
-  "Đèn / Pha": IMG("photo-1493238792000-8113da705763"),
-  "Nội thất": IMG("photo-1549399542-7e3f8b79c341"),
-  "Phụ kiện ngoại thất": IMG("photo-1593941707882-a5bba14938c7"),
-  "Phanh": IMG("photo-1486006920555-c77dcf18193c"),
+const SERVICE_IMAGE_POOL = [
+  "/images/services/oil-maintenance.jpg",
+  "/images/services/ac-service.jpg",
+  "/images/services/brake-tire.jpg",
+  "/images/services/engine-repair.jpg",
+  "/images/services/suspension-chassis.jpg",
+  "/images/services/diagnostic-check.jpg",
+  "/images/services/transmission-gearbox.jpg",
+  "/images/services/paint-body.jpg",
+  "/images/services/exterior-lights.jpg",
+  "/images/services/electrical-battery.jpg",
+] as const;
+
+export const SERVICE_IMAGE_BY_CATEGORY: Record<string, string> = {
+  "Bảo dưỡng chung": "/images/services/oil-maintenance.jpg",
+  "Bảo dưỡng và phục hồi": "/images/services/oil-maintenance.jpg",
+  "Chẩn đoán và kiểm tra": "/images/services/diagnostic-check.jpg",
+  "Lốp & phanh": "/images/services/brake-tire.jpg",
+  "Sơn & thân vỏ": "/images/services/paint-body.jpg",
+  "Sửa chữa": "/images/services/engine-repair.jpg",
+  "Sửa chữa gầm và lái": "/images/services/suspension-chassis.jpg",
+  "Sửa chữa hệ thống phanh": "/images/services/brake-tire.jpg",
+  "Sửa chữa hộp số và truyền động": "/images/services/transmission-gearbox.jpg",
+  "Sửa chữa ngoại thất": "/images/services/exterior-lights.jpg",
+  "Sửa chữa điện và điều hòa": "/images/services/electrical-battery.jpg",
+  "Sửa chữa động cơ": "/images/services/engine-repair.jpg",
+  "Điện - Điều hòa": "/images/services/ac-service.jpg",
 };
 
-export const PART_IMAGE_DEFAULT = IMG("photo-1487754180451-c456f719a1fc");
+const SERVICE_KEYWORD_IMAGES: Array<{ keywords: string[]; image: string }> = [
+  {
+    keywords: ["điều hòa", "dàn lạnh", "lốc lạnh", "ga lạnh", "máy lạnh", "a/c"],
+    image: "/images/services/ac-service.jpg",
+  },
+  {
+    keywords: ["ắc quy", "bình điện", "máy phát", "củ đề", "hệ thống điện", "điện"],
+    image: "/images/services/electrical-battery.jpg",
+  },
+  {
+    keywords: ["phanh", "má phanh", "đĩa phanh", "lốp", "mâm", "cân bằng động"],
+    image: "/images/services/brake-tire.jpg",
+  },
+  {
+    keywords: ["hộp số", "truyền động", "ly hợp", "côn", "cầu sau", "vi sai"],
+    image: "/images/services/transmission-gearbox.jpg",
+  },
+  {
+    keywords: ["gầm", "lái", "thước lái", "giảm xóc", "phuộc", "hệ thống treo", "rotin", "càng a"],
+    image: "/images/services/suspension-chassis.jpg",
+  },
+  {
+    keywords: ["sơn", "thân vỏ", "đồng sơn", "móp", "trầy", "đánh bóng", "phủ ceramic"],
+    image: "/images/services/paint-body.jpg",
+  },
+  {
+    keywords: ["ngoại thất", "đèn pha", "đèn hậu", "đèn", "kính", "gương", "cản", "gạt mưa"],
+    image: "/images/services/exterior-lights.jpg",
+  },
+  {
+    keywords: ["chẩn đoán", "kiểm tra", "đọc lỗi", "obd", "tổng quát", "đăng kiểm"],
+    image: "/images/services/diagnostic-check.jpg",
+  },
+  {
+    keywords: ["động cơ", "máy", "bugi", "kim phun", "làm mát", "két nước", "dây curoa"],
+    image: "/images/services/engine-repair.jpg",
+  },
+  {
+    keywords: ["thay dầu", "dầu nhớt", "lọc dầu", "lọc gió", "bảo dưỡng"],
+    image: "/images/services/oil-maintenance.jpg",
+  },
+];
+
+/**
+ * Ảnh dịch vụ theo tên dịch vụ và tên nhóm:
+ * 1. Ưu tiên khớp từ khóa sát nhất trên tên dịch vụ (vd: "Bảo dưỡng điều hòa" → ảnh điều hòa).
+ * 2. Tiếp theo khớp theo bảng nhóm dịch vụ `SERVICE_IMAGE_BY_CATEGORY`.
+ * 3. Khớp từ khóa trên tên nhóm, cuối cùng hash ổn định vào `SERVICE_IMAGE_POOL`.
+ */
+export function serviceImageFor(
+  category?: string | null,
+  serviceName?: string | null,
+): string {
+  const nameLower = serviceName?.trim().toLowerCase() ?? "";
+  if (nameLower) {
+    const byName = SERVICE_KEYWORD_IMAGES.find((rule) =>
+      rule.keywords.some((kw) => nameLower.includes(kw)),
+    );
+    if (byName) return byName.image;
+  }
+
+  const normalized = category?.trim();
+  if (!normalized) return SERVICE_IMAGE_FALLBACK;
+
+  const direct = SERVICE_IMAGE_BY_CATEGORY[normalized];
+  if (direct) return direct;
+
+  const catLower = normalized.toLowerCase();
+  const key = Object.keys(SERVICE_IMAGE_BY_CATEGORY).find(
+    (k) => k.toLowerCase() === catLower,
+  );
+  if (key) return SERVICE_IMAGE_BY_CATEGORY[key];
+
+  const byCatKw = SERVICE_KEYWORD_IMAGES.find((rule) =>
+    rule.keywords.some((kw) => catLower.includes(kw)),
+  );
+  if (byCatKw) return byCatKw.image;
+
+  let hash = 0;
+  for (let i = 0; i < catLower.length; i += 1) {
+    hash = (hash * 31 + catLower.charCodeAt(i)) >>> 0;
+  }
+  return SERVICE_IMAGE_POOL[hash % SERVICE_IMAGE_POOL.length];
+}
+
+export const PART_IMAGE_FALLBACK: Record<string, string> = {
+  "Lốp xe": "/images/services/brake-tire.jpg",
+  "Ắc quy": "/images/services/electrical-battery.jpg",
+  "Dầu nhớt": "/images/services/oil-maintenance.jpg",
+  "Lọc dầu / Lọc gió": "/images/services/oil-maintenance.jpg",
+  "Đèn / Pha": "/images/services/exterior-lights.jpg",
+  "Nội thất": "/images/services/ac-service.jpg",
+  "Phụ kiện ngoại thất": "/images/services/paint-body.jpg",
+  "Phanh": "/images/services/brake-tire.jpg",
+};
+
+export const PART_IMAGE_DEFAULT = "/images/services/oil-maintenance.jpg";
 
 /** Ảnh dự phòng cho phụ tùng theo tên nhóm (khớp case-insensitive). */
 export function partImageFor(category?: string | null): string {
