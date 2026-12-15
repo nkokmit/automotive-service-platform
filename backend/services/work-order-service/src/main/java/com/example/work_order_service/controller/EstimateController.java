@@ -4,6 +4,7 @@ import com.example.work_order_service.common.ApiResponse;
 import com.example.work_order_service.dto.request.AddPartToEstimateRequest;
 import com.example.work_order_service.dto.request.AddServiceToEstimateRequest;
 import com.example.work_order_service.dto.request.EstimateDecisionRequest;
+import com.example.work_order_service.dto.request.UpdateEstimateNoteRequest;
 import com.example.work_order_service.dto.response.EstimateResponse;
 import com.example.work_order_service.service.EstimateService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -86,6 +87,19 @@ public class EstimateController {
     @Operation(summary = "Lấy chi tiết Estimate", description = "Quyền: ESTIMATE_READ. Lỗi: 404 (6101).")
     public ApiResponse<EstimateResponse> get(@PathVariable UUID estimateId) {
         return ApiResponse.success(estimateService.get(estimateId));
+    }
+
+    @PatchMapping("/{estimateId}/note")
+    @PreAuthorize("hasAuthority('ESTIMATE_UPDATE')")
+    @Operation(summary = "Cập nhật ghi chú giải thích báo giá",
+            description = "Chỉ sửa khi báo giá còn DRAFT. Ghi chú tối đa 5000 ký tự, hiển thị cho khách hàng. "
+                    + "Gửi null hoặc chuỗi rỗng để xóa. Quyền: ESTIMATE_UPDATE.")
+    public ApiResponse<EstimateResponse> updateNote(
+            @PathVariable UUID estimateId,
+            @Valid @RequestBody UpdateEstimateNoteRequest request
+    ) {
+        return ApiResponse.success("Cập nhật ghi chú báo giá thành công",
+                estimateService.updateNote(estimateId, request.note()));
     }
 
     @PostMapping("/{estimateId}/services")

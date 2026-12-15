@@ -53,6 +53,9 @@ public class Estimate {
     @Column(name = "type", nullable = false)
     private EstimateType type;
 
+    @Column(name = "note", columnDefinition = "TEXT")
+    private String note;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.ENUM)
     @Column(name = "status", nullable = false)

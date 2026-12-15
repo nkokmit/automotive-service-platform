@@ -14,6 +14,7 @@ public record EstimateResponse(
         UUID workOrderId,
         EstimateType type,
         EstimateStatus status,
+        String note,
         BigDecimal totalLaborAmount,
         BigDecimal totalPartsAmount,
         BigDecimal totalAmount,

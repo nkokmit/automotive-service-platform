@@ -42,6 +42,11 @@ public class EstimateServiceImpl implements EstimateService {
     }
 
     @Override
+    public EstimateResponse updateNote(UUID estimateId, String note) {
+        return estimateTransaction.updateNote(estimateId, note);
+    }
+
+    @Override
     public List<EstimateSummaryResponse> listCustomerPending(Jwt jwt) {
         UUID customerId = resolveCustomerId(jwt);
         return estimateRepository.findByWorkOrder_CustomerIdAndStatusOrderByUpdatedAtDesc(
