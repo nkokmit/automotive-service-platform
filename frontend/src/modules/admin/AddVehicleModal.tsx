@@ -24,11 +24,15 @@ import {
 } from "../../utils/vehicleData";
 
 /** Giá trị mặc định của form - dùng chung cho cả 2 nơi mở modal. */
-export function emptyVehicleForm(licensePlate = "") {
+export function emptyVehicleForm(
+  licensePlate = "",
+  make = "",
+  model = "",
+) {
   return {
     licensePlate,
-    make: "Toyota",
-    model: "",
+    make: make.trim() ? normalizeVehicleName(make) : "Toyota",
+    model: model.trim() ? normalizeVehicleName(model) : "",
     modelYear: 2023,
     trim: "",
     color: "Trắng",
@@ -64,19 +68,27 @@ export default function AddVehicleModal({
   vehicle,
   /** Biển số điền sẵn (VD: biển số của lịch hẹn đang tiếp nhận). */
   defaultLicensePlate = "",
+  /** Hãng xe điền sẵn từ lịch hẹn / AI (VD: Mercedes-Benz, Toyota). */
+  defaultMake = "",
+  /** Dòng xe điền sẵn từ lịch hẹn / AI (VD: C200, Vios). */
+  defaultModel = "",
   onClose,
   /** Nhận về xe vừa tạo/cập nhật - parent dùng để chọn luôn xe đó. */
   onCreated,
 }: {
   vehicle?: VehicleResponse | null;
   defaultLicensePlate?: string;
+  defaultMake?: string;
+  defaultModel?: string;
   onClose: () => void;
   onCreated?: (vehicle: VehicleResponse) => void;
 }) {
   const t = useToast();
   const isEdit = !!vehicle;
   const [form, setForm] = useState<VehicleFormState>(() =>
-    vehicle ? vehicleToForm(vehicle) : emptyVehicleForm(defaultLicensePlate),
+    vehicle
+      ? vehicleToForm(vehicle)
+      : emptyVehicleForm(defaultLicensePlate, defaultMake, defaultModel),
   );
   const [busy, setBusy] = useState(false);
 

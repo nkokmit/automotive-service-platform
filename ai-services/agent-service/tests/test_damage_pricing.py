@@ -121,6 +121,10 @@ def test_enrich_damage_report_with_db_pricing_exact_and_brand():
         assert "Tổng giá dịch vụ tham khảo theo bảng giá DB" in text
         assert "tier_pricing_options" in enriched
         assert "dent" in enriched["tier_pricing_options"]
-        assert "Bảng giá tham khảo theo từng tình trạng" in text
+        assert "### 1. Triệu chứng / tình trạng nhận diện trực tiếp từ hình ảnh" in text
+        assert "### 2. Dịch vụ đề xuất đặt lịch ban đầu" in text
+        assert "### 3. Lưu ý về mức giá ước tính ban đầu" in text
+        assert "[Khớp trực tiếp với ảnh]" in text
+        assert "Bảng giá tham khảo theo từng tình trạng" not in text
 
     asyncio.run(_run())

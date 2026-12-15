@@ -25,6 +25,7 @@ import AddVehicleModal from "./AddVehicleModal";
 import CreateBookingModal from "./CreateBookingModal";
 import { workOrderApi } from "../../api/endpoints/workOrder";
 import { hasTokenAuthority } from "../../api/session";
+import { parseDamageImageUrls } from "../../utils/damagePricing";
 import type {
   BookingStatus,
   BookingSource,
@@ -117,6 +118,12 @@ export default function AdminBookings() {
   const [cancelTarget, setCancelTarget] = useState<StaffBookingResponse | null>(null);
   /** Mở modal tạo lịch hẹn hộ khách (kênh Điện thoại / Tại xưởng). */
   const [creating, setCreating] = useState(false);
+  /** Lightbox xem nhanh nhiều ảnh hư hỏng khách gửi. */
+  const [galleryPreview, setGalleryPreview] = useState<{
+    urls: string[];
+    index: number;
+    title: string;
+  } | null>(null);
 
   /**
    * Quyền tạo lịch hẹn hộ khách - `BOOKING_CREATE`.
@@ -519,6 +526,7 @@ export default function AdminBookings() {
                   const wo = b.workOrderId
                     ? workOrders.find((w) => w.id === b.workOrderId)
                     : undefined;
+                  const damageImages = parseDamageImageUrls(b.damageImageUrl);
                   return (
                     <tr
                       key={b.id}
@@ -526,20 +534,40 @@ export default function AdminBookings() {
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-start gap-2.5">
-                          {b.damageImageUrl && (
-                            <a
-                              href={b.damageImageUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Bấm xem ảnh hư hỏng kích thước đầy đủ"
-                              className="shrink-0 block rounded-lg overflow-hidden border border-ink/15 hover:opacity-90 transition-opacity"
+                          {damageImages.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setGalleryPreview({
+                                  urls: damageImages,
+                                  index: 0,
+                                  title: `${b.licensePlateSnapshot}${
+                                    b.vehicleBrandSnapshot ||
+                                    b.vehicleModelSnapshot
+                                      ? ` · ${[
+                                          b.vehicleBrandSnapshot,
+                                          b.vehicleModelSnapshot,
+                                        ]
+                                          .filter(Boolean)
+                                          .join(" ")}`
+                                      : ""
+                                  }`,
+                                })
+                              }
+                              title={`Bấm xem ${damageImages.length} ảnh hư hỏng khách gửi`}
+                              className="relative shrink-0 block rounded-lg overflow-hidden border border-ink/15 hover:opacity-90 transition-opacity"
                             >
                               <img
-                                src={b.damageImageUrl}
+                                src={damageImages[0]}
                                 alt="Ảnh hư hỏng AI"
                                 className="w-12 h-12 object-cover"
                               />
-                            </a>
+                              {damageImages.length > 1 && (
+                                <span className="absolute bottom-0 right-0 bg-black/75 text-white text-[10px] font-bold px-1 py-0.2 rounded-tl">
+                                  {damageImages.length} ảnh
+                                </span>
+                              )}
+                            </button>
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -723,6 +751,18 @@ export default function AdminBookings() {
           booking={checkInFor}
           onClose={() => setCheckInFor(null)}
           onSubmit={handleCheckIn}
+          onOpenGallery={(urls, index, title) =>
+            setGalleryPreview({ urls, index, title })
+          }
+        />
+      )}
+
+      {galleryPreview && (
+        <DamageImageLightbox
+          urls={galleryPreview.urls}
+          initialIndex={galleryPreview.index}
+          title={galleryPreview.title}
+          onClose={() => setGalleryPreview(null)}
         />
       )}
 
@@ -813,10 +853,28 @@ function StatCard({
  * Backend cũng chỉ cho tiếp nhận trong **ngày hẹn** (lỗi 5305) và bắt buộc biển
  * số của xe phải khớp `licensePlateSnapshot` của booking (lỗi 5303).
  */
+function buildInitialCheckInCondition(booking: StaffBookingResponse): string {
+  const parts: string[] = [];
+  const summary = booking.symptomSummary?.trim() || "";
+  const note = booking.customerNote?.trim() || "";
+  if (summary) parts.push(summary);
+  if (note && !summary.includes(note)) {
+    parts.push(`[Ghi chú khách đặt lịch]: ${note}`);
+  }
+  const svcNames = (booking.services ?? [])
+    .map((s) => s.serviceNameSnapshot?.trim())
+    .filter(Boolean);
+  if (svcNames.length > 0 && !summary.includes("[Dịch vụ khách đăng ký]")) {
+    parts.push(`[Dịch vụ khách đăng ký]: ${svcNames.join("; ")}`);
+  }
+  return parts.join("\n\n");
+}
+
 function BookingCheckInModal({
   booking,
   onClose,
   onSubmit,
+  onOpenGallery,
 }: {
   booking: StaffBookingResponse;
   onClose: () => void;
@@ -826,16 +884,31 @@ function BookingCheckInModal({
     odometerIn: number,
     vehicleCondition: string,
   ) => Promise<void>;
+  onOpenGallery: (urls: string[], index: number, title: string) => void;
 }) {
   const t = useToast();
   const [vehicles, setVehicles] = useState<VehicleResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [vehicleId, setVehicleId] = useState("");
   const [odometer, setOdometer] = useState("");
-  const [condition, setCondition] = useState(booking.symptomSummary ?? "");
+  const [condition, setCondition] = useState(() =>
+    buildInitialCheckInCondition(booking),
+  );
   const [busy, setBusy] = useState(false);
   /** Đang mở modal thêm phương tiện mới. */
   const [addingVehicle, setAddingVehicle] = useState(false);
+  const damageImages = useMemo(
+    () => parseDamageImageUrls(booking.damageImageUrl),
+    [booking.damageImageUrl],
+  );
+  const vehicleTitle = [
+    booking.licensePlateSnapshot,
+    [booking.vehicleBrandSnapshot, booking.vehicleModelSnapshot]
+      .filter(Boolean)
+      .join(" "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   /**
    * Nạp lại danh sách xe khớp biển số của lịch hẹn.
@@ -893,13 +966,13 @@ function BookingCheckInModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl w-full max-w-lg p-6"
+        className="bg-white rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-ink/8 pb-4 mb-4">
+        <div className="flex items-start justify-between gap-3 border-b border-ink/8 px-6 py-5 shrink-0">
           <div>
-            <h3 className="font-bold text-lg">Tiếp nhận xe</h3>
-            <p className="text-xs text-ink-muted mt-0.5">
+            <h3 className="font-bold text-xl">Tiếp nhận xe</h3>
+            <p className="text-sm text-ink-muted mt-1">
               Biển số{" "}
               <span className="font-mono font-semibold text-ink">
                 {booking.licensePlateSnapshot}
@@ -921,21 +994,31 @@ function BookingCheckInModal({
               )}{" "}
               · {booking.startAt ? fmtTime(booking.startAt) : ""}
             </p>
-            {booking.damageImageUrl && (
-              <div className="mt-2 flex items-center gap-2">
-                <a
-                  href={booking.damageImageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-xs text-primary font-medium hover:underline"
-                >
-                  <img
-                    src={booking.damageImageUrl}
-                    alt="Ảnh hư hỏng từ lịch hẹn"
-                    className="w-10 h-10 rounded-lg object-cover border border-ink/15"
-                  />
-                  <span>Xem ảnh hư hỏng khách gửi (AI) ↗</span>
-                </a>
+            {damageImages.length > 0 && (
+              <div className="mt-3 space-y-2">
+                <div className="text-xs font-semibold text-primary">
+                  Ảnh hư hỏng khách gửi ({damageImages.length} ảnh — bấm để xem phóng to):
+                </div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {damageImages.map((url, idx) => (
+                    <button
+                      key={`${url}-${idx}`}
+                      type="button"
+                      onClick={() => onOpenGallery(damageImages, idx, vehicleTitle)}
+                      className="relative group rounded-xl overflow-hidden border border-ink/15 hover:border-primary transition-colors"
+                      title={`Xem ảnh #${idx + 1} kích thước đầy đủ`}
+                    >
+                      <img
+                        src={url}
+                        alt={`Ảnh hư hỏng #${idx + 1}`}
+                        className="w-20 h-20 object-cover"
+                      />
+                      <span className="absolute bottom-0 left-0 bg-black/75 text-white text-[10px] font-mono px-1.5 py-0.5 rounded-tr">
+                        #{idx + 1}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -944,71 +1027,73 @@ function BookingCheckInModal({
             className="p-1.5 rounded-lg hover:bg-bgsoft"
             aria-label="Đóng"
           >
-            <IconClose size={18} />
+            <IconClose size={20} />
           </button>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <label className="text-sm font-medium text-ink mb-1.5 block">
-              Xe đưa vào xưởng <span className="text-red-500">*</span>
-            </label>
-            {loading ? (
-              <p className="text-sm text-ink-muted">Đang tải danh sách xe...</p>
-            ) : vehicles.length === 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-                <p className="text-xs text-amber-800">
-                  Không tìm thấy xe nào khớp biển số{" "}
-                  <span className="font-mono font-semibold">
-                    {booking.licensePlateSnapshot}
-                  </span>
-                  .
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setAddingVehicle(true)}
-                  >
-                    <IconPlus size={13} />
-                    Thêm xe
-                  </Button>
-                  <span className="text-[11px] text-amber-700">
-                    Thêm nhanh hồ sơ xe ngay tại đây, không cần rời trang.
-                  </span>
+        <div className="p-6 space-y-5 overflow-y-auto flex-1">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+            <div className="md:col-span-7">
+              <label className="text-sm font-medium text-ink mb-1.5 block">
+                Xe đưa vào xưởng <span className="text-red-500">*</span>
+              </label>
+              {loading ? (
+                <p className="text-sm text-ink-muted">Đang tải danh sách xe...</p>
+              ) : vehicles.length === 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
+                  <p className="text-xs text-amber-800">
+                    Không tìm thấy xe nào khớp biển số{" "}
+                    <span className="font-mono font-semibold">
+                      {booking.licensePlateSnapshot}
+                    </span>
+                    .
+                  </p>
+                  <div className="mt-2 flex items-center gap-2 flex-wrap">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAddingVehicle(true)}
+                    >
+                      <IconPlus size={13} />
+                      Thêm xe
+                    </Button>
+                    <span className="text-xs text-amber-700">
+                      Thêm nhanh hồ sơ xe ngay tại đây, không cần rời trang.
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <select
-                value={vehicleId}
-                onChange={(e) => setVehicleId(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
-              >
-                <option value="">-- chọn xe --</option>
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.licensePlate}
-                    {v.make ? ` · ${v.make}` : ""}
-                    {v.model ? ` ${v.model}` : ""}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+              ) : (
+                <select
+                  value={vehicleId}
+                  onChange={(e) => setVehicleId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                >
+                  <option value="">-- chọn xe --</option>
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.licensePlate}
+                      {v.make ? ` · ${v.make}` : ""}
+                      {v.model ? ` ${v.model}` : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
 
-          <div>
-            <label className="text-sm font-medium text-ink mb-1.5 block">
-              Số km vào xưởng <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={odometer}
-              onChange={(e) => setOdometer(e.target.value)}
-              placeholder="VD: 45000"
-              className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
-            />
+            <div className="md:col-span-5">
+              <label className="text-sm font-medium text-ink mb-1.5 block">
+                Số km vào xưởng <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={odometer}
+                onChange={(e) => setOdometer(e.target.value)}
+                placeholder="VD: 45000"
+                className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+              />
+            </div>
           </div>
 
           <div>
@@ -1016,18 +1101,16 @@ function BookingCheckInModal({
               Tình trạng xe &amp; triệu chứng khách báo
             </label>
             <textarea
-              rows={5}
+              rows={10}
               placeholder="VD: Khách báo xe khó nổ nghi ắc quy yếu, xước cản trước, lốp xẹp…"
               value={condition}
               onChange={(e) => setCondition(e.target.value)}
-              className="w-full p-3 rounded-xl border border-ink/15 bg-white text-sm leading-relaxed outline-none focus:border-primary resize-y"
+              className="w-full min-h-[220px] p-3.5 rounded-xl border border-ink/15 bg-white text-sm leading-relaxed outline-none focus:border-primary resize-y font-normal"
             />
           </div>
-
-          
         </div>
 
-        <div className="flex gap-2 justify-end mt-5 pt-4 border-t border-ink/8">
+        <div className="flex gap-2.5 justify-end px-6 py-4 border-t border-ink/8 bg-bgsoft/30 shrink-0">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Huỷ
           </Button>
@@ -1046,6 +1129,8 @@ function BookingCheckInModal({
       {addingVehicle && (
         <AddVehicleModal
           defaultLicensePlate={booking.licensePlateSnapshot}
+          defaultMake={booking.vehicleBrandSnapshot ?? ""}
+          defaultModel={booking.vehicleModelSnapshot ?? ""}
           onClose={() => setAddingVehicle(false)}
           onCreated={(v) => {
             // Nạp lại danh sách từ server và chọn luôn xe vừa tạo → nhân viên
@@ -1055,6 +1140,120 @@ function BookingCheckInModal({
           }}
         />
       )}
+    </div>
+  );
+}
+
+function DamageImageLightbox({
+  urls,
+  initialIndex = 0,
+  title,
+  onClose,
+}: {
+  urls: string[];
+  initialIndex?: number;
+  title: string;
+  onClose: () => void;
+}) {
+  const [idx, setIdx] = useState(
+    Math.min(Math.max(0, initialIndex), Math.max(0, urls.length - 1)),
+  );
+  const currentUrl = urls[idx] ?? urls[0];
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-4 py-3 border-b border-ink/10 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h4 className="font-bold text-sm truncate">
+              Ảnh hư hỏng khách gửi ({idx + 1}/{urls.length})
+            </h4>
+            <p className="text-xs text-ink-muted truncate">{title}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {currentUrl && (
+              <a
+                href={currentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-primary hover:underline px-2 py-1 rounded-lg bg-primary/10"
+              >
+                Mở tab mới ↗
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-bgsoft"
+              aria-label="Đóng"
+            >
+              <IconClose size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-black/95 flex items-center justify-center max-h-[65vh] min-h-[280px] relative">
+          {currentUrl && (
+            <img
+              src={currentUrl}
+              alt={`Ảnh hư hỏng #${idx + 1}`}
+              className="max-h-[65vh] w-auto object-contain"
+            />
+          )}
+          {urls.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIdx((i) => (i - 1 + urls.length) % urls.length)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 text-white hover:bg-black/90 flex items-center justify-center text-lg font-bold"
+                aria-label="Ảnh trước"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => setIdx((i) => (i + 1) % urls.length)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 text-white hover:bg-black/90 flex items-center justify-center text-lg font-bold"
+                aria-label="Ảnh tiếp theo"
+              >
+                ›
+              </button>
+            </>
+          )}
+        </div>
+
+        {urls.length > 1 && (
+          <div className="p-3 bg-bgsoft/60 border-t border-ink/10 flex items-center gap-2 overflow-x-auto">
+            {urls.map((u, i) => (
+              <button
+                key={`${u}-${i}`}
+                type="button"
+                onClick={() => setIdx(i)}
+                className={`relative rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
+                  i === idx
+                    ? "border-primary ring-2 ring-primary/30"
+                    : "border-transparent opacity-70 hover:opacity-100"
+                }`}
+              >
+                <img
+                  src={u}
+                  alt={`Thumbnail #${i + 1}`}
+                  className="w-16 h-12 object-cover"
+                />
+                <span className="absolute bottom-0 left-0 bg-black/75 text-white text-[9px] font-mono px-1">
+                  #{i + 1}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

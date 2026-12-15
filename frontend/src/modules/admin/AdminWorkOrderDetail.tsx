@@ -43,6 +43,7 @@ import {
 } from "../../api/endpoints/workOrder";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { billingApi } from "../../api/endpoints/billing";
+import { parseDamageImageUrls } from "../../utils/damagePricing";
 import { staffApi } from "../../api/endpoints/staff";
 import { staffBookingApi } from "../../api/endpoints/booking";
 import { hasTokenAuthority } from "../../api/session";
@@ -562,32 +563,42 @@ export default function AdminWorkOrderDetail({
                 {order.vehicleCondition}
               </div>
             )}
-            {(order.damageImageUrl || order.booking?.damageImageUrl) && (
-              <div className="pt-1">
-                <div className="font-medium text-ink mb-1.5">
-                  Ảnh hư hỏng khách gửi (AI):
+            {(() => {
+              const damageImages = parseDamageImageUrls(
+                order.damageImageUrl || order.booking?.damageImageUrl,
+              );
+              if (damageImages.length === 0) return null;
+              return (
+                <div className="pt-1">
+                  <div className="font-medium text-ink mb-1.5">
+                    Ảnh hư hỏng khách gửi (AI · {damageImages.length} ảnh):
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {damageImages.map((imgUrl, idx) => (
+                      <a
+                        key={`${imgUrl}-${idx}`}
+                        href={imgUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="relative inline-block rounded-xl overflow-hidden border border-ink/15 hover:opacity-90 transition-opacity bg-white"
+                        title={`Bấm để mở ảnh #${idx + 1} kích thước đầy đủ`}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Ảnh hư hỏng xe #${idx + 1}`}
+                          className="max-h-52 w-auto object-contain bg-white"
+                        />
+                        {damageImages.length > 1 && (
+                          <span className="absolute bottom-1 left-1 bg-black/75 text-white text-[10px] font-mono px-1.5 py-0.5 rounded">
+                            Ảnh #{idx + 1}
+                          </span>
+                        )}
+                      </a>
+                    ))}
+                  </div>
                 </div>
-                <a
-                  href={
-                    (order.damageImageUrl || order.booking?.damageImageUrl) ??
-                    undefined
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block rounded-xl overflow-hidden border border-ink/15 hover:opacity-90 transition-opacity"
-                  title="Bấm để mở ảnh kích thước đầy đủ"
-                >
-                  <img
-                    src={
-                      (order.damageImageUrl || order.booking?.damageImageUrl) ??
-                      undefined
-                    }
-                    alt="Ảnh hư hỏng xe"
-                    className="max-h-56 w-auto object-contain bg-white"
-                  />
-                </a>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 

@@ -35,9 +35,9 @@ public class SymptomSuggestionServiceImpl implements SymptomSuggestionService {
     @Transactional(readOnly = true)
     public List<SymptomResponse> listSymptoms(String keyword) {
         List<Symptom> all = symptomRepository.findByIsActiveTrueOrderByNameAsc();
-        String normQuery = normalizeText(keyword);
+        String rawQuery = keyword == null ? "" : keyword.trim();
         return all.stream()
-                .filter(s -> normQuery.isEmpty() || matchesSymptom(s, normQuery))
+                .filter(s -> rawQuery.isEmpty() || matchesSymptom(s, rawQuery))
                 .map(s -> new SymptomResponse(s.getId(), s.getCode(), s.getName(), s.getKeywords()))
                 .toList();
     }
@@ -59,11 +59,11 @@ public class SymptomSuggestionServiceImpl implements SymptomSuggestionService {
             }
         }
 
-        String normQuery = normalizeText(keyword);
-        if (!normQuery.isEmpty()) {
+        String rawQuery = keyword == null ? "" : keyword.trim();
+        if (!rawQuery.isEmpty()) {
             List<Symptom> all = symptomRepository.findByIsActiveTrueOrderByNameAsc();
             for (Symptom s : all) {
-                if (matchesSymptom(s, normQuery)) {
+                if (matchesSymptom(s, rawQuery)) {
                     targetIds.add(s.getId());
                 }
             }
@@ -148,33 +148,79 @@ public class SymptomSuggestionServiceImpl implements SymptomSuggestionService {
         return cPrio < ePrio;
     }
 
-    private boolean matchesSymptom(Symptom symptom, String normQuery) {
-        String normName = normalizeText(symptom.getName());
-        String normCode = normalizeText(symptom.getCode());
-        if (normName.contains(normQuery) || normQuery.contains(normName) || normCode.contains(normQuery)) {
+    private static final Set<String> SAFE_ASCII_SINGLE_WORDS = Set.of(
+            "phanh", "acquy", "garanti", "obd", "abs", "pdr", "dent", "scratch", "bumper"
+    );
+
+    private static final Set<String> AMBIGUOUS_SINGLE_TONED_WORDS = Set.of(
+            "cấn", "gò", "kính", "đèn", "nóng", "xóc", "nhớt", "côn", "gầm", "quẹt"
+    );
+
+    private boolean matchesSymptom(Symptom symptom, String rawQuery) {
+        String tonedPadded = tokenizePadded(rawQuery, false);
+        String asciiPadded = tokenizePadded(rawQuery, true);
+        if (tonedPadded.isEmpty()) {
+            return false;
+        }
+
+        String tonedName = tokenizePadded(symptom.getName(), false).trim();
+        if (!tonedName.isEmpty() && tonedPadded.contains(" " + tonedName + " ")) {
             return true;
         }
+
+        String normCode = tokenizePadded(symptom.getCode(), true).trim();
+        if (!normCode.isEmpty() && asciiPadded.contains(" " + normCode + " ")) {
+            return true;
+        }
+
         String rawKeywords = symptom.getKeywords();
         if (rawKeywords != null && !rawKeywords.isBlank()) {
             for (String kw : rawKeywords.split(",")) {
-                String normKw = normalizeText(kw);
-                if (normKw.length() >= 2 && (normQuery.contains(normKw) || normKw.contains(normQuery))) {
+                String kwToned = tokenizePadded(kw, false).trim();
+                if (kwToned.length() < 2) {
+                    continue;
+                }
+                int wordCount = kwToned.split("\\s+").length;
+                // Từ đơn dễ nhập nhằng (VD: "kính" trong "kính điện", "đèn" trong "đèn báo lỗi", "gầm" trong "chảy dầu gầm")
+                // chỉ khớp khi query không rơi vào cụm chuyên biệt của nhóm khác, hoặc ưu tiên cụm >= 2 từ
+                if (wordCount == 1 && AMBIGUOUS_SINGLE_TONED_WORDS.contains(kwToned)) {
+                    if ("kính".equals(kwToned) && tonedPadded.contains(" kính điện ")) {
+                        continue;
+                    }
+                    if ("đèn".equals(kwToned) && tonedPadded.contains(" đèn báo lỗi ")) {
+                        continue;
+                    }
+                    if ("gầm".equals(kwToned) && (tonedPadded.contains(" chảy dầu ") || tonedPadded.contains(" rò dầu "))) {
+                        continue;
+                    }
+                }
+                // 1. Khớp nguyên từ giữ dấu thanh tiếng Việt ("cần" != "cấn", "còn" != "côn", "vô" != "vỡ")
+                if (tonedPadded.contains(" " + kwToned + " ")) {
                     return true;
+                }
+                // 2. Khớp không dấu CHỈ cho cụm >= 2 từ rõ nghĩa (độ dài >= 6) hoặc từ kỹ thuật đơn không trùng âm
+                String kwAscii = tokenizePadded(kw, true).trim();
+                if ((wordCount >= 2 && kwAscii.length() >= 6) || SAFE_ASCII_SINGLE_WORDS.contains(kwAscii)) {
+                    if (asciiPadded.contains(" " + kwAscii + " ")) {
+                        return true;
+                    }
                 }
             }
         }
         return false;
     }
 
-    private String normalizeText(String input) {
+    private String tokenizePadded(String input, boolean stripAccents) {
         if (input == null || input.isBlank()) {
             return "";
         }
-        String decomposed = Normalizer.normalize(input.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-        return decomposed
-                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
-                .replace('đ', 'd')
-                .replaceAll("\\s+", " ")
-                .trim();
+        String s = input.trim().toLowerCase(Locale.ROOT);
+        if (stripAccents) {
+            s = Normalizer.normalize(s, Normalizer.Form.NFD)
+                    .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                    .replace('đ', 'd');
+        }
+        s = s.replaceAll("[^\\p{L}\\p{N}]+", " ").replaceAll("\\s+", " ").trim();
+        return s.isEmpty() ? "" : " " + s + " ";
     }
 }

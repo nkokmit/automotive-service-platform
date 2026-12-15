@@ -10,7 +10,6 @@ import {
 } from "./icons";
 import Button from "./Button";
 import Avatar from "./Avatar";
-import SearchBox from "./SearchBox";
 import NotificationBell from "./NotificationBell";
 import CartButton from "./CartButton";
 import { useToast } from "./Toast";
@@ -22,6 +21,7 @@ import { GARAGE } from "../config/garage";
 const navItems = [
   { to: "/services", label: "Đặt lịch sửa chữa" },
   { to: "/news", label: "Tin tức" },
+  { to: "/about", label: "Về Chúng Tôi" },
 ];
 
 export default function Header() {
@@ -81,16 +81,8 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Search (desktop) */}
-        <div className="hidden lg:flex flex-1 max-w-md ml-auto">
-          <SearchBox
-            className="w-full"
-            placeholder="Tìm dịch vụ sửa chữa..."
-          />
-        </div>
-
         {/* Actions */}
-        <div className="hidden md:flex items-center gap-2 ml-auto lg:ml-2">
+        <div className="hidden md:flex items-center gap-2 ml-auto">
           {/* Auth: đã login → avatar + dropdown, chưa → login/register buttons */}
           {user ? (
             <>
@@ -221,13 +213,6 @@ export default function Header() {
       {open && (
         <div className="md:hidden border-t border-ink/8 bg-white">
           <div className="container-page py-3 flex flex-col gap-1">
-            <div className="mb-2">
-              <SearchBox
-                className="w-full"
-                placeholder="Tìm dịch vụ sửa chữa..."
-                inputClassName="h-full"
-              />
-            </div>
             {navItems.map((it) => (
               <NavLink
                 key={it.to}

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import App from "./App";
 import Home from "./pages/Home";
+import About from "./pages/About";
 import { hydrateUser } from "./data/authStore";
 
 // Auth module
@@ -112,7 +113,14 @@ hydrateUser().finally(() => {
 
               {/* ============ AI module ============ */}
               <Route path="ai/damage" element={<DamageUpload />} />
-              <Route path="ai/assistant" element={<ChatAssistant />} />
+              <Route
+                path="ai/assistant"
+                element={
+                  <RequireAuth>
+                    <ChatAssistant />
+                  </RequireAuth>
+                }
+              />
 
               {/* ============ SEARCH ============ */}
               <Route path="search" element={<SearchPage />} />
@@ -120,6 +128,9 @@ hydrateUser().finally(() => {
               {/* ============ NEWS module (tin tức) ============ */}
               <Route path="news" element={<NewsList />} />
               <Route path="news/:slug" element={<NewsDetail />} />
+
+              {/* ============ ABOUT US (về chúng tôi) ============ */}
+              <Route path="about" element={<About />} />
 
               {/* ============ WARRANTY module (phiếu bảo hành) ============ */}
               <Route

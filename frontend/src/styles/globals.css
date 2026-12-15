@@ -218,11 +218,65 @@
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
+@keyframes contact-shake {
+  0%,
+  45%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(-16deg) scale(1.06);
+  }
+  56% {
+    transform: rotate(16deg) scale(1.06);
+  }
+  62% {
+    transform: rotate(-14deg) scale(1.04);
+  }
+  68% {
+    transform: rotate(14deg) scale(1.04);
+  }
+  74% {
+    transform: rotate(-8deg) scale(1.02);
+  }
+  80% {
+    transform: rotate(8deg) scale(1.02);
+  }
+  86% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes contact-halo {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.22);
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.contact-shake {
+  animation: contact-shake 1.8s ease-in-out infinite;
+}
+
+.contact-halo {
+  animation: contact-halo 1.8s ease-out infinite;
+}
+
 /* Respect prefers-reduced-motion: tắt animation */
 @media (prefers-reduced-motion: reduce) {
   .toast-enter,
   .spinner-ring,
-  .skeleton-shimmer {
+  .skeleton-shimmer,
+  .contact-shake,
+  .contact-halo {
     animation: none !important;
   }
 }

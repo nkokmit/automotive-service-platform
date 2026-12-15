@@ -196,25 +196,135 @@ const CLASS_LABELS_VI: Record<string, string> = {
   "tire flat": "Xẹp lốp / Hư hỏng lốp (Tire Flat)",
 };
 
-/** Tạo chuỗi tóm tắt triệu chứng & vùng hư hỏng từ kết quả AI để lưu vào `bookings.symptom_summary`. */
+/**
+ * Tách chuỗi `damageImageUrl` từ backend (hỗ trợ cả 1 URL cũ lẫn nhiều URL
+ * phân cách bằng dấu `,` hoặc JSON array) thành mảng URL hợp lệ.
+ */
+export function parseDamageImageUrls(raw?: string | null): string[] {
+  if (!raw || !raw.trim()) return [];
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("[")) {
+    try {
+      const arr = JSON.parse(trimmed);
+      if (Array.isArray(arr)) {
+        return arr
+          .map((item) => (typeof item === "string" ? item.trim() : ""))
+          .filter(Boolean);
+      }
+    } catch {
+      /* fallback to comma split */
+    }
+  }
+  return trimmed
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Ghép danh sách URL ảnh hư hỏng thành chuỗi lưu trong cột `damage_image_url`
+ * (`VARCHAR(500)`), đảm bảo tương thích ngược với 1 URL và không vượt giới hạn.
+ */
+export function serializeDamageImageUrls(
+  urls: string[],
+  maxLength = 500,
+): string | undefined {
+  const clean = Array.from(
+    new Set(urls.map((u) => u.trim()).filter(Boolean)),
+  );
+  if (clean.length === 0) return undefined;
+  const kept: string[] = [];
+  let totalLen = 0;
+  for (const url of clean) {
+    const addedLen = kept.length === 0 ? url.length : url.length + 1;
+    if (totalLen + addedLen > maxLength) break;
+    kept.push(url);
+    totalLen += addedLen;
+  }
+  return kept.length > 0 ? kept.join(",") : undefined;
+}
+
+/** Trích danh sách ảnh base64 từ báo cáo AI (hỗ trợ cả 1 ảnh và nhiều ảnh). */
+export function extractReportImagesBase64(
+  report?: DetectionResponse | null,
+): string[] {
+  if (!report) return [];
+  const fromResults = (report.image_results ?? [])
+    .map((ir) => ir.annotated_image_base64?.trim() ?? "")
+    .filter(Boolean);
+  if (fromResults.length > 0) return fromResults;
+  if (report.annotated_image_base64?.trim()) {
+    return [report.annotated_image_base64.trim()];
+  }
+  return [];
+}
+
+/**
+ * Tạo chuỗi tóm tắt triệu chứng & hướng dẫn kỹ thuật chi tiết từ kết quả AI
+ * để lưu vào `bookings.symptom_summary` và chuyển sang phiếu sửa chữa cho thợ.
+ */
 export function buildSymptomSummaryFromReport(
   report?: DetectionResponse | null,
 ): string | undefined {
   if (!report || !report.damages || report.damages.length === 0) {
     return report?.summary?.trim() || undefined;
   }
+  const imgCount = report.image_count ?? report.image_results?.length ?? 1;
   const parts = report.damages.map((d, idx) => {
+    const imgPrefix = imgCount > 1 && d.image_index ? `[Ảnh #${d.image_index}] ` : "";
     const label =
       d.class_label_vi || CLASS_LABELS_VI[d.class_name] || d.class_name;
-    const area =
-      d.estimated_area_cm2 != null
-        ? ` (~${d.estimated_area_cm2.toFixed(1)} cm²)`
-        : "";
+    const areaBits: string[] = [];
+    if (d.estimated_area_cm2 != null) {
+      areaBits.push(`~${d.estimated_area_cm2.toFixed(1)} cm²`);
+    }
+    if (d.dimensions_cm_str) {
+      areaBits.push(`KT: ${d.dimensions_cm_str}`);
+    }
+    const areaStr = areaBits.length > 0 ? ` (${areaBits.join(", ")})` : "";
     const sev = d.severity ? ` [${d.severity.toUpperCase()}]` : "";
-    return `${idx + 1}. ${label}${area}${sev}`;
+    const rec = d.repair_recommendation?.trim()
+      ? `\n   → Đề xuất kỹ thuật: ${d.repair_recommendation.trim()}`
+      : "";
+    return `${idx + 1}. ${imgPrefix}${label}${areaStr}${sev}${rec}`;
   });
-  const header = `[AI giám định: ${report.damages.length} vùng hư hỏng, tổng mức độ ${String(report.overall_severity || "").toUpperCase()}]`;
-  return `${header}\n${parts.join("\n")}`;
+
+  const totalArea =
+    report.total_estimated_area_cm2 != null
+      ? ` · tổng ~${report.total_estimated_area_cm2.toFixed(1)} cm²`
+      : "";
+  const imgLabel = imgCount > 1 ? `${imgCount} ảnh · ` : "";
+  const header = `[AI giám định: ${imgLabel}${report.damages.length} vùng hư hỏng${totalArea} · mức độ ${String(report.overall_severity || "").toUpperCase()}]`;
+
+  const recItems = (report.recommended_items ?? [])
+    .map((it) => it.name?.trim())
+    .filter(Boolean);
+  const recSection =
+    recItems.length > 0
+      ? `\n[Hạng mục AI đề xuất kiểm tra/sửa]: ${Array.from(new Set(recItems)).join("; ")}`
+      : "";
+
+  return `${header}\n${parts.join("\n")}${recSection}`;
+}
+
+/** Tạo ghi chú ngắn gọn, hữu ích cho lễ tân & thợ (dùng cho `customerNote` mặc định). */
+export function buildShortRepairNoteFromReport(
+  report?: DetectionResponse | null,
+): string {
+  if (!report || !report.damages || report.damages.length === 0) {
+    return report?.summary?.trim() || "";
+  }
+  const labels = Array.from(
+    new Set(
+      report.damages.map(
+        (d) => d.class_label_vi || CLASS_LABELS_VI[d.class_name] || d.class_name,
+      ),
+    ),
+  );
+  const imgCount = report.image_count ?? report.image_results?.length ?? 1;
+  const vehicle = report.vehicle_info ? `${report.vehicle_info} - ` : "";
+  const photoNote = imgCount > 1 ? ` (${imgCount} ảnh AI)` : "";
+  return `${vehicle}Kiểm tra & xử lý ${report.damages.length} vị trí${photoNote}: ${labels.join(", ")}`;
 }
 
 /**

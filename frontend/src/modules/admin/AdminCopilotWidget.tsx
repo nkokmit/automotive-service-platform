@@ -25,6 +25,8 @@ interface CopilotMsg {
   id: string;
   role: "user" | "assistant";
   content: string;
+  isError?: boolean;
+  retryPrompt?: string;
   toolCalls?: string[];
   pendingActions?: AdminPendingAction[];
 }
@@ -232,17 +234,26 @@ export default function AdminCopilotWidget() {
   }, [authSet]);
 
   const sendMessage = useCallback(
-    async (overrideText?: string) => {
+    async (
+      overrideText?: string,
+      opts?: { isRetry?: boolean; replaceErrorId?: string },
+    ) => {
       const text = (overrideText ?? input).trim();
       if (!text || loading) return;
 
-      const userMsg: CopilotMsg = {
-        id: makeUuid(),
-        role: "user",
-        content: text,
-      };
-      setMessages((prev) => [...prev, userMsg]);
-      if (!overrideText) setInput("");
+      if (opts?.isRetry && opts.replaceErrorId) {
+        setMessages((prev) =>
+          prev.filter((m) => m.id !== opts.replaceErrorId),
+        );
+      } else {
+        const userMsg: CopilotMsg = {
+          id: makeUuid(),
+          role: "user",
+          content: text,
+        };
+        setMessages((prev) => [...prev, userMsg]);
+        if (!overrideText) setInput("");
+      }
       setLoading(true);
 
       try {
@@ -271,6 +282,8 @@ export default function AdminCopilotWidget() {
           {
             id: makeUuid(),
             role: "assistant",
+            isError: true,
+            retryPrompt: text,
             content: `⚠️ Không thể xử lý yêu cầu: **${errMsg}**`,
           },
         ]);
@@ -464,6 +477,32 @@ export default function AdminCopilotWidget() {
                         </div>
                       )}
                       <FormattedCopilotContent content={m.content} />
+                      {m.isError && m.retryPrompt && (
+                        <div className="mt-2.5 pt-2 border-t border-red-200/70 flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() =>
+                              void sendMessage(m.retryPrompt, {
+                                isRetry: true,
+                                replaceErrorId: m.id,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-white text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity"
+                          >
+                            <IconRefresh size={12} />
+                            <span>Thử gửi lại</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => setInput(m.retryPrompt ?? "")}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-bgsoft border border-ink/15 text-ink text-[11px] font-medium hover:border-primary hover:text-primary disabled:opacity-50 transition-colors"
+                          >
+                            Sửa prompt
+                          </button>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>

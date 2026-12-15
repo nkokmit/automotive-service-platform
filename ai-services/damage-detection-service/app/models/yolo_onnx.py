@@ -17,10 +17,43 @@ from app.schemas import DamageRegion, RecommendedItem
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-# Khung hình tham chiếu tiêu chuẩn khi chụp hư hỏng ở khoảng cách 1.0 - 1.5m: ~ 120cm × 80cm = 9.600 cm²
+# Khung hình tham chiếu gốc ở khoảng cách tiêu chuẩn (~1.2 - 1.5m): 120cm × 80cm = 9.600 cm²
 REFERENCE_FRAME_WIDTH_CM = 120.0
 REFERENCE_FRAME_HEIGHT_CM = 80.0
 REFERENCE_FRAME_AREA_CM2 = REFERENCE_FRAME_WIDTH_CM * REFERENCE_FRAME_HEIGHT_CM  # 9600 cm²
+
+# ── Tham số vật lý thực tế của linh kiện xe để chuẩn hóa bất biến góc chụp & khoảng cách (zoom) ──
+# Đường kính ngoài tiêu chuẩn của lốp xe (cm) theo phân khúc xe
+TIRE_OUTER_DIAMETER_CM: dict[str, float] = {
+    "economy": 58.0,   # 14-15 inch (Morning, i10, VF3)
+    "standard": 63.5,  # 15-16 inch (Vios, City, Mazda 3)
+    "luxury": 67.5,    # 18-19 inch (Mercedes C/E, BMW 3/5)
+    "suv_mpv": 72.5,   # 17-20 inch SUV/Bán tải (CX-5, Fortuner, Ranger, VF8)
+}
+# Tỷ lệ diện tích bề mặt hông lốp cao su thực tế trên tổng hình tròn bánh xe (trừ phần mâm la-zăng giữa)
+TIRE_RUBBER_SURFACE_RATIO = 0.70
+
+# Kích thước bao tham chiếu của 1 cụm đèn pha / đèn hậu (rộng × cao cm) theo phân khúc
+LAMP_REF_DIMS_CM: dict[str, tuple[float, float]] = {
+    "economy": (34.0, 16.0),
+    "standard": (40.0, 19.0),
+    "luxury": (44.0, 20.0),
+    "suv_mpv": (46.0, 22.0),
+}
+
+# Giới hạn diện tích tối đa thực tế (cm²) cho 1 vùng vỡ kính & hệ số kích thước thân vỏ theo phân khúc
+GLASS_MAX_ZONE_CM2: dict[str, float] = {
+    "economy": 2800.0,
+    "standard": 3300.0,
+    "luxury": 3600.0,
+    "suv_mpv": 4000.0,
+}
+PANEL_BODY_SCALE: dict[str, float] = {
+    "economy": 0.90,
+    "standard": 1.00,
+    "luxury": 1.06,
+    "suv_mpv": 1.14,
+}
 
 # Bảng màu BGR trực quan cho từng loại hư hỏng trên xe
 CLASS_COLORS_BGR: dict[str, tuple[int, int, int]] = {
@@ -321,19 +354,285 @@ def _round_vnd(amount: float, step: int = 50_000) -> int:
     return int(round(amount / step) * step)
 
 
+def _clamp(val: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, val))
+
+
+def _extract_mask_geometry(
+    bmask: np.ndarray | None,
+    bbox: list[float],
+    image_hw: tuple[int, int] | None,
+) -> dict[str, float]:
+    """Trích xuất đặc trưng hình học bất biến (oriented bbox, độ lấp đầy elip, độ bẹp đáy lốp, chu vi)."""
+    if image_hw is not None and image_hw[0] > 0 and image_hw[1] > 0:
+        img_h, img_w = int(image_hw[0]), int(image_hw[1])
+    elif bmask is not None and bmask.ndim == 2 and bmask.size > 0:
+        img_h, img_w = int(bmask.shape[0]), int(bmask.shape[1])
+    else:
+        img_h, img_w = 800, 1200
+
+    bw_px = max(2.0, (bbox[2] - bbox[0]) * img_w)
+    bh_px = max(2.0, (bbox[3] - bbox[1]) * img_h)
+
+    if bmask is not None and bmask.ndim == 2 and np.any(bmask):
+        ys, xs = np.where(bmask)
+        y1, y2 = int(ys.min()), int(ys.max())
+        x1, x2 = int(xs.min()), int(xs.max())
+        mw_px = float(max(2, x2 - x1 + 1))
+        mh_px = float(max(2, y2 - y1 + 1))
+        mask_px = float(len(xs))
+
+        # Đo độ biến dạng / xẹp bẹp ở nửa dưới mask (dùng cho lốp xe, bất biến với zoom & góc nghiêng)
+        mid_y = y1 + max(1, int(mh_px) // 2)
+        top_px = float(np.count_nonzero(bmask[y1:mid_y, x1 : x2 + 1]))
+        bot_px = float(np.count_nonzero(bmask[mid_y : y2 + 1, x1 : x2 + 1]))
+        bot_top_ratio = bot_px / max(1.0, top_px)
+
+        band_h = max(1, int(round(0.08 * mh_px)))
+        bot_band = bmask[max(y1, y2 - band_h + 1) : y2 + 1, x1 : x2 + 1]
+        bot_cols = np.where(bot_band.any(axis=0))[0]
+        bot_contact_span = (
+            float(bot_cols.max() - bot_cols.min() + 1) / mw_px
+            if len(bot_cols) > 0
+            else 0.54
+        )
+
+        # Oriented bounding box (bất biến góc xoay cho vết xước/nứt chéo hoặc móp nghiêng)
+        mask_u8 = (bmask[y1 : y2 + 1, x1 : x2 + 1].astype(np.uint8)) * 255
+        contours, _ = cv2.findContours(
+            mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        if contours:
+            largest = max(contours, key=cv2.contourArea)
+            perimeter_px = float(cv2.arcLength(largest, True))
+            (_, _), (rw, rh), _ = cv2.minAreaRect(largest)
+            rot_long_px = float(max(rw, rh, 2.0))
+            rot_short_px = float(max(min(rw, rh), 1.5))
+        else:
+            perimeter_px = 2.0 * (mw_px + mh_px)
+            rot_long_px = max(mw_px, mh_px)
+            rot_short_px = min(mw_px, mh_px)
+    else:
+        mw_px, mh_px = bw_px, bh_px
+        mask_px = max(1.0, bw_px * bh_px * 0.72)
+        bot_top_ratio = 1.12
+        bot_contact_span = 0.68
+        rot_long_px = max(mw_px, mh_px)
+        rot_short_px = min(mw_px, mh_px)
+        perimeter_px = 2.0 * (mw_px + mh_px)
+
+    ellipse_px = max(1.0, (math.pi / 4.0) * mw_px * mh_px)
+    ellipse_fill = mask_px / ellipse_px
+    rot_fill = mask_px / max(1.0, rot_long_px * rot_short_px)
+
+    # Điểm biến dạng xẹp lốp [0..1]: hình chiếu của bánh xe tròn ở MỌI góc chụp là hình elip đối xứng
+    # tâm (bot_top_ratio = 1.0, bot_contact_span ≈ 0.54). Khi lốp xẹp, cao su bẹp rộng ở đáy làm cả 2 chỉ số tăng.
+    asym_score = _clamp((bot_top_ratio - 1.03) / 0.24, 0.0, 1.0)
+    flat_score = _clamp((bot_contact_span - 0.58) / 0.36, 0.0, 1.0)
+    tire_collapse_score = round(0.60 * asym_score + 0.40 * flat_score, 4)
+
+    return {
+        "img_w": float(img_w),
+        "img_h": float(img_h),
+        "mw_px": mw_px,
+        "mh_px": mh_px,
+        "mask_px": mask_px,
+        "rot_long_px": rot_long_px,
+        "rot_short_px": rot_short_px,
+        "perimeter_px": perimeter_px,
+        "ellipse_fill": ellipse_fill,
+        "rot_fill": rot_fill,
+        "tire_collapse_score": tire_collapse_score,
+    }
+
+
+def _calibrate_scene_scale(
+    raw_items: list[dict[str, Any]],
+    image_hw: tuple[int, int],
+    seg_key: str,
+) -> dict[str, float] | None:
+    """Nếu trong ảnh phát hiện bánh xe (tire flat) đủ rõ và không bị cắt sát mép,
+    dùng đường kính thực tế của bánh xe làm thước đo vật lý (cm/pixel) và bù góc nghiêng cho toàn ảnh.
+    """
+    img_h, img_w = image_hw
+    min_dim = float(min(img_h, img_w))
+    tire_diam_cm = TIRE_OUTER_DIAMETER_CM.get(seg_key, 63.5)
+
+    best_anchor: dict[str, float] | None = None
+    best_span = 0.0
+    for item in raw_items:
+        if item["cname"] != "tire flat":
+            continue
+        bb = item["bbox_norm"]
+        # Bỏ qua nếu bánh xe bị cắt cụt cả 2 đầu sát viền ảnh
+        clipped_x = bb[0] <= 0.008 and bb[2] >= 0.992
+        clipped_y = bb[1] <= 0.008 and bb[3] >= 0.992
+        if clipped_x or clipped_y:
+            continue
+        geom = item["geom"]
+        major_px = max(geom["mw_px"], geom["mh_px"])
+        minor_px = min(geom["mw_px"], geom["mh_px"])
+        if major_px < 0.12 * min_dim:
+            continue
+        if major_px > best_span:
+            best_span = major_px
+            aspect = minor_px / max(1.0, major_px)
+            # Nếu aspect < 0.80 => ảnh chụp xiên từ hông xe, trục ngang bị co ngắn bởi cos(theta)
+            persp_factor = _clamp(0.88 / max(0.30, aspect), 1.0, 1.75) if aspect < 0.80 else 1.0
+            best_anchor = {
+                "cm_per_px": tire_diam_cm / major_px,
+                "persp_factor": persp_factor,
+            }
+    return best_anchor
+
+
 def _compute_physical_area_and_dims(
-    area_ratio: float, bbox: list[float]
+    area_ratio: float,
+    bbox: list[float],
+    *,
+    class_name: str = "dent",
+    seg_key: str = "standard",
+    bmask: np.ndarray | None = None,
+    image_hw: tuple[int, int] | None = None,
+    scene_scale: dict[str, float] | None = None,
+    geom: dict[str, float] | None = None,
 ) -> tuple[float, str]:
-    """Ước tính diện tích vật lý thực tế (cm²) và kích thước (rộng × cao cm) của vết hư hỏng."""
-    area_cm2 = round(max(1.5, area_ratio * REFERENCE_FRAME_AREA_CM2), 1)
-    bw = max(0.01, bbox[2] - bbox[0]) * REFERENCE_FRAME_WIDTH_CM
-    bh = max(0.01, bbox[3] - bbox[1]) * REFERENCE_FRAME_HEIGHT_CM
-    # Điều chỉnh kích thước hiệu dụng theo hệ số lấp đầy của mask bên trong bbox
-    bbox_area_cm2 = max(1.0, bw * bh)
-    fill_factor = min(1.0, max(0.25, math.sqrt(area_cm2 / bbox_area_cm2)))
-    eff_w = max(1.0, round(bw * fill_factor, 1))
-    eff_h = max(1.0, round(bh * fill_factor, 1))
+    """Ước tính diện tích vật lý thực tế (cm²) và kích thước (rộng × cao cm) đã chuẩn hóa
+    theo góc chụp (bù co ngắn phối cảnh 3D) và khoảng cách camera (chống phóng đại khi chụp cận cảnh).
+    """
+    g = geom or _extract_mask_geometry(bmask, bbox, image_hw)
+    rot_area_ratio = (g["rot_long_px"] * g["rot_short_px"]) / max(
+        1.0, g["img_w"] * g["img_h"]
+    )
+    s_box = math.sqrt(max(1e-5, rot_area_ratio))
+    body_scale = PANEL_BODY_SCALE.get(seg_key, 1.0)
+
+    # 1. Lớp LỐP XE (tire flat): bất biến tuyệt đối với zoom & góc chụp nhờ tỷ lệ lấp đầy hình chiếu elip
+    if class_name == "tire flat":
+        tire_d = TIRE_OUTER_DIAMETER_CM.get(seg_key, 63.5)
+        wheel_circle_cm2 = (math.pi / 4.0) * (tire_d ** 2)
+        eta = _clamp(g["ellipse_fill"], 0.65, 1.00)
+        area_cm2 = round(eta * TIRE_RUBBER_SURFACE_RATIO * wheel_circle_cm2, 1)
+        collapse = g["tire_collapse_score"]
+        eff_h = round(tire_d * (0.86 if collapse >= 0.55 else 0.93), 1)
+        eff_w = round(tire_d, 1)
+        return area_cm2, f"~ {eff_w} × {eff_h} cm"
+
+    # 2. Lớp CỤM ĐÈN (lamp broken): neo theo giới hạn kích thước vật lý cụm đèn pha/hậu + chống zoom cận
+    if class_name == "lamp broken":
+        lw_cm, lh_cm = LAMP_REF_DIMS_CM.get(seg_key, (40.0, 19.0))
+        max_lamp_cm2 = round(0.86 * lw_cm * lh_cm, 1)
+        if scene_scale is not None:
+            raw_cm2 = g["mask_px"] * (scene_scale["cm_per_px"] ** 2) * scene_scale["persp_factor"]
+        else:
+            eff_frame_cm2 = (9200.0 * body_scale) / (1.0 + 10.5 * (s_box ** 1.75))
+            rot_ratio = g["rot_short_px"] / max(1.0, g["rot_long_px"])
+            persp = _clamp(0.48 / max(0.18, rot_ratio), 1.0, 1.38) if rot_ratio < 0.42 else 1.0
+            raw_cm2 = area_ratio * eff_frame_cm2 * persp
+        area_cm2 = round(_clamp(raw_cm2, 12.0, max_lamp_cm2), 1)
+        cm_per_px = math.sqrt(area_cm2 / max(1.0, g["mask_px"]))
+        eff_w = round(_clamp(g["rot_long_px"] * cm_per_px, 3.0, lw_cm * 1.05), 1)
+        eff_h = round(_clamp(area_cm2 / max(1.0, eff_w), 2.0, lh_cm * 1.05), 1)
+        return area_cm2, f"~ {eff_w} × {eff_h} cm"
+
+    # 3. Lớp KÍNH XE (glass shatter): bù góc nghiêng mặt kính chắn gió & giảm hiệu ứng zoom cận cảnh
+    if class_name == "glass shatter":
+        max_glass_cm2 = GLASS_MAX_ZONE_CM2.get(seg_key, 3300.0)
+        if scene_scale is not None:
+            raw_cm2 = g["mask_px"] * (scene_scale["cm_per_px"] ** 2) * min(1.45, scene_scale["persp_factor"])
+        else:
+            eff_frame_cm2 = (10800.0 * body_scale) / (1.0 + 6.5 * (s_box ** 1.70))
+            rot_ratio = g["rot_short_px"] / max(1.0, g["rot_long_px"])
+            persp = _clamp(0.68 / max(0.25, rot_ratio), 1.0, 1.35) if rot_ratio < 0.55 else 1.0
+            raw_cm2 = area_ratio * eff_frame_cm2 * persp
+        area_cm2 = round(_clamp(raw_cm2, 15.0, max_glass_cm2), 1)
+        cm_per_px = math.sqrt(area_cm2 / max(1.0, g["mask_px"]))
+        eff_w = max(2.5, round(g["rot_long_px"] * cm_per_px, 1))
+        eff_h = max(2.0, round(g["rot_short_px"] * cm_per_px * _clamp(g["rot_fill"], 0.45, 1.0), 1))
+        return area_cm2, f"~ {eff_w} × {eff_h} cm"
+
+    # 4. Lớp TRẦY XƯỚC & NỨT VỠ (scratch, crack): đo theo chiều dài cung vết xước × bề rộng thực (bất biến xoay chéo)
+    if class_name in ("scratch", "crack"):
+        max_ribbon_cm2 = 1450.0 * body_scale
+        if scene_scale is not None:
+            raw_cm2 = g["mask_px"] * (scene_scale["cm_per_px"] ** 2) * scene_scale["persp_factor"]
+        else:
+            eff_frame_cm2 = (10200.0 * body_scale) / (1.0 + 7.8 * (s_box ** 1.72))
+            raw_cm2 = area_ratio * eff_frame_cm2
+        min_cm2 = 6.0 if class_name == "scratch" else 10.0
+        area_cm2 = round(_clamp(raw_cm2, min_cm2, max_ribbon_cm2), 1)
+        arc_px = max(
+            g["rot_long_px"],
+            min(g["rot_long_px"] * 1.35, g["perimeter_px"] * 0.46),
+        )
+        mean_w_px = g["mask_px"] / max(1.0, arc_px)
+        cm_per_px = math.sqrt(area_cm2 / max(1.0, g["mask_px"]))
+        eff_len = max(2.0, round(arc_px * cm_per_px, 1))
+        eff_wid = max(0.8, round(mean_w_px * cm_per_px, 1))
+        return area_cm2, f"~ {eff_len} × {eff_wid} cm"
+
+    # 5. Lớp MÓP THÂN VỎ (dent) & các lớp thân vỏ khác: chuẩn hóa khoảng cách chụp cận + bù góc xiên bề mặt tôn
+    max_dent_cm2 = 1850.0 * body_scale
+    if scene_scale is not None:
+        raw_cm2 = g["mask_px"] * (scene_scale["cm_per_px"] ** 2) * scene_scale["persp_factor"]
+    else:
+        eff_frame_cm2 = (10400.0 * body_scale) / (1.0 + 8.2 * (s_box ** 1.75))
+        rot_ratio = g["rot_short_px"] / max(1.0, g["rot_long_px"])
+        persp = (
+            _clamp(0.62 / rot_ratio, 1.0, 1.30)
+            if (0.25 <= rot_ratio < 0.52 and g["rot_fill"] >= 0.50)
+            else 1.0
+        )
+        raw_cm2 = area_ratio * eff_frame_cm2 * persp
+    area_cm2 = round(_clamp(raw_cm2, 10.0, max_dent_cm2), 1)
+    cm_per_px = math.sqrt(area_cm2 / max(1.0, g["mask_px"]))
+    eff_w = max(2.0, round(g["rot_long_px"] * cm_per_px * math.sqrt(_clamp(g["rot_fill"], 0.4, 1.0)), 1))
+    eff_h = max(2.0, round(area_cm2 / max(1.0, eff_w), 1))
     return area_cm2, f"~ {eff_w} × {eff_h} cm"
+
+
+def _compute_class_severity_and_progress(
+    class_name: str,
+    area_cm2: float,
+    area_ratio: float,
+    seg_key: str = "standard",
+    tire_collapse_score: float | None = None,
+) -> tuple[str, float]:
+    """Xác định mức độ hư hỏng (low | medium | high) và hệ số nội suy giá [0..1]
+    dựa trên kích thước vật lý đã chuẩn hóa (cm²) hoặc độ biến dạng hình học (với lốp),
+    thay vì tỷ lệ % khung ảnh thô vốn bị lệch mạnh theo khoảng cách zoom.
+    """
+    if class_name == "tire flat":
+        score = 0.75 if tire_collapse_score is None else tire_collapse_score
+        if score < 0.25:
+            return "low", _clamp(score / 0.25, 0.15, 1.0)
+        if score < 0.55:
+            return "medium", _clamp((score - 0.25) / 0.30, 0.10, 1.0)
+        return "high", _clamp((score - 0.55) / 0.35, 0.20, 1.0)
+
+    if class_name == "lamp broken":
+        lw, lh = LAMP_REF_DIMS_CM.get(seg_key, (40.0, 19.0))
+        ref_lamp_cm2 = max(100.0, 0.86 * lw * lh)
+        ratio = area_cm2 / ref_lamp_cm2
+        if ratio < 0.28:
+            return "low", _clamp(ratio / 0.28, 0.10, 1.0)
+        if ratio < 0.62:
+            return "medium", _clamp((ratio - 0.28) / 0.34, 0.10, 1.0)
+        return "high", _clamp((ratio - 0.62) / 0.38, 0.15, 1.0)
+
+    # Ngưỡng diện tích thực tế (cm²) cho từng nhóm hư hỏng bề mặt
+    thresholds: dict[str, tuple[float, float, float]] = {
+        "glass shatter": (160.0, 750.0, 2200.0),
+        "dent": (130.0, 480.0, 1350.0),
+        "scratch": (95.0, 380.0, 1050.0),
+        "crack": (110.0, 420.0, 1150.0),
+    }
+    low_th, med_th, max_th = thresholds.get(class_name, (130.0, 480.0, 1350.0))
+    if area_cm2 < low_th:
+        return "low", _clamp(area_cm2 / low_th, 0.08, 1.0)
+    if area_cm2 < med_th:
+        return "medium", _clamp((area_cm2 - low_th) / (med_th - low_th), 0.08, 1.0)
+    return "high", _clamp((area_cm2 - med_th) / max(1.0, max_th - med_th), 0.10, 1.0)
 
 
 def _estimate_damage_cost_and_plan(
@@ -343,19 +642,21 @@ def _estimate_damage_cost_and_plan(
     severity: str,
     price_multiplier: float = 1.0,
     vehicle_display: str = "Xe phổ thông",
+    *,
+    progress_override: float | None = None,
+    seg_key: str = "standard",
 ) -> tuple[str, int, int, int, int, str, str]:
-    """Tính giá sửa chữa (VNĐ) dựa trên loại hư hỏng, diện tích thực tế (cm² & %) và hệ số dòng xe."""
+    """Tính giá sửa chữa (VNĐ) dựa trên diện tích vật lý đã chuẩn hóa (cm²), mức độ biến dạng và hệ số dòng xe."""
     label_vi = CLASS_LABELS_VI.get(class_name, class_name)
     class_rules = DAMAGE_PRICING_RULES.get(class_name, DAMAGE_PRICING_RULES["scratch"])
     base_min, base_max, plan = class_rules.get(severity, class_rules["medium"])
 
-    # Nội suy tuyến tính chi phí cơ sở theo tỷ lệ diện tích thực tế (area_ratio)
-    if severity == "low":
-        progress = min(1.0, max(0.0, area_ratio / 0.015))
-    elif severity == "medium":
-        progress = min(1.0, max(0.0, (area_ratio - 0.015) / (0.05 - 0.015)))
+    if progress_override is not None:
+        progress = _clamp(progress_override, 0.0, 1.0)
     else:
-        progress = min(1.0, max(0.0, (area_ratio - 0.05) / (0.25 - 0.05)))
+        _, progress = _compute_class_severity_and_progress(
+            class_name, area_cm2, area_ratio, seg_key=seg_key
+        )
 
     raw_base = base_min + progress * (base_max - base_min)
     base_cost = _round_vnd(raw_base, 50_000)
@@ -368,14 +669,19 @@ def _estimate_damage_cost_and_plan(
     estimated_cost = max(adj_min, min(adj_max, estimated_cost))
 
     base_fmt = f"{base_cost:,.0f}".replace(",", ".")
+    if class_name == "tire flat":
+        scale_desc = f"Vùng lốp chuẩn hóa ĐK bánh ~{area_cm2} cm² ({area_ratio:.1%} khung ảnh)"
+    else:
+        scale_desc = f"Diện tích chuẩn hóa góc/khoảng cách ~{area_cm2} cm² ({area_ratio:.1%} khung ảnh)"
+
     if abs(price_multiplier - 1.0) > 0.01:
         unit_note = (
-            f"Diện tích ~{area_cm2} cm² ({area_ratio:.2%} ảnh) → Giá chuẩn {base_fmt}đ "
+            f"{scale_desc} → Giá chuẩn {base_fmt}đ "
             f"× hệ số {price_multiplier:.2g}x ({vehicle_display})"
         )
     else:
         unit_note = (
-            f"Diện tích ~{area_cm2} cm² ({area_ratio:.2%} ảnh) × định mức {label_vi.split(' (')[0]} "
+            f"{scale_desc} × định mức {label_vi.split(' (')[0]} "
             f"mức {severity.upper()} ({vehicle_display})"
         )
 
@@ -447,8 +753,24 @@ def _build_recommended_items(
     return items
 
 
-def _compute_severity(area_ratio: float) -> str:
-    """Tính mức độ nghiêm trọng dựa trên tỷ lệ diện tích pixel thực của mask hư hỏng."""
+def _compute_severity(
+    area_ratio: float,
+    *,
+    class_name: str = "",
+    area_cm2: float | None = None,
+    seg_key: str = "standard",
+    tire_collapse_score: float | None = None,
+) -> str:
+    """Tính mức độ nghiêm trọng dựa trên diện tích vật lý đã chuẩn hóa (cm²) hoặc độ biến dạng hình học."""
+    if class_name and area_cm2 is not None:
+        sev, _ = _compute_class_severity_and_progress(
+            class_name,
+            area_cm2,
+            area_ratio,
+            seg_key=seg_key,
+            tire_collapse_score=tire_collapse_score,
+        )
+        return sev
     if area_ratio < 0.015:
         return "low"
     elif area_ratio < 0.05:
@@ -458,15 +780,21 @@ def _compute_severity(area_ratio: float) -> str:
 
 
 def _compute_overall_severity(damages: list[DamageRegion]) -> str:
+    """Tổng hợp mức độ nghiêm trọng chung dựa trên mức độ từng vùng & diện tích vật lý (cm²),
+    tránh việc chụp cận cảnh 1 lỗi đơn lẻ (area_ratio lớn) bị đẩy nhầm lên CRITICAL.
+    """
     if not damages:
         return "none"
-    total_area = sum(d.area_ratio for d in damages)
     high_count = sum(1 for d in damages if d.severity == "high")
-    if high_count >= 3 or total_area > 0.25:
+    med_count = sum(1 for d in damages if d.severity == "medium")
+    non_tire_cm2 = sum(
+        (d.estimated_area_cm2 or 0.0) for d in damages if d.class_name != "tire flat"
+    )
+    if high_count >= 2 or (high_count >= 1 and len(damages) >= 3) or non_tire_cm2 >= 1800.0:
         return "critical"
-    elif high_count >= 1 or total_area > 0.06:
+    elif high_count >= 1 or med_count >= 3 or non_tire_cm2 >= 550.0:
         return "high"
-    elif total_area > 0.02:
+    elif med_count >= 1 or len(damages) >= 2 or non_tire_cm2 >= 130.0:
         return "medium"
     else:
         return "low"
@@ -730,7 +1058,7 @@ class YoloOnnxDetector:
     ) -> tuple[list[DamageRegion], list[np.ndarray]]:
         """Chạy inference trả về danh sách vùng hư hỏng (với diện tích mask, cm² & giá theo dòng xe) kèm binary_mask."""
         conf = conf_threshold or settings.conf_threshold
-        veh_display, _, _, price_multiplier = resolve_vehicle_segment(
+        veh_display, seg_key, _, price_multiplier = resolve_vehicle_segment(
             vehicle_brand, vehicle_segment
         )
 
@@ -765,9 +1093,7 @@ class YoloOnnxDetector:
         keep = _nms(boxes_xyxy, confidences, settings.iou_threshold)
         keep = keep[: settings.max_detections]
 
-        results: list[DamageRegion] = []
-        binary_masks: list[np.ndarray] = []
-
+        raw_items: list[dict[str, Any]] = []
         for idx in keep:
             box = boxes_xyxy[idx]
             x1 = (box[0] - pad_left) / scale
@@ -802,9 +1128,56 @@ class YoloOnnxDetector:
 
             cid = int(class_ids[idx])
             cname = self.classes[cid] if cid < len(self.classes) else f"class_{cid}"
-            sev = _compute_severity(true_area_ratio)
             bbox_norm = [round(x1n, 4), round(y1n, 4), round(x2n, 4), round(y2n, 4)]
-            area_cm2, dims_str = _compute_physical_area_and_dims(true_area_ratio, bbox_norm)
+            geom = _extract_mask_geometry(bmask, bbox_norm, (h, w))
+            raw_items.append(
+                {
+                    "idx": idx,
+                    "cid": cid,
+                    "cname": cname,
+                    "bbox_norm": bbox_norm,
+                    "bbox_area_ratio": bbox_area_ratio,
+                    "bmask": bmask,
+                    "mask_area_px": mask_area_px,
+                    "true_area_ratio": true_area_ratio,
+                    "geom": geom,
+                }
+            )
+
+        # Hiệu chuẩn thước đo vật lý toàn cảnh nếu trong ảnh có bánh xe làm mốc tham chiếu
+        scene_scale = _calibrate_scene_scale(raw_items, (h, w), seg_key)
+
+        results: list[DamageRegion] = []
+        binary_masks: list[np.ndarray] = []
+
+        for item in raw_items:
+            idx = item["idx"]
+            cid = item["cid"]
+            cname = item["cname"]
+            bbox_norm = item["bbox_norm"]
+            bbox_area_ratio = item["bbox_area_ratio"]
+            bmask = item["bmask"]
+            mask_area_px = item["mask_area_px"]
+            true_area_ratio = item["true_area_ratio"]
+            geom = item["geom"]
+
+            area_cm2, dims_str = _compute_physical_area_and_dims(
+                true_area_ratio,
+                bbox_norm,
+                class_name=cname,
+                seg_key=seg_key,
+                bmask=bmask,
+                image_hw=(h, w),
+                scene_scale=scene_scale,
+                geom=geom,
+            )
+            sev, progress = _compute_class_severity_and_progress(
+                cname,
+                area_cm2,
+                true_area_ratio,
+                seg_key=seg_key,
+                tire_collapse_score=geom["tire_collapse_score"],
+            )
 
             (
                 label_vi,
@@ -821,6 +1194,8 @@ class YoloOnnxDetector:
                 sev,
                 price_multiplier=price_multiplier,
                 vehicle_display=veh_display,
+                progress_override=progress,
+                seg_key=seg_key,
             )
 
             results.append(
