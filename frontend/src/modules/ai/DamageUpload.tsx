@@ -170,10 +170,52 @@ export default function DamageUpload() {
     });
   }
 
+  async function fileFingerprint(file: File): Promise<string> {
+    if (typeof crypto !== "undefined" && crypto.subtle) {
+      try {
+        const buf = await file.arrayBuffer();
+        const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+        const hex = Array.from(new Uint8Array(hashBuf))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        return `sha256:${hex}`;
+      } catch {
+        // Fallback metadata nếu trình duyệt không hỗ trợ crypto.subtle
+      }
+    }
+    return `meta:${file.name}:${file.size}:${file.lastModified}`;
+  }
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = Array.from(e.target.files ?? []);
     e.target.value = "";
     if (fileList.length === 0) return;
+
+    const existingHashes = new Set(await Promise.all(pickedFiles.map(fileFingerprint)));
+    const uniqueFiles: File[] = [];
+    const duplicateNames: string[] = [];
+
+    for (const file of fileList) {
+      const fp = await fileFingerprint(file);
+      if (existingHashes.has(fp)) {
+        duplicateNames.push(file.name);
+        continue;
+      }
+      existingHashes.add(fp);
+      uniqueFiles.push(file);
+    }
+
+    const errors: string[] = [];
+    if (duplicateNames.length > 0) {
+      errors.push(
+        `Đã bỏ qua ${duplicateNames.length} ảnh trùng lặp (${duplicateNames.join(", ")}). Vui lòng chọn ảnh khác.`,
+      );
+    }
+
+    if (uniqueFiles.length === 0) {
+      setError(errors.join(" "));
+      return;
+    }
 
     const remaining = MAX_UPLOAD_IMAGES - pickedFiles.length;
     if (remaining <= 0) {
@@ -181,9 +223,8 @@ export default function DamageUpload() {
       return;
     }
 
-    const toProcess = fileList.slice(0, remaining);
-    const errors: string[] = [];
-    if (fileList.length > remaining) {
+    const toProcess = uniqueFiles.slice(0, remaining);
+    if (uniqueFiles.length > remaining) {
       errors.push(`Chỉ giữ ${remaining} ảnh đầu tiên (tối đa ${MAX_UPLOAD_IMAGES} ảnh/lần).`);
     }
 

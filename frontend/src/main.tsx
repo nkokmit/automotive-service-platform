@@ -113,7 +113,14 @@ hydrateUser().finally(() => {
               <Route path="booking" element={<BookingPage />} />
 
               {/* ============ AI module ============ */}
-              <Route path="ai/damage" element={<DamageUpload />} />
+              <Route
+                path="ai/damage"
+                element={
+                  <RequireAuth>
+                    <DamageUpload />
+                  </RequireAuth>
+                }
+              />
               <Route
                 path="ai/assistant"
                 element={

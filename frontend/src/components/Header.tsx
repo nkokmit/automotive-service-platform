@@ -21,6 +21,7 @@ import { GARAGE } from "../config/garage";
 const navItems = [
   { to: "/services", label: "Đặt lịch sửa chữa" },
   { to: "/news", label: "Tin tức" },
+  { to: "/ai/damage", label: "Phân tích hư hỏng" },
   { to: "/about", label: "Về Chúng Tôi" },
   { to: "/contact", label: "Liên hệ" },
 ];
