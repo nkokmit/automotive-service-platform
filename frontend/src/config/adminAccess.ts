@@ -156,14 +156,14 @@ export const ADMIN_ACCESS_RULES: AccessRule[] = [
   { path: "/admin/warranties", anyOf: [WARRANTY_READ] },
 
   // ── Kho & phu tung ─────────────────────────────────────────────────────────
-  { path: "/admin/parts", anyOf: [INVENTORY_READ] },
+  { path: "/admin/parts", anyOf: [INVENTORY_WRITE] },
   { path: "/admin/suppliers", anyOf: [SUPPLIER_READ] },
   { path: "/admin/purchase-orders", anyOf: [PURCHASE_ORDER_READ] },
   { path: "/admin/inventory-transactions", anyOf: [LEDGER_READ] },
 
   // ── Dich vu & danh muc ─────────────────────────────────────────────────────
-  { path: "/admin/services", anyOf: [CATALOG_READ] },
-  { path: "/admin/categories", anyOf: [CATALOG_READ] },
+  { path: "/admin/services", anyOf: [CATALOG_WRITE] },
+  { path: "/admin/categories", anyOf: [CATALOG_WRITE] },
 
   // ── Ho so Xe & KH ─────────────────────────────────────────────────────────
   {
@@ -172,8 +172,8 @@ export const ADMIN_ACCESS_RULES: AccessRule[] = [
   },
 
   // ── Tin tuc ───────────────────────────────────────────────────────────────
-  { path: "/admin/news", anyOf: [NEWS_ARTICLE_READ] },
-  { path: "/admin/news-categories", anyOf: [NEWS_CATEGORY_READ] },
+  { path: "/admin/news", anyOf: [NEWS_ARTICLE_WRITE] },
+  { path: "/admin/news-categories", anyOf: [NEWS_CATEGORY_WRITE] },
 
   // ── He thong ───────────────────────────────────────────────────────────────
   { path: "/admin/users", anyOf: [USER_READ] },
@@ -198,9 +198,9 @@ export const ADMIN_ACCESS_RULES: AccessRule[] = [
       BOOKING_READ,
       ASSIGNED_LINE_READ,
       STAFF_READ,
-      INVENTORY_READ,
-      CATALOG_READ,
-      NEWS_ARTICLE_READ,
+      INVENTORY_WRITE,
+      CATALOG_WRITE,
+      NEWS_ARTICLE_WRITE,
       REPORT_READ,
     ],
   },
@@ -211,6 +211,10 @@ export const ADMIN_ACCESS_RULES: AccessRule[] = [
  *
  * <p>Dung cho route guard: nguoi dung khong co quyen nao o tren thi khong
  * duoc vao khu vuc admin, thay vi thay mot trang trong trong.
+ *
+ * <p>LUU Y: KHONG dua `SERVICE_READ`, `PART_READ`, `NEWS_ARTICLE_READ` vao day
+ * vi role `CUSTOMER` cung co cac quyen doc public nay -> neu dua vao thi khach
+ * hang se thay nut "Admin Panel" va vao duoc `/admin`.
  */
 export const ADMIN_ENTRY_AUTHORITIES = [
   WORK_ORDER_READ,
@@ -218,10 +222,16 @@ export const ADMIN_ENTRY_AUTHORITIES = [
   BOOKING_READ,
   ASSIGNED_LINE_READ,
   STAFF_READ,
-  INVENTORY_READ,
-  CATALOG_READ,
+  INVENTORY_WRITE,
+  CATALOG_WRITE,
+  SUPPLIER_READ,
+  PURCHASE_ORDER_READ,
+  LEDGER_READ,
+  CUSTOMER_READ,
+  VEHICLE_READ,
+  WARRANTY_READ,
   USER_READ,
-  NEWS_ARTICLE_READ,
+  NEWS_ARTICLE_WRITE,
   FEEDBACK_READ,
   REPORT_READ,
 ];
