@@ -347,7 +347,7 @@ export default function AdminServices() {
             { value: "false", label: "Đã ẩn" },
           ],
           modes: ["edit"],
-          hint: "Dịch vụ 'Đã ẩn' sẽ không hiện với khách hàng.",
+          hint: "",
         },
       ],
       onSubmit: async (values, initial) => {
