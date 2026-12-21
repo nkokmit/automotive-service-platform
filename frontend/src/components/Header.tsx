@@ -153,9 +153,6 @@ export default function Header() {
                         <rect x="3" y="16" width="7" height="5" />
                       </svg>
                       Admin Panel
-                      <span className="ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded bg-primary text-white">
-                        DEMO
-                      </span>
                     </Link>
                     )}
                     <Link

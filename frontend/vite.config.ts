@@ -7,6 +7,9 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    // Cloudflare Tunnel dùng Host header là tên miền công khai → Vite chặn nếu
+    // không khai báo. Giữ localhost để dev bình thường, thêm domain demo.
+    allowedHosts: ["localhost", "autocare.ap.vn", "demo.autocare.ap.vn"],
     proxy: {
       // Mặc định: /api/* vào API Gateway (Spring Cloud) ở port 8000.
       "/api": {
