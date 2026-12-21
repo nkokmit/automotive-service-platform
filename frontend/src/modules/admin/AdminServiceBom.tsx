@@ -1,7 +1,7 @@
 /**
  * AdminServiceBom - quản lý định mức phụ tùng (BOM) của một dịch vụ.
  */
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   IconArrowLeft,
@@ -19,9 +19,18 @@ import { useToast } from "../../components/Toast";
 import Pagination, { useClientPagination } from "../../components/Pagination";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
+import {
+  VEHICLE_BRAND_LIST,
+  VEHICLE_BRAND_MODELS,
+} from "../../utils/damagePricing";
 import type { PartResponse, ServiceBomResponse, ServiceResponse } from "../../api/types";
 
 const norm = (v: string | null | undefined) => (v?.trim().toUpperCase() || "ALL");
+
+/** Bỏ dấu + bỏ ký tự không chữ/số để gõ "v"/"vi" vẫn ra "Vios". */
+const loose = (v: string) =>
+  v.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
 
 function BomQtyCell({ row, onSave }: { row: ServiceBomResponse; onSave: (quantity: number) => void }) {
   const [value, setValue] = useState<number>(row.default_quantity ?? 1);
@@ -61,14 +70,16 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
   const [error, setError] = useState<string | null>(null);
 
   const [partId, setPartId] = useState("");
+  const [partQuery, setPartQuery] = useState("");
+  const [partOpen, setPartOpen] = useState(false);
+  const partBoxRef = useRef<HTMLDivElement>(null);
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [filterBrand, setFilterBrand] = useState("");
-  const [filterModel, setFilterModel] = useState("");
+  const [bomSearch, setBomSearch] = useState("");
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editNote, setEditNote] = useState("");
@@ -122,7 +133,7 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
         brand: b,
         model: m,
       });
-      setPartId(""); setQuantity(1); setNote(""); setBrand(""); setModel("");
+      setPartId(""); setPartQuery(""); setQuantity(1); setNote(""); setBrand(""); setModel("");
       await load();
       t.success("Đã thêm phụ tùng vào định mức");
     } catch (err) {
@@ -182,17 +193,76 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
     .filter((row) => norm(row.brand) === norm(brand) && norm(row.model) === norm(model))
     .map((row) => row.partId));
 
-  const filtered = bom.filter((r) => {
-    const rb = norm(r.brand), rm = norm(r.model);
-    if (filterBrand && rb !== norm(filterBrand)) return false;
-    if (filterModel && rm !== norm(filterModel)) return false;
-    return true;
-  });
+  /** Label hiển thị của một phụ tùng trong combobox. */
+  const partLabel = (p: PartResponse) => `${p.name} (${p.sku})`;
+
+  /** Gõ tên hoặc SKU (kể cả "v"/"vi") đều lọc được phụ tùng. */
+  const partOptions = useMemo(() => {
+    const q = loose(partQuery);
+    const list = q
+      ? parts.filter((p) => loose(`${p.name} ${p.sku}`).includes(q))
+      : parts;
+    return list.slice(0, 100);
+  }, [parts, partQuery]);
+
+  // Đóng dropdown khi click ra ngoài ô chọn phụ tùng.
+  useEffect(() => {
+    if (!partOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (partBoxRef.current && !partBoxRef.current.contains(e.target as Node)) setPartOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [partOpen]);
+
+  /**
+   * Tìm chung theo phụ tùng / SKU / hãng / dòng - gõ "v" hoặc "vi" vẫn ra
+   * Vios. Không còn 2 ô lọc hãng/dòng riêng lẻ.
+   */
+  const filtered = useMemo(() => {
+    const q = loose(bomSearch);
+    if (!q) return bom;
+    return bom.filter((r) =>
+      loose(`${r.partName} ${r.partSku ?? ""} ${norm(r.brand)} ${norm(r.model)}`).includes(q),
+    );
+  }, [bom, bomSearch]);
 
   // Phân trang phía client: 10 dòng định mức/trang.
   const { page, setPage, pageSize, paged, total } = useClientPagination(filtered, {
-    resetKey: `${filterBrand}|${filterModel}`,
+    resetKey: bomSearch,
   });
+  /** Gộp theo hãng/dòng; nhấn vào nhóm để bung ra các phụ tùng. */
+  const groups = useMemo(() => {
+    const map = new Map<string, ServiceBomResponse[]>();
+    for (const r of paged) {
+      const key = `${norm(r.brand)} / ${norm(r.model)}`;
+      const arr = map.get(key) ?? [];
+      arr.push(r);
+      map.set(key, arr);
+    }
+    return Array.from(map, ([key, rows]) => ({
+      key,
+      rows: [...rows].sort((a, b) =>
+        (a.partName || "").localeCompare(b.partName || "") ||
+        (a.partSku || "").localeCompare(b.partSku || ""),
+      ),
+    })).sort((a, b) => a.key.localeCompare(b.key));
+  }, [paged]);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+  const toggleGroup = (key: string) =>
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  /** Đang tìm thì tự bung nhóm; xoá tìm kiếm thì gập lại. */
+  useEffect(() => {
+    if (!bomSearch.trim()) {
+      setOpenGroups(new Set());
+      return;
+    }
+    setOpenGroups(new Set(filtered.map((r) => `${norm(r.brand)} / ${norm(r.model)}`)));
+  }, [bomSearch, filtered]);
 
   return (
     <div className="space-y-4">
@@ -220,7 +290,7 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
           {loading ? "Đang tải..." : `${service?.name ?? "Dịch vụ"} · ${bom.length} phụ tùng trong định mức`}
         </p>
         <p className="text-xs text-ink-muted mt-1">
-          Áp dụng theo cả nhóm: đúng hãng/dòng xe → toàn bộ hãng → mặc định (ALL/ALL).
+          
           {!embedded && <> Xem chi tiết tại <Link to={`/admin/services/${serviceId}`} className="text-primary underline">trang chi tiết dịch vụ</Link>.</>}
         </p>
       </div>
@@ -237,25 +307,61 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
           <div className="p-4">
             <div className="text-sm font-semibold mb-3">Thêm phụ tùng</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-              <div className="sm:col-span-2 lg:col-span-4 min-w-0">
-                <label className="text-xs text-ink-muted mb-1 block">Phụ tùng</label>
-                <select value={partId} onChange={(e) => setPartId(e.target.value)}
-                  className="w-full h-11 px-2.5 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none truncate">
-                  <option value="">-- Chọn phụ tùng --</option>
-                  {parts.map((p) => (
-                    <option key={p.id} value={p.id} disabled={usedPartIds.has(p.id)}>
-                      {p.name} ({p.sku}){usedPartIds.has(p.id) ? " - đã có trong định mức" : ""}
-                    </option>
-                  ))}
-                </select>
+              <div className="sm:col-span-2 lg:col-span-4 min-w-0" ref={partBoxRef}>
+                <label className="text-xs text-ink-muted mb-1 block">Phụ tùng (gõ tên hoặc SKU để tìm)</label>
+                <div className="relative">
+                  <input
+                    value={partQuery}
+                    onChange={(e) => {
+                      setPartQuery(e.target.value);
+                      setPartId("");
+                      setPartOpen(true);
+                    }}
+                    onFocus={() => setPartOpen(true)}
+                    placeholder="VD: nhớt, lọc gió, SKU..."
+                    className="w-full h-11 px-2.5 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
+                  />
+                  {partOpen && (
+                    <div className="absolute z-20 left-0 right-0 top-[calc(100%+4px)] max-h-60 overflow-y-auto rounded-xl border border-ink/10 bg-white shadow-lg">
+                      {partOptions.length === 0 ? (
+                        <div className="px-3 py-2.5 text-sm text-ink-muted">Không tìm thấy phụ tùng.</div>
+                      ) : partOptions.map((p) => {
+                        const used = usedPartIds.has(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            disabled={used}
+                            onClick={() => {
+                              setPartId(p.id);
+                              setPartQuery(partLabel(p));
+                              setPartOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-sm hover:bg-bgsoft/60 transition-colors ${used ? "opacity-50 cursor-not-allowed" : ""}`}
+                          >
+                            <span className="font-medium">{p.name}</span>
+                            <span className="text-ink-muted text-xs"> ({p.sku})</span>
+                            {used && <span className="block text-xs text-ink-muted">đã có trong định mức</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">Hãng (ALL nếu trống)</label>
-                <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="TOYOTA" />
+                <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="TOYOTA" list="admin-bom-brands" />
+                <datalist id="admin-bom-brands">
+                  {VEHICLE_BRAND_LIST.map((b) => <option key={b} value={b} />)}
+                </datalist>
               </div>
               <div className="lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">Dòng (ALL nếu trống)</label>
-                <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="VIOS" />
+                <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="VIOS" list="admin-bom-models" />
+                <datalist id="admin-bom-models">
+                  {(VEHICLE_BRAND_MODELS[brand.trim()] ?? []).map((m) => <option key={m} value={m} />)}
+                </datalist>
               </div>
               <div className="lg:col-span-2">
                 <label className="text-xs text-ink-muted mb-1 block">SL mặc định</label>
@@ -274,15 +380,15 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
       )}
 
       <Card hover={false}>
-        <div className="p-4 flex gap-3 items-end">
-          <div>
-            <label className="text-xs text-ink-muted mb-1 block">Lọc hãng</label>
-            <Input value={filterBrand} onChange={(e) => setFilterBrand(e.target.value)} placeholder="TOYOTA" />
-          </div>
-          <div>
-            <label className="text-xs text-ink-muted mb-1 block">Lọc dòng</label>
-            <Input value={filterModel} onChange={(e) => setFilterModel(e.target.value)} placeholder="VIOS" />
-          </div>
+        <div className="p-4">
+          <label className="text-xs text-ink-muted mb-1 block">
+            Tìm phụ tùng / hãng / dòng
+          </label>
+          <Input
+            value={bomSearch}
+            onChange={(e) => setBomSearch(e.target.value)}
+            placeholder="VD: lọc nhớt toyota vios, cx5, vf8..."
+          />
         </div>
       </Card>
 
@@ -304,8 +410,15 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
                 </tr>
               </thead>
               <tbody>
-                {paged.map((row) => (
-                  <tr key={row.id} className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors">
+                {groups.map((group) => (
+                  <FragmentGroupRows
+                    key={group.key}
+                    group={group}
+                    expanded={openGroups.has(group.key)}
+                    canWrite={canWrite}
+                    onToggle={() => toggleGroup(group.key)}
+                    renderRow={(row) => (
+                      <tr key={row.id} className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors">
                     <td className="px-4 py-3 font-medium min-w-[180px] max-w-[280px]">{row.partName}</td>
                     <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">{row.partSku}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{norm(row.brand)}</td>
@@ -322,10 +435,16 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
                       <td className="px-4 py-3 text-right">
                         {editingId === row.id ? (
                           <div className="flex items-center justify-end gap-2 flex-wrap">
-                            <input value={editBrand} onChange={(e) => setEditBrand(e.target.value)} placeholder="Hãng"
+                            <input value={editBrand} onChange={(e) => setEditBrand(e.target.value)} placeholder="Hãng" list="admin-bom-edit-brands"
                               className="w-24 h-9 px-2 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none" />
-                            <input value={editModel} onChange={(e) => setEditModel(e.target.value)} placeholder="Dòng"
+                            <datalist id="admin-bom-edit-brands">
+                              {VEHICLE_BRAND_LIST.map((b) => <option key={b} value={b} />)}
+                            </datalist>
+                            <input value={editModel} onChange={(e) => setEditModel(e.target.value)} placeholder="Dòng" list="admin-bom-edit-models"
                               className="w-24 h-9 px-2 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none" />
+                            <datalist id="admin-bom-edit-models">
+                              {(VEHICLE_BRAND_MODELS[editBrand.trim()] ?? []).map((m) => <option key={m} value={m} />)}
+                            </datalist>
                             <Button size="sm" onClick={() => void handleSaveEdit(row)}><IconCheck size={12} /></Button>
                             <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>Hủy</Button>
                           </div>
@@ -338,6 +457,8 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
                       </td>
                     )}
                   </tr>
+                      )}
+                    />
                 ))}
               </tbody>
             </table>
@@ -350,10 +471,42 @@ export default function AdminServiceBom({ embedded = false, serviceIdOverride }:
           onPageChange={setPage}
           itemLabel="dòng định mức"
         />
-        <div className="px-4 py-3 border-t border-ink/8 text-xs text-ink-muted flex items-center gap-2">
-          <IconCheck size={12} /> Sửa số lượng mặc định rồi bấm ra ngoài ô nhập để lưu.
-        </div>
+        
       </Card>
     </div>
+  );
+}
+
+/** Nhóm hãng/dòng trong bảng định mức: bấm vào nhóm để bung các phụ tùng. */
+function FragmentGroupRows({
+  group,
+  expanded,
+  canWrite,
+  onToggle,
+  renderRow,
+}: {
+  group: { key: string; rows: ServiceBomResponse[] };
+  expanded: boolean;
+  canWrite: boolean;
+  onToggle: () => void;
+  renderRow: (row: ServiceBomResponse) => React.ReactNode;
+}) {
+  return (
+    <>
+      <tr
+        className="border-b border-ink/8 bg-bgsoft/40 cursor-pointer select-none"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onToggle}
+      >
+        <td className="px-4 py-2.5 font-semibold text-primary" colSpan={2}>
+          <span className="inline-block w-4 text-xs">{expanded ? "▾" : "▸"}</span>
+          {group.key}
+        </td>
+        <td className="px-4 py-2.5 text-xs text-ink-muted" colSpan={canWrite ? 5 : 4}>
+          {group.rows.length} phụ tùng
+        </td>
+      </tr>
+      {expanded && group.rows.map(renderRow)}
+    </>
   );
 }

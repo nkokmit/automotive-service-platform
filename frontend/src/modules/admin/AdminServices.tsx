@@ -22,7 +22,6 @@ import { hasTokenAuthority } from "../../api/session";
 import type { CategoryResponse } from "../../api/types";
 import { mapService } from "../../data/catalog";
 import type { CatalogService } from "../../data/catalog";
-import { GARAGE } from "../../config/garage";
 import {
   formatCompactVND as compactVND,
 } from "../../utils/format";
@@ -57,9 +56,6 @@ const columns: AdminTableColumn<CatalogService>[] = [
           >
             {s.name}
           </Link>
-          <div className="text-xs text-ink-muted line-clamp-1">
-            {s.code} · {GARAGE.name}
-          </div>
         </div>
       </div>
     ),
@@ -333,7 +329,7 @@ export default function AdminServices() {
           label: "Bảo hành (tháng)",
           type: "number",
           placeholder: "0",
-          hint: "0 = không bảo hành. Hạn này được chụp lại khi thêm dịch vụ vào phiếu sửa chữa để cấp phiếu bảo hành.",
+          hint: "0 = không bảo hành.",
         },
         {
           key: "description",
@@ -494,6 +490,7 @@ export default function AdminServices() {
         data={sortedServices}
         onRowsChange={setServices}
         columns={columns}
+        hideMoreActions
         searchKey="name"
         filters={filters}
         addLabel="Thêm dịch vụ"

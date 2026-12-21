@@ -17,7 +17,7 @@
  * có dịch vụ / phụ tùng - API trả 400 kèm message tiếng Việt, hiển thị nguyên
  * message cho người dùng.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   IconPackage,
   IconWrench,
@@ -50,6 +50,11 @@ export default function AdminCategories() {
   const [items, setItems] = useState<CategoryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  /** Nhóm đang mở để xem dịch vụ / phụ tùng con. */
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [childrenByCat, setChildrenByCat] = useState<Record<string, { id: string; code: string; name: string }[]>>({});
+  const [loadingChildren, setLoadingChildren] = useState<Set<string>>(new Set());
 
   /** Nhóm đang sửa (null = đang tạo mới). */
   const [editing, setEditing] = useState<CategoryResponse | null>(null);
@@ -86,8 +91,43 @@ export default function AdminCategories() {
   }, [tab]);
 
   useEffect(() => {
+    setExpanded(new Set());
+    setChildrenByCat({});
     void load();
   }, [load]);
+
+  /** Tải danh sách dịch vụ/phụ tùng thuộc nhóm (lần đầu mở nhóm). */
+  const loadChildren = useCallback(async (c: CategoryResponse) => {
+    if (childrenByCat[c.id]) return;
+    setLoadingChildren((prev) => new Set(prev).add(c.id));
+    try {
+      const rows = tab === "service"
+        ? await inventoryApi.listServicesByCategory(c.id)
+        : (await inventoryApi.listParts({ categoryId: c.id, size: 100 })).items ?? [];
+      setChildrenByCat((prev) => ({
+        ...prev,
+        [c.id]: rows.map((r) => ({
+          id: r.id,
+          code: tab === "service" ? (r as { code: string }).code : (r as { sku: string }).sku,
+          name: r.name,
+        })),
+      }));
+    } catch (err) {
+      setChildrenByCat((prev) => ({ ...prev, [c.id]: [] }));
+      t.error(err instanceof Error ? err.message : "Không tải được danh sách con");
+    } finally {
+      setLoadingChildren((prev) => { const next = new Set(prev); next.delete(c.id); return next; });
+    }
+  }, [tab, childrenByCat, t]);
+
+  const toggleGroup = useCallback((c: CategoryResponse) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(c.id)) next.delete(c.id);
+      else { next.add(c.id); void loadChildren(c); }
+      return next;
+    });
+  }, [loadChildren]);
 
   const openCreate = useCallback(() => {
     setEditing(null);
@@ -275,43 +315,69 @@ export default function AdminCategories() {
                 </tr>
               </thead>
               <tbody>
-                {paged.map((c) => (
-                  <tr
-                    key={c.id}
-                    className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
-                  >
-                    <td className="px-4 py-3">
-                      <Badge tone="default">{c.code}</Badge>
-                    </td>
-                    <td className="px-4 py-3 font-medium">{c.name}</td>
-                    <td className="px-4 py-3 text-xs text-ink-muted max-w-[320px]">
-                      <span className="line-clamp-2">{c.description || "-"}</span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-ink-muted whitespace-nowrap">
-                      {new Date(c.createdAt).toLocaleDateString("vi-VN")}
-                    </td>
-                    {canWrite && (
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
+                {paged.map((c) => {
+                  const isOpen = expanded.has(c.id);
+                  const kids = childrenByCat[c.id];
+                  return (
+                    <Fragment key={c.id}>
+                      <tr
+                        className="border-b border-ink/8 bg-bgsoft/40"
+                      >
+                        <td className="px-4 py-2.5" onClick={() => toggleGroup(c)}>
                           <button
-                            onClick={() => openEdit(c)}
-                            className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary"
-                            title="Sửa"
+                            type="button"
+                            className="inline-flex items-center gap-1.5 select-none cursor-pointer"
+                            onClick={(e) => { e.stopPropagation(); toggleGroup(c); }}
                           >
-                            <IconEdit size={15} />
+                            <span className="inline-block w-4 text-xs text-primary">{isOpen ? "▾" : "▸"}</span>
+                            <Badge tone="default">{c.code}</Badge>
                           </button>
-                          <button
-                            onClick={() => void handleDelete(c)}
-                            className="p-1.5 rounded-md hover:bg-red-50 text-ink-muted hover:text-red-500"
-                            title="Xoá"
-                          >
-                            <IconTrash size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
+                        </td>
+                        <td className="px-4 py-2.5 font-medium cursor-pointer select-none" onClick={() => toggleGroup(c)}>
+                          <span className="text-primary">{c.name}</span>{" "}
+                          <span className="text-xs text-ink-muted font-normal">
+                            ({loadingChildren.has(c.id) ? "đang tải..." : kids ? `${kids.length} ${tab === "service" ? "dịch vụ" : "phụ tùng"}` : "bấm để xem"})
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-ink-muted max-w-[320px]">
+                          <span className="line-clamp-2">{c.description || "-"}</span>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-ink-muted whitespace-nowrap">
+                          {new Date(c.createdAt).toLocaleDateString("vi-VN")}
+                        </td>
+                        {canWrite && (
+                          <td className="px-4 py-2.5 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => openEdit(c)}
+                                className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary"
+                                title="Sửa"
+                              >
+                                <IconEdit size={15} />
+                              </button>
+                              <button
+                                onClick={() => void handleDelete(c)}
+                                className="p-1.5 rounded-md hover:bg-red-50 text-ink-muted hover:text-red-500"
+                                title="Xoá"
+                              >
+                                <IconTrash size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                      {isOpen && (kids ?? []).map((kid) => (
+                        <tr key={kid.id} className="border-b border-ink/5 bg-white">
+                          <td className="px-4 py-2 pl-9 text-xs text-ink-muted font-mono">{kid.code}</td>
+                          <td className="px-4 py-2 font-medium text-ink" colSpan={2}>{kid.name}</td>
+                          <td className="px-4 py-2 text-xs text-ink-muted" colSpan={canWrite ? 2 : 1}>
+                            {tab === "service" ? "Dịch vụ" : "Phụ tùng"}
+                          </td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
