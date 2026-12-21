@@ -17,6 +17,7 @@
  *  - PATCH  /api/estimates/{id}/decision              → ghi nhận quyết định
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   IconClose,
   IconRefresh,
@@ -224,16 +225,25 @@ export default function AdminWorkOrderDetail({
     [],
   );
 
+  /** Tên nhân viên theo id - để hiển thị tên thay vì uuid rút gọn. */
+  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [detail, list] = await Promise.all([
+      const [detail, list, staffList] = await Promise.all([
         workOrderApi.getWorkOrder(workOrderId),
         estimateApi.listByWorkOrder(workOrderId).catch(() => []),
+        staffApi.listStaff({ size: 200 }).catch(() => ({ items: [] })),
       ]);
       setOrder(detail);
       setEstimates(list);
+      const names: Record<string, string> = {};
+      for (const s of staffList.items ?? []) {
+        names[s.id] = [s.fullName, s.employeeCode].filter(Boolean).join(" · ") || s.id;
+      }
+      setStaffNames(names);
       return detail;
     } catch (err) {
       setOrder(null);
@@ -415,6 +425,25 @@ export default function AdminWorkOrderDetail({
     },
     [t, load, loadEstimate, activeEstimateId, onChanged],
   );
+
+  const navigate = useNavigate();
+
+  /** Mở phiếu hóa đơn của phiếu sửa chữa (API idempotent: đã có thì trả lại). */
+  const openInvoice = useCallback(async () => {
+    if (!order) return;
+    setBusy(true);
+    try {
+      const invoice = await billingApi.createFromWorkOrder(order.id);
+      onClose();
+      navigate(`/admin/invoices?invoice=${invoice.id}`);
+    } catch (err) {
+      t.error(
+        err instanceof Error ? err.message : "Không mở được phiếu hóa đơn",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [order, navigate, onClose, t]);
 
   if (loading) {
     return (
@@ -756,20 +785,9 @@ export default function AdminWorkOrderDetail({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    "Tạo hóa đơn từ phiếu sửa chữa này? Hóa đơn sẽ gom các dịch vụ đã hoàn thành và phụ tùng đã cấp.",
-                  )
-                )
-                  return;
-                void runAction(
-                  () => billingApi.createFromWorkOrder(order.id),
-                  "Đã tạo hóa đơn từ phiếu sửa chữa",
-                );
-              }}
+              onClick={() => void openInvoice()}
             >
-              <IconCash size={14} /> Tạo hóa đơn
+              <IconCash size={14} /> Phiếu hoá đơn
             </Button>
           )}
         </div>
@@ -880,6 +898,7 @@ export default function AdminWorkOrderDetail({
               }))}
               workOrder={order}
               polling={polling}
+              staffNames={staffNames}
               onChanged={async () => {
                 await load();
                 await loadEstimate(activeEstimateId);
@@ -949,6 +968,7 @@ function EstimatePanel({
   onNoteChange,
   workOrder,
   polling,
+  staffNames,
   onChanged,
   onDecided,
 }: {
@@ -958,6 +978,7 @@ function EstimatePanel({
   onNoteChange: (value: string) => void;
   workOrder: WorkOrderResponse;
   polling?: boolean;
+  staffNames: Record<string, string>;
   onChanged: () => Promise<void>;
   onDecided?: () => Promise<void> | void;
 }) {
@@ -1194,8 +1215,8 @@ function EstimatePanel({
                     {line.durationMinutes ?? 0} phút ·{" "}
                     {line.requiredTechs ?? 1} kỹ thuật viên
                     {line.assignedTechId && (
-                      <span className="ml-1 font-mono">
-                        · đã gán {line.assignedTechId.slice(0, 8)}…
+                      <span className="ml-1 font-medium text-primary">
+                        · đã gán {staffNames[line.assignedTechId] ?? "kỹ thuật viên"}
                       </span>
                     )}
                   </div>
@@ -1456,6 +1477,9 @@ function AddServiceToEstimate({
   //
   // Lưu xong phải gọi lại quote vì giá + thời lượng + BOM đều đổi theo tầng
   // giá mới, và form "Thêm vào báo giá" phải hiển thị đúng số vừa lưu.
+  /** Box cấu hình giá catalog chỉ mở khi người dùng bấm link gợi ý. */
+  const [showPricingBox, setShowPricingBox] = useState(false);
+  const [showCustomPrice, setShowCustomPrice] = useState(false);
   const [pricings, setPricings] = useState<ServiceVehiclePricingResponse[]>([]);
   const [pricingScope, setPricingScope] = useState<
     "EXACT" | "BRAND" | "BASE"
@@ -1534,6 +1558,7 @@ function AddServiceToEstimate({
     pricingReqId.current++;
     setSelected(null); setQuote(null); setQuoteError(null); setQuoteLoading(false);
     setCustomPrice("");
+    setShowPricingBox(false); setShowCustomPrice(false);
     setPricings([]);
     setPricingPrice("");
     setPricingDuration("");
@@ -1803,10 +1828,12 @@ function AddServiceToEstimate({
           </div>
         </div>
       )}
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-3 items-start">
+      <div>
       <div className="flex items-center justify-between mb-2">
         <input
           type="text"
-          placeholder="Tìm dịch vụ theo tên..."
+          placeholder="Tìm dịch vụ theo tên hoặc mã..."
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           className="flex-1 h-9 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
@@ -1819,7 +1846,7 @@ function AddServiceToEstimate({
           <IconClose size={16} />
         </button>
       </div>
-      <div className="max-h-48 overflow-y-auto space-y-1">
+      <div className="max-h-96 overflow-y-auto space-y-1">
         {services.length === 0 && (
           <p className="text-xs text-ink-muted">Không tìm thấy dịch vụ.</p>
         )}
@@ -1845,7 +1872,14 @@ function AddServiceToEstimate({
           </button>
         ))}
       </div>
+      </div>
 
+      <div>
+      {!selected && (
+        <div className="h-full min-h-24 rounded-lg border border-dashed border-ink/15 flex items-center justify-center px-4 text-center text-xs text-ink-muted">
+          Chọn một dịch vụ bên trái để xem giá, định mức phụ tùng và xác nhận trước khi thêm.
+        </div>
+      )}
       {selected && (
         <div className="mt-3 border border-ink/10 rounded-lg p-3 bg-white space-y-2">
           <div className="text-sm font-semibold">{selected.name}</div>
@@ -1871,42 +1905,34 @@ function AddServiceToEstimate({
                   {BOM_SOURCE_LABEL[quote.bomSource] ?? quote.bomSource}
                 </div>
                 {quote.bomParts?.length > 0 && (
-                  <div>BOM: {quote.bomParts.map((p) => `${p.partName} × ${p.quantity}`).join(", ")}</div>
+                  <div>
+                    Phụ tùng theo định mức:{" "}
+                    {quote.bomParts.map((p) => `${p.partName} × ${p.quantity}`).join(", ")}
+                  </div>
                 )}
                 {quote.isActive === false && <div className="text-red-500">Dịch vụ ngừng hoạt động</div>}
               </div>
 
-              {/* ── Lưu giá vào bảng giá dịch vụ (catalog) ──────────────────
-                  Đường chính để xử lý trường hợp xe này chưa có giá riêng.
-                  Lưu xong, quote tự nạp lại và nguồn giá chuyển BASE → EXACT,
-                  nên bấm "Thêm" là dùng giá catalog vừa lưu - không cần nhập
-                  giá thoả thuận riêng cho từng phiếu nữa. */}
+              {/* ── Trạng thái giá: gọn, chỉ mở box khi người dùng bấm link ── */}
               {can("SERVICE_WRITE") && quote.isActive !== false && (
-                <div className="border border-primary/20 rounded-lg p-2.5 bg-primary/5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-primary">
-                      Lưu giá này vào bảng giá dịch vụ
-                    </span>
-                    <span className="text-[10px] text-ink-muted">
-                      {hasVehicleKey
-                        ? `${brandKey}${modelKey !== "ALL" ? ` · ${modelKey}` : ""}`
-                        : "Phiếu chưa có hãng xe"}
-                    </span>
-                  </div>
-                  {quote.pricingSource === "EXACT" && (
-                    <p className="text-[11px] text-ink-muted">
-                      Xe này đã có giá riêng: {fmtMoney(quote.unitPrice)} ·{" "}
-                      {quote.durationMinutes ?? 0} phút
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                  {quote.pricingSource === "EXACT" ? (
+                    <>
+                      <span className="font-medium text-green-700">
+                        ✓ Đã có giá riêng cho xe này
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPricingBox((v) => !v)}
+                        className="text-primary hover:underline"
+                      >
+                        {showPricingBox ? "Ẩn bảng giá" : "Sửa giá"}
+                      </button>
                       {(() => {
-                        // Tìm đúng dòng cấu hình đang áp cho xe này để cho
-                        // phép xoá khi lỡ lưu sai. Không có cũng không sao -
-                        // giá có thể đến từ tầng BRAND.
                         const exact = pricings.find(
-                          (p) =>
-                            p.brand === brandKey && p.model === modelKey,
+                          (p) => p.brand === brandKey && p.model === modelKey,
                         );
-                        if (!exact) return null;
-                        return (
+                        return exact ? (
                           <button
                             type="button"
                             disabled={pricingBusy}
@@ -1940,12 +1966,47 @@ function AddServiceToEstimate({
                                 }
                               })();
                             }}
-                            className="ml-1.5 text-red-600 hover:underline disabled:opacity-50"
+                            className="text-red-600 hover:underline disabled:opacity-50"
                           >
-                            Xoá
+                            Xoá giá riêng
                           </button>
-                        );
+                        ) : null;
                       })()}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-amber-700">
+                        Chưa có giá riêng cho xe này · đang dùng giá{" "}
+                        {quote.pricingSource === "BRAND" ? "theo hãng" : "mặc định"} —
+                        nên xác nhận lại với khách
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPricingBox((v) => !v)}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {showPricingBox ? "Ẩn" : "+ Thêm giá riêng cho xe"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Box cấu hình giá: mở theo yêu cầu, không đẩy dài phiếu mặc định */}
+              {can("SERVICE_WRITE") && quote.isActive !== false && showPricingBox && (
+                <div className="border border-primary/20 rounded-lg p-2.5 bg-primary/5 space-y-2">
+                  <div className="text-xs font-semibold text-primary">
+                    Lưu giá vào bảng giá dịch vụ
+                    <span className="ml-1 font-normal text-ink-muted">
+                      {hasVehicleKey
+                        ? `${brandKey}${modelKey !== "ALL" ? ` · ${modelKey}` : ""}`
+                        : "Phiếu chưa có hãng xe"}
+                    </span>
+                  </div>
+                  {quote.pricingSource === "EXACT" && (
+                    <p className="text-[11px] text-ink-muted">
+                      Giá riêng hiện tại: {fmtMoney(quote.unitPrice)} ·{" "}
+                      {quote.durationMinutes ?? 0} phút
                     </p>
                   )}
                   <div>
@@ -2021,43 +2082,35 @@ function AddServiceToEstimate({
                 </div>
               )}
 
-              {/* Giá thoả thuận riêng cho lần sửa này. Chỉ lưu vào dòng dịch
-                  vụ, KHÔNG ghi vào catalog - dùng khi cần giảm giá cho khách
-                  quen mà không muốn đổi bảng giá chung. */}
-              <details className="text-xs">
-                <summary className="cursor-pointer text-ink-muted hover:text-ink">
-                  Giá thoả thuận riêng cho phiếu này
-                  {quote.pricingSource !== "EXACT" && (
-                    <span className="ml-1 text-amber-700">
-                      (xe chưa có giá riêng)
+              {/* Giá thoả thuận: link gọn, mở input khi cần giảm giá cho phiếu này */}
+              <div className="text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomPrice((v) => !v)}
+                  className="text-ink-muted hover:text-primary hover:underline"
+                >
+                  {showCustomPrice ? "Ẩn giá thoả thuận" : "Giá thoả thuận riêng cho phiếu này"}
+                </button>
+                {showCustomPrice && (
+                  <label className="block mt-1.5">
+                    <span className="text-ink-muted">
+                      Đơn giá áp dụng (để trống = dùng giá {fmtMoney(quote.unitPrice)}):
                     </span>
-                  )}
-                </summary>
-                <label className="block mt-2">
-                  <span className="text-ink-muted">
-                    Đơn giá áp dụng cho phiếu này (để trống = dùng giá{" "}
-                    {fmtMoney(quote.unitPrice)})
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
-                    placeholder={String(quote.unitPrice)}
-                    value={customPrice}
-                    onChange={(e) => setCustomPrice(e.target.value)}
-                    className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 text-sm outline-none focus:border-primary"
-                  />
-                </label>
-                <p className="mt-1 text-[10px] text-ink-muted">
-                  Chỉ áp dụng cho phiếu này, không thay đổi bảng giá dịch vụ.
-                </p>
-              </details>
-              {quote.pricingSource !== "EXACT" && (
-                <p className="text-[11px] text-amber-700">
-                  Chưa có giá riêng cho xe này (đang dùng giá {quote.pricingSource === "BRAND" ? "theo hãng" : "mặc định"}) -
-                  nên xác nhận lại giá với khách trước khi gửi báo giá.
-                </p>
-              )}
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      placeholder={String(quote.unitPrice)}
+                      value={customPrice}
+                      onChange={(e) => setCustomPrice(e.target.value)}
+                      className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 text-sm outline-none focus:border-primary"
+                    />
+                    <span className="text-[10px] text-ink-muted">
+                      Chỉ áp dụng cho phiếu này, không đổi bảng giá dịch vụ.
+                    </span>
+                  </label>
+                )}
+              </div>
               <label className="flex items-center gap-2 text-xs">
                 <input
                   type="checkbox"
@@ -2073,6 +2126,8 @@ function AddServiceToEstimate({
           )}
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -2660,7 +2715,7 @@ function ModalShell({
       <div
         className={[
           "bg-white rounded-2xl w-full max-h-[90vh] overflow-y-auto p-5",
-          wide ? "max-w-4xl" : "max-w-2xl",
+          wide ? "max-w-6xl" : "max-w-2xl",
         ].join(" ")}
         onClick={(e) => e.stopPropagation()}
       >

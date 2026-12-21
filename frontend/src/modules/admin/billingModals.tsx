@@ -102,7 +102,6 @@ export function InvoiceDetailModal({
   onPayment,
   onVoid,
   onRefund,
-  onRefresh,
 }: {
   summary: { code: string };
   detail: InvoiceResponse | null;
@@ -116,7 +115,6 @@ export function InvoiceDetailModal({
   onPayment: () => void;
   onVoid: () => void;
   onRefund: (p: PaymentResponse) => void;
-  onRefresh: () => void;
 }) {
   const balance = detail ? Number(detail.grandTotal) - Number(detail.paidAmount) : 0;
   // Backend chỉ cho sửa chiết khấu / huỷ khi hóa đơn UNPAID và chưa có thanh toán.
@@ -130,14 +128,15 @@ export function InvoiceDetailModal({
       title="Chi tiết hóa đơn"
       subtitle={summary.code}
       onClose={onClose}
-      width="max-w-2xl"
+      width="max-w-5xl"
     >
       {loading ? (
         <div className="py-8 text-center text-sm text-ink-muted">
           Đang tải chi tiết...
         </div>
       ) : detail ? (
-        <div className="space-y-4">
+        <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)] gap-5 items-start">
+          <div className="space-y-4 min-w-0">
           <div className="grid sm:grid-cols-3 gap-3 text-sm">
             <div>
               <div className="text-xs text-ink-muted">Trạng thái</div>
@@ -193,92 +192,98 @@ export function InvoiceDetailModal({
             </div>
           )}
 
-          <div className="border-t border-ink/8 pt-3 space-y-1.5 text-sm">
-            <Row label="Phí công" value={fullVND(detail.subtotalLabor)} />
-            <Row label="Tiền phụ tùng" value={fullVND(detail.subtotalParts)} />
-            <Row
-              label="Chiết khấu"
-              value={`-${fullVND(detail.discountAmount)}`}
-            />
-            <Row label="Thuế" value={fullVND(detail.taxAmount)} />
-            <div className="flex justify-between pt-2 border-t border-ink/8">
-              <span className="font-semibold text-ink">Tổng cộng</span>
-              <span className="font-bold text-primary text-lg">
-                {fullVND(detail.grandTotal)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink-light">Đã thanh toán</span>
-              <span className="text-ink">{fullVND(detail.paidAmount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink-light">Còn phải thu</span>
-              <span
-                className={`font-semibold ${balance > 0 ? "text-red-600" : "text-emerald-600"}`}
-              >
-                {fullVND(Math.max(balance, 0))}
-              </span>
-            </div>
           </div>
 
-          {/* Thanh toán */}
-          {detail.payments.length > 0 && (
-            <div>
+          {/* Cột phải: tổng hợp tiền + lịch sử thanh toán + thao tác */}
+          <div className="space-y-4 lg:sticky lg:top-0">
+            <div className="border border-ink/8 rounded-xl p-4 space-y-1.5 text-sm bg-bgsoft/30">
               <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">
-                Lịch sử thanh toán
+                Tổng hợp thanh toán
               </h4>
-              <div className="border border-ink/8 rounded-xl divide-y divide-ink/5">
-                {detail.payments.map((p) => {
-                  const PIcon = PAYMENT_ICON[p.paymentMethod] ?? IconWallet;
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex items-center justify-between gap-3 p-3 text-sm"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <PIcon size={14} className="text-primary shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-ink">
-                            {PAYMENT_LABEL[p.paymentMethod] ?? p.paymentMethod}
-                          </div>
-                          <div className="text-[11px] text-ink-muted">
-                            {fmtDate(p.paidAt)} · {p.code}
-                            {p.transactionRef && ` · ${p.transactionRef}`}
-                          </div>
-                          {p.status === "REFUNDED" && p.refundReason && (
-                            <div className="text-[11px] text-amber-700">
-                              Đã hoàn: {p.refundReason}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0 flex items-center gap-2">
-                        <div>
-                          <div className="font-semibold text-ink">
-                            {compactVND(p.amount)}
-                          </div>
-                          {p.status === "REFUNDED" && (
-                            <Badge tone="warning">Đã hoàn</Badge>
-                          )}
-                        </div>
-                        {canRefund && p.status === "SUCCEEDED" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-amber-700 border-amber-200 hover:bg-amber-50"
-                            disabled={busy}
-                            onClick={() => onRefund(p)}
-                          >
-                            Hoàn
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+              <Row label="Phí công" value={fullVND(detail.subtotalLabor)} />
+              <Row label="Tiền phụ tùng" value={fullVND(detail.subtotalParts)} />
+              <Row
+                label="Chiết khấu"
+                value={`-${fullVND(detail.discountAmount)}`}
+              />
+              <Row label="Thuế" value={fullVND(detail.taxAmount)} />
+              <div className="flex justify-between pt-2 border-t border-ink/8">
+                <span className="font-semibold text-ink">Tổng cộng</span>
+                <span className="font-bold text-primary text-lg">
+                  {fullVND(detail.grandTotal)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-light">Đã thanh toán</span>
+                <span className="text-ink">{fullVND(detail.paidAmount)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-light">Còn phải thu</span>
+                <span
+                  className={`font-semibold ${balance > 0 ? "text-red-600" : "text-emerald-600"}`}
+                >
+                  {fullVND(Math.max(balance, 0))}
+                </span>
               </div>
             </div>
-          )}
+
+            {detail.payments.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">
+                  Lịch sử thanh toán
+                </h4>
+                <div className="border border-ink/8 rounded-xl divide-y divide-ink/5">
+                  {detail.payments.map((p) => {
+                    const PIcon = PAYMENT_ICON[p.paymentMethod] ?? IconWallet;
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between gap-3 p-3 text-sm"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <PIcon size={14} className="text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-ink">
+                              {PAYMENT_LABEL[p.paymentMethod] ?? p.paymentMethod}
+                            </div>
+                            <div className="text-[11px] text-ink-muted">
+                              {fmtDate(p.paidAt)} · {p.code}
+                              {p.transactionRef && ` · ${p.transactionRef}`}
+                            </div>
+                            {p.status === "REFUNDED" && p.refundReason && (
+                              <div className="text-[11px] text-amber-700">
+                                Đã hoàn: {p.refundReason}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 flex items-center gap-2">
+                          <div>
+                            <div className="font-semibold text-ink">
+                              {compactVND(p.amount)}
+                            </div>
+                            {p.status === "REFUNDED" && (
+                              <Badge tone="warning">Đã hoàn</Badge>
+                            )}
+                          </div>
+                          {canRefund && p.status === "SUCCEEDED" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-amber-700 border-amber-200 hover:bg-amber-50"
+                              disabled={busy}
+                              onClick={() => onRefund(p)}
+                            >
+                              Hoàn
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
           {/* Thao tác nghiệp vụ */}
           <div className="border-t border-ink/8 pt-4 flex gap-2 flex-wrap">
@@ -303,9 +308,6 @@ export function InvoiceDetailModal({
                 <IconTrash size={14} /> Huỷ hóa đơn
               </Button>
             )}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={onRefresh}>
-              <IconArrowUpRight size={14} /> Làm mới
-            </Button>
           </div>
 
           {detail.status !== "VOID" && !editable && (
@@ -314,6 +316,7 @@ export function InvoiceDetailModal({
               Hãy hoàn tiền trước.
             </p>
           )}
+          </div>
         </div>
       ) : (
         <div className="py-8 text-center text-sm text-ink-muted">
