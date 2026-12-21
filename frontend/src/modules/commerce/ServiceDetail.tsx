@@ -33,6 +33,10 @@ import type {
 import { useAuth } from "../../data/authStore";
 import { useBookingCart } from "../../data/bookingCart";
 import { isUuid } from "../../utils/uuid";
+import {
+  VEHICLE_BRAND_LIST,
+  VEHICLE_BRAND_MODELS,
+} from "../../utils/damagePricing";
 import { normalizeLicensePlate } from "../../utils/vehicleData";
 import { workOrderFeedbackApi } from "../../api/endpoints/workOrder";
 import type { HomepageReviewSummaryResponse } from "../../api/types";
@@ -896,18 +900,30 @@ export default function ServiceDetail() {
               <div className="space-y-2 mb-4">
                 <input
                   type="text"
+                  list="detail-vehicle-brands"
                   value={brandInput}
                   onChange={(e) => setBrandInput(e.target.value)}
                   placeholder="Hãng xe (VD: Toyota)"
                   className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
                 />
+                <datalist id="detail-vehicle-brands">
+                  {VEHICLE_BRAND_LIST.map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
                 <input
                   type="text"
+                  list="detail-vehicle-models"
                   value={modelInput}
                   onChange={(e) => setModelInput(e.target.value)}
                   placeholder="Dòng xe (VD: Vios)"
                   className="w-full h-10 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
                 />
+                <datalist id="detail-vehicle-models">
+                  {(VEHICLE_BRAND_MODELS[brandInput.trim()] ?? []).map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
                 <Button
                   fullWidth
                   variant="outline"

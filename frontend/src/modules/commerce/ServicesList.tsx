@@ -159,9 +159,30 @@ export default function ServicesList() {
         </div>
       </div>
 
+      {/* Mobile/tablet: thanh loại dịch vụ dính khi cuộn (sidebar chỉ sticky
+          từ lg). Dùng chung state `filters` với sidebar. */}
+      <div className="lg:hidden sticky top-16 z-30 -mx-4 px-4 py-2 mb-4 bg-white/95 backdrop-blur border-b border-ink/8">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {categories.map((c) => (
+            <button
+              key={c}
+              onClick={() => setFilters({ ...filters, category: c })}
+              className={[
+                "shrink-0 px-3 py-1.5 rounded-full border text-xs transition-colors",
+                filters.category === c
+                  ? "bg-primary text-white border-primary"
+                  : "border-ink/15 text-ink-light",
+              ].join(" ")}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid lg:grid-cols-[280px_1fr] gap-6">
-        {/* Filter sidebar */}
-        <aside className="space-y-6">
+        {/* Filter sidebar - dính khi cuộn danh sách dịch vụ (desktop) */}
+        <aside className="lg:sticky lg:top-20 lg:self-start space-y-6">
           <FilterSection title="Loại dịch vụ">
             {categories.map((c) => (
               <button

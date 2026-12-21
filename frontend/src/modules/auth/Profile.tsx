@@ -6,7 +6,6 @@ import {
   IconCar,
   IconCheckCircle,
   IconClock,
-  IconShield,
   IconStar,
   IconCash,
   IconClose,
@@ -311,7 +310,7 @@ function InfoTab() {
   return (
     <div className="grid lg:grid-cols-3 gap-6">
       {/* Cột trái: hồ sơ thống nhất + banner liên kết */}
-      <div className="lg:col-span-2 space-y-6">
+      <div className="lg:col-span-3 space-y-6">
         {/* Banner unlinked - backend trả 403 (CustomerProfileUnresolvedException) */}
         {customerStatus === "unlinked" && (
           <Card>
@@ -379,51 +378,8 @@ function InfoTab() {
         </div>
       </div>
 
-      {/* Cột phải: bảo mật + trạng thái hồ sơ khách hàng */}
-      <div className="space-y-4">
-        <Card>
-          <div className="p-5">
-            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-              <IconShield size={16} className="text-primary" />
-              Bảo mật
-            </h3>
-            <ul className="space-y-2 text-sm">
-              <li className="flex items-center justify-between">
-                <span>Mật khẩu</span>
-                <button className="text-xs text-primary hover:underline font-medium">
-                  Đổi
-                </button>
-              </li>
-              <li className="flex items-center justify-between">
-                <span>Xác thực 2 yếu tố</span>
-                <Badge tone="warning">Tắt</Badge>
-              </li>
-              <li className="flex items-center justify-between">
-                <span>Phiên đang đăng nhập</span>
-                <span className="text-xs text-ink-muted">1 thiết bị</span>
-              </li>
-            </ul>
-          </div>
-        </Card>
-
-        {/* Trạng thái hồ sơ - phụ trợ bên sidebar để dễ theo dõi */}
-        <Card>
-          <div className="p-5">
-            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-              <IconUser size={16} className="text-primary" />
-              Hồ sơ khách hàng
-            </h3>
-            <CustomerStatusBadge status={customerStatus} />
-            <p className="text-xs text-ink-muted mt-2">
-              {customerStatus === "linked"
-                ? `Mã hồ sơ: ${customer?.id?.slice(0, 8) ?? ""}…`
-                : customerStatus === "unlinked"
-                  ? `Liên hệ ${GARAGE.name} để kích hoạt hồ sơ.`
-                  : "Đang đồng bộ…"}
-            </p>
-          </div>
-        </Card>
-      </div>
+      {/* Bỏ sidebar "Bảo mật" (xác thực 2 yếu tố) và "Hồ sơ khách hàng"
+          theo yêu cầu: khách chỉ cần form thông tin + các tab chức năng. */}
     </div>
   );
 }
@@ -456,32 +412,6 @@ function Field({
         {present ? value : placeholder}
       </dd>
     </div>
-  );
-}
-
-function CustomerStatusBadge({
-  status,
-}: {
-  status: "unknown" | "linked" | "unlinked";
-}) {
-  if (status === "linked") {
-    return (
-      <Badge tone="accent">
-        <IconCheckCircle size={11} /> Đã liên kết
-      </Badge>
-    );
-  }
-  if (status === "unlinked") {
-    return (
-      <Badge tone="warning">
-        <IconWarning size={11} /> Chưa liên kết
-      </Badge>
-    );
-  }
-  return (
-    <Badge tone="default">
-      <IconRefresh size={11} className="animate-spin" /> Đang đồng bộ
-    </Badge>
   );
 }
 

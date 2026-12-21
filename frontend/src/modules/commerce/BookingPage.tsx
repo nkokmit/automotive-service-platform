@@ -255,7 +255,7 @@ export default function BookingPage() {
               </ul>
 
               <div className="flex items-center justify-between pt-3 mt-1 border-t border-ink/8">
-                <span className="text-sm text-ink-muted">Tổng cộng</span>
+                <span className="text-sm text-ink-muted">Ước tính khoảng</span>
                 <span className="text-xl font-bold text-primary">
                   {formatVND(totalPrice)}
                 </span>
@@ -470,7 +470,7 @@ export default function BookingPage() {
               </div>
 
               <div className="flex items-center justify-between pt-3 mt-3 border-t border-ink/8">
-                <span className="text-sm text-ink-muted">Tổng cộng</span>
+                <span className="text-sm text-ink-muted">Ước tính khoảng</span>
                 <span className="text-xl font-bold text-primary">
                   {formatVND(totalPrice)}
                 </span>
@@ -555,7 +555,9 @@ export default function BookingPage() {
                   })}
               </div>
               <div className="text-ink-light">🚗 Biển số: {licensePlate}</div>
-              <div className="text-primary font-bold">{formatVND(totalPrice)}</div>
+              <div className="text-primary font-bold">
+                Ước tính khoảng: {formatVND(totalPrice)}
+              </div>
             </div>
             <p className="text-sm text-ink-light text-center mb-6">
               Bạn có thể hủy miễn phí trong vòng 24h trước giờ hẹn.
