@@ -26,6 +26,7 @@ import { GARAGE } from "../../config/garage";
 import {
   formatCompactVND as compactVND,
 } from "../../utils/format";
+import { fetchAllPages } from "../../utils/pagination";
 import ServiceCategoryManager, {
   useServiceCountByCategoryId,
   useHiddenServiceCountByCategoryId,
@@ -198,8 +199,12 @@ export default function AdminServices() {
     setError(null);
     try {
       const [svcRes, catRes] = await Promise.all([
-        inventoryApi.listServices({ size: 100, sortBy: "name" }),
-        inventoryApi.listServiceCategories({ size: 100 }),
+        fetchAllPages((page) =>
+          inventoryApi.listServices({ page, size: 100, sortBy: "name" }),
+        ),
+        fetchAllPages((page) =>
+          inventoryApi.listServiceCategories({ page, size: 100 }),
+        ),
       ]);
       setServices((svcRes.items ?? []).map(mapService));
       setCategories(catRes.items ?? []);
@@ -224,7 +229,9 @@ export default function AdminServices() {
    */
   const loadCategories = useCallback(async () => {
     try {
-      const catRes = await inventoryApi.listServiceCategories({ size: 100 });
+      const catRes = await fetchAllPages((page) =>
+        inventoryApi.listServiceCategories({ page, size: 100 }),
+      );
       setCategories(catRes.items ?? []);
     } catch (err) {
       setError(
