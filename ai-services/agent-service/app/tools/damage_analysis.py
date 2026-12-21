@@ -513,9 +513,9 @@ def format_damage_report_text(data: dict[str, Any]) -> str:
     lines = [
         header_title,
         "",
-        "### 1. Triệu chứng / tình trạng nhận diện trực tiếp từ hình ảnh",
-        f"- **Phương tiện áp dụng**: **{vehicle_info}** (Hệ số phân khúc: `{price_multiplier:.2g}x`)",
-        f"- **Tổng quan ghi nhận**: Phát hiện **{num} vùng hư hỏng** (tổng diện tích chuẩn hóa **~{total_area_cm2} cm²**, mức độ tổng thể: **{severity_vi}**):",
+        "### 1. Tình trạng hư hỏng nhận diện từ hình ảnh",
+        f"- **Dòng xe**: **{vehicle_info}**",
+        f"- **Tổng quan**: Phát hiện **{num} vị trí hư hỏng** (mức độ: **{severity_vi}**):",
     ]
 
     for idx, d in enumerate(damages, 1):
@@ -523,55 +523,60 @@ def format_damage_report_text(data: dict[str, Any]) -> str:
         severity_emoji = {"low": "🟡", "medium": "🟠", "high": "🔴"}.get(sev, "⚪")
         sev_label = {"low": "Nhẹ", "medium": "Trung bình", "high": "Nặng"}.get(sev, sev)
         cname = d.get("class_name", "unknown")
-        label_vi = d.get("class_label_vi") or CLASS_LABELS_VI_FALLBACK.get(cname, cname)
+        raw_label = d.get("class_label_vi") or CLASS_LABELS_VI_FALLBACK.get(cname, cname)
+        label_vi = raw_label.split(" (")[0]
         area_cm2 = d.get("estimated_area_cm2", 0.0)
         dims_str = d.get("dimensions_cm_str", "")
         est_cost = d.get("estimated_cost_vnd", 0)
         plan = d.get("repair_recommendation", "Kiểm tra trực tiếp tại xưởng để xác định phương án.")
         img_idx = d.get("image_index")
-        img_tag = f" `[Ảnh #{img_idx}]`" if img_idx and img_count and img_count > 1 else ""
-        dims_part = f" ({dims_str})" if dims_str else ""
+        img_tag = f" *(Ảnh #{img_idx})*" if img_idx and img_count and img_count > 1 else ""
+        size_part = (
+            ""
+            if cname == "tire flat"
+            else f" | Kích thước ước tính: **~{area_cm2} cm²**" + (f" ({dims_str})" if dims_str else "")
+        )
 
         lines.append(
-            f"  {idx}. {severity_emoji} **[Khớp trực tiếp từ ảnh]** **{label_vi}**{img_tag} — Mức độ **{sev_label}** | "
-            f"Vùng ảnh hưởng: **~{area_cm2} cm²**{dims_part} | Ước tính khắc phục vùng này: **{_fmt_vnd(est_cost)}**\n"
-            f"     - *Ghi nhận kỹ thuật*: {plan}"
+            f"  {idx}. {severity_emoji} **{label_vi}**{img_tag} — Mức độ **{sev_label}**{size_part} | "
+            f"Chi phí tham khảo: **{_fmt_vnd(est_cost)}**\n"
+            f"     - *Gợi ý xử lý*: {plan}"
         )
 
     lines.extend([
         "",
-        "### 2. Dịch vụ đề xuất đặt lịch ban đầu",
+        "### 2. Dịch vụ đề xuất đặt lịch",
     ])
     if recommended_items:
         has_db = bool(data.get("db_pricing_applied"))
         for item in recommended_items:
             dur = item.get("duration_minutes")
-            dur_str = f"~{dur} phút" if dur else "Thời gian theo kiểm tra thực tế"
+            dur_str = f"~{dur} phút" if dur else "Theo kiểm tra thực tế"
             price_val = item.get("estimated_price_vnd", 0)
-            reason = item.get("reason") or "Phù hợp trực tiếp với tình trạng hư hỏng phát hiện trên ảnh."
+            reason = item.get("reason") or "Phù hợp với tình trạng hư hỏng trên ảnh."
             lines.append(
-                f"- ✅ **[Khớp trực tiếp với ảnh]** **{item.get('name')}** — Thời gian dự kiến: **{dur_str}** · "
-                f"Giá ước tính ban đầu: **{_fmt_vnd(price_val)}**\n"
-                f"  - *Lý do gợi ý*: {reason}"
+                f"- ✅ **{item.get('name')}** — Thời gian dự kiến: **{dur_str}** · "
+                f"Giá tham khảo: **{_fmt_vnd(price_val)}**\n"
+                f"  - *Lý do*: {reason}"
             )
         if has_db and data.get("db_reference_total_vnd"):
             lines.append(
-                f"- **Tổng giá dịch vụ tham khảo theo bảng giá DB (ước tính ban đầu)**: **{_fmt_vnd(data['db_reference_total_vnd'])}**"
+                f"- **Tổng giá dịch vụ tham khảo tại xưởng**: **{_fmt_vnd(data['db_reference_total_vnd'])}**"
             )
     else:
         lines.append(
-            f"- ✅ **[Khớp trực tiếp với ảnh]** Kiểm tra & xử lý {num} vùng hư hỏng ngoại thất — "
-            f"Giá sửa chữa ước tính ban đầu: **{_fmt_vnd(total_est)}** (khoảng tham khảo: {_fmt_vnd(total_min)} – {_fmt_vnd(total_max)})."
+            f"- ✅ Kiểm tra & xử lý {num} vị trí hư hỏng — "
+            f"Chi phí tham khảo: **{_fmt_vnd(total_est)}** (khoảng {_fmt_vnd(total_min)} – {_fmt_vnd(total_max)})."
         )
 
     if combo_discount > 0 and combo_note:
-        lines.append(f"- *Ưu đãi gộp hạng mục dự kiến*: {combo_note}")
+        lines.append(f"- *Ưu đãi làm gộp*: {combo_note}")
 
     lines.extend([
         "",
-        "### 3. Lưu ý về mức giá ước tính ban đầu",
-        f"- Mọi mức giá và thời gian dự kiến nêu trên là **ước tính ban đầu** dành cho xe **{vehicle_info}** dựa trên hình ảnh để bạn tham khảo trước khi đặt lịch.",
-        f"- Chi phí và phương án cuối cùng sẽ được cố vấn dịch vụ chốt chính xác sau khi kỹ thuật viên kiểm tra trực tiếp xe tại xưởng. *(Thời gian xử lý AI: {ms:.0f}ms)*",
+        "### 3. Lưu ý",
+        f"- Mức giá và thời gian trên là **ước tính tham khảo ban đầu** cho xe **{vehicle_info}** dựa trên hình ảnh.",
+        "- Cố vấn dịch vụ và kỹ thuật viên sẽ kiểm tra thực tế tại xưởng và thống nhất báo giá rõ ràng trước khi thực hiện.",
     ])
     return "\n".join(lines)
 

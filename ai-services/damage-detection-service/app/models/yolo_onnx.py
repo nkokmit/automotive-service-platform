@@ -446,19 +446,114 @@ def _extract_mask_geometry(
     }
 
 
+def _detect_vn_license_plate_scale(bgr: np.ndarray | None) -> dict[str, Any] | None:
+    """Phát hiện biển số xe chuẩn Việt Nam (biển dài 52×11 cm hoặc biển vuông 33×16.5 cm)
+    làm thước đo vật lý (cm/pixel) khi trong ảnh không có bánh xe làm mốc tham chiếu.
+    Chỉ trả về khi ứng viên đạt độ tương phản ký tự & tỷ lệ khung chặt chẽ để tránh bắt nhầm.
+    """
+    if bgr is None or bgr.ndim != 3 or bgr.size == 0:
+        return None
+    img_h, img_w = bgr.shape[:2]
+    if min(img_h, img_w) < 120:
+        return None
+
+    img_area = float(img_h * img_w)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    edges = cv2.Canny(blur, 60, 180)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+    closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
+
+    contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return None
+
+    best_score = 0.0
+    best_result: dict[str, Any] | None = None
+
+    # Sắp theo diện tích giảm dần, chỉ xét tối đa 40 contour lớn nhất để đảm bảo tốc độ (<5ms)
+    top_contours = sorted(contours, key=cv2.contourArea, reverse=True)[:40]
+    for cnt in top_contours:
+        c_area = float(cv2.contourArea(cnt))
+        area_frac = c_area / img_area
+        if area_frac < 0.0035 or area_frac > 0.12:
+            continue
+
+        rect = cv2.minAreaRect(cnt)
+        (_, _), (rw, rh), _ = rect
+        long_px = float(max(rw, rh))
+        short_px = float(min(rw, rh))
+        if long_px < 0.07 * img_w or short_px < 14.0:
+            continue
+
+        rect_area = max(1.0, long_px * short_px)
+        rectangularity = c_area / rect_area
+        if rectangularity < 0.78:
+            continue
+
+        aspect = long_px / short_px
+        # Phân loại biển dài VN (52x11 cm, ratio ~4.73) vs biển vuông VN (33x16.5 cm, ratio ~2.00)
+        if 3.60 <= aspect <= 5.60:
+            plate_w_cm, nominal_aspect = 52.0, 52.0 / 11.0
+        elif 1.65 <= aspect <= 2.45:
+            plate_w_cm, nominal_aspect = 33.0, 33.0 / 16.5
+        else:
+            continue
+
+        x, y, bw, bh = cv2.boundingRect(cnt)
+        # Bỏ qua ứng viên chạm sát mép ảnh (bị cắt mất một phần biển số)
+        if x <= 2 or y <= 2 or (x + bw) >= (img_w - 2) or (y + bh) >= (img_h - 2):
+            continue
+        # Biển số xe luôn nằm ngang (hoặc nghiêng nhẹ), loại bỏ hình chữ nhật dựng đứng
+        if bh > bw * 0.95:
+            continue
+
+        roi_gray = gray[y : y + bh, x : x + bw]
+        if roi_gray.size == 0:
+            continue
+        # Biển số nền trắng hoặc vàng sáng -> độ sáng trung vị cao, đồng thời có chữ đậm bên trong
+        median_luma = float(np.median(roi_gray))
+        if median_luma < 140.0:
+            continue
+
+        roi_edges = edges[y : y + bh, x : x + bw]
+        edge_density = float(np.count_nonzero(roi_edges)) / float(roi_edges.size)
+        if edge_density < 0.07:
+            continue
+
+        dark_ratio = float(np.count_nonzero(roi_gray < median_luma * 0.62)) / float(roi_gray.size)
+        if not (0.07 <= dark_ratio <= 0.45):
+            continue
+
+        # Bù phối cảnh nhẹ nếu tỷ lệ thực tế bị co ngang so với tỷ lệ chuẩn biển số VN
+        persp_factor = _clamp(nominal_aspect / max(1.0, aspect), 1.0, 1.45) if aspect < nominal_aspect * 0.90 else 1.0
+        score = rectangularity * edge_density * math.sqrt(area_frac)
+        if score > best_score:
+            best_score = score
+            best_result = {
+                "cm_per_px": plate_w_cm / long_px,
+                "persp_factor": persp_factor,
+                "source": "license_plate",
+            }
+
+    return best_result
+
+
 def _calibrate_scene_scale(
     raw_items: list[dict[str, Any]],
     image_hw: tuple[int, int],
     seg_key: str,
-) -> dict[str, float] | None:
-    """Nếu trong ảnh phát hiện bánh xe (tire flat) đủ rõ và không bị cắt sát mép,
-    dùng đường kính thực tế của bánh xe làm thước đo vật lý (cm/pixel) và bù góc nghiêng cho toàn ảnh.
+    bgr: np.ndarray | None = None,
+) -> dict[str, Any] | None:
+    """Hiệu chuẩn thước đo vật lý (cm/pixel) cho toàn ảnh theo thứ tự ưu tiên:
+    1. Bánh xe (`tire flat`) không bị cắt mép — dùng đường kính bánh xe theo phân khúc.
+    2. Biển số xe chuẩn Việt Nam (52×11 cm hoặc 33×16.5 cm) nếu phát hiện rõ trong ảnh.
     """
     img_h, img_w = image_hw
     min_dim = float(min(img_h, img_w))
     tire_diam_cm = TIRE_OUTER_DIAMETER_CM.get(seg_key, 63.5)
 
-    best_anchor: dict[str, float] | None = None
+    best_anchor: dict[str, Any] | None = None
     best_span = 0.0
     for item in raw_items:
         if item["cname"] != "tire flat":
@@ -482,8 +577,12 @@ def _calibrate_scene_scale(
             best_anchor = {
                 "cm_per_px": tire_diam_cm / major_px,
                 "persp_factor": persp_factor,
+                "source": "wheel",
             }
-    return best_anchor
+    if best_anchor is not None:
+        return best_anchor
+
+    return _detect_vn_license_plate_scale(bgr)
 
 
 def _compute_physical_area_and_dims(
@@ -645,6 +744,7 @@ def _estimate_damage_cost_and_plan(
     *,
     progress_override: float | None = None,
     seg_key: str = "standard",
+    calibration_source: str = "heuristic",
 ) -> tuple[str, int, int, int, int, str, str]:
     """Tính giá sửa chữa (VNĐ) dựa trên diện tích vật lý đã chuẩn hóa (cm²), mức độ biến dạng và hệ số dòng xe."""
     label_vi = CLASS_LABELS_VI.get(class_name, class_name)
@@ -668,22 +768,10 @@ def _estimate_damage_cost_and_plan(
     estimated_cost = _round_vnd(raw_base * price_multiplier, 50_000)
     estimated_cost = max(adj_min, min(adj_max, estimated_cost))
 
-    base_fmt = f"{base_cost:,.0f}".replace(",", ".")
     if class_name == "tire flat":
-        scale_desc = f"Vùng lốp chuẩn hóa ĐK bánh ~{area_cm2} cm² ({area_ratio:.1%} khung ảnh)"
+        unit_note = f"Ước tính theo tình trạng lốp · dòng xe {vehicle_display}"
     else:
-        scale_desc = f"Diện tích chuẩn hóa góc/khoảng cách ~{area_cm2} cm² ({area_ratio:.1%} khung ảnh)"
-
-    if abs(price_multiplier - 1.0) > 0.01:
-        unit_note = (
-            f"{scale_desc} → Giá chuẩn {base_fmt}đ "
-            f"× hệ số {price_multiplier:.2g}x ({vehicle_display})"
-        )
-    else:
-        unit_note = (
-            f"{scale_desc} × định mức {label_vi.split(' (')[0]} "
-            f"mức {severity.upper()} ({vehicle_display})"
-        )
+        unit_note = f"Ước tính theo mức độ hư hỏng (~{area_cm2} cm²) · dòng xe {vehicle_display}"
 
     return label_vi, base_cost, estimated_cost, adj_min, adj_max, unit_note, plan
 
@@ -834,62 +922,70 @@ def build_detection_summary_and_totals(
             ),
         }
 
-    total_area_ratio = round(float(sum(d.area_ratio for d in damages)), 4)
+    # Tách riêng diện tích hư hỏng thân vỏ/bề mặt khỏi lốp xe (`tire flat`):
+    # lốp xe tính theo độ biến dạng xẹp lốp chứ không cộng diện tích cả bánh xe vào cm² thân vỏ.
+    body_damages = [d for d in damages if d.class_name != "tire flat"]
+    tire_damages = [d for d in damages if d.class_name == "tire flat"]
+
+    area_source = body_damages if body_damages else damages
+    total_area_ratio = round(float(sum(d.area_ratio for d in area_source)), 4)
     total_mask_px = int(sum(d.mask_area_px for d in damages))
-    total_area_cm2 = round(float(sum(d.estimated_area_cm2 for d in damages)), 1)
+    total_area_cm2 = (
+        round(float(sum(d.estimated_area_cm2 for d in body_damages)), 1)
+        if body_damages
+        else 0.0
+    )
     subtotal_est = int(sum(d.estimated_cost_vnd for d in damages))
     total_min = int(sum(d.min_cost_vnd for d in damages))
     total_max = int(sum(d.max_cost_vnd for d in damages))
 
-    # Tính chiết khấu Combo khi sửa gộp từ 2 vùng hư hỏng trở lên
+    # Không áp dụng chiết khấu combo — cộng đúng tổng chi phí các vùng hư hỏng
     combo_discount = 0
     combo_note = ""
-    if len(damages) >= 3:
-        combo_discount = _round_vnd(subtotal_est * 0.15, 50_000)
-        combo_note = (
-            f"Giảm 15% (-{combo_discount:,.0f} VNĐ) chiết khấu combo khi làm đồng sơn / "
-            f"sửa gộp {len(damages)} vùng hư hỏng cùng lúc.".replace(",", ".")
-        )
-    elif len(damages) == 2:
-        combo_discount = _round_vnd(subtotal_est * 0.10, 50_000)
-        combo_note = (
-            f"Giảm 10% (-{combo_discount:,.0f} VNĐ) chiết khấu combo khi xử lý gộp "
-            f"2 vùng hư hỏng trong cùng 1 lần vào phòng sơn/xưởng.".replace(",", ".")
-        )
-
-    final_est = max(0, subtotal_est - combo_discount)
-    final_min = max(0, total_min - combo_discount)
+    final_est = subtotal_est
+    final_min = total_min
+    final_max = total_max
 
     severity_vi_map = {
-        "low": "Nhẹ (LOW)",
-        "medium": "Trung bình (MEDIUM)",
-        "high": "Nặng (HIGH)",
-        "critical": "Rất nghiêm trọng (CRITICAL)",
+        "low": "Nhẹ",
+        "medium": "Trung bình",
+        "high": "Nặng",
+        "critical": "Rất nặng",
     }
-    sev_vi = severity_vi_map.get(overall_severity, overall_severity.upper())
+    sev_vi = severity_vi_map.get(overall_severity, "Trung bình")
 
     parts = [
-        f"{d.class_label_vi or d.class_name} (diện tích: ~{d.estimated_area_cm2} cm² [{d.area_ratio:.2%}, {d.mask_area_px:,} px], "
-        f"giá: {d.estimated_cost_vnd:,.0f} VNĐ)".replace(",", ".")
+        (
+            f"{(d.class_label_vi or d.class_name).split(' (')[0]} (ước tính {d.estimated_cost_vnd:,.0f} VNĐ)"
+            if d.class_name == "tire flat"
+            else f"{(d.class_label_vi or d.class_name).split(' (')[0]} (~{d.estimated_area_cm2} cm², ước tính {d.estimated_cost_vnd:,.0f} VNĐ)"
+        ).replace(",", ".")
         for d in damages
     ]
     est_fmt = f"{final_est:,.0f}".replace(",", ".")
     min_fmt = f"{final_min:,.0f}".replace(",", ".")
-    max_fmt = f"{total_max:,.0f}".replace(",", ".")
+    max_fmt = f"{final_max:,.0f}".replace(",", ".")
+
+    if body_damages and tire_damages:
+        area_summary_str = (
+            f"diện tích thân vỏ ước tính ~{total_area_cm2} cm² kèm {len(tire_damages)} vấn đề về lốp"
+        )
+    elif body_damages:
+        area_summary_str = f"diện tích thân vỏ ước tính ~{total_area_cm2} cm²"
+    else:
+        area_summary_str = f"{len(tire_damages)} vấn đề về lốp xe"
 
     summary = (
-        f"[{veh_display} · Hệ số {multiplier:.2g}x] Phát hiện {len(damages)} vùng hư hỏng "
-        f"(Tổng diện tích: ~{total_area_cm2} cm² | {total_area_ratio:.2%} ảnh | {total_mask_px:,} px). "
-        f"Mức độ: {sev_vi}. Tổng chi phí dự kiến: {est_fmt} VNĐ ({min_fmt} – {max_fmt} VNĐ)."
+        f"Xe {veh_display}: phát hiện {len(damages)} vị trí hư hỏng ({area_summary_str}), "
+        f"mức độ {sev_vi}. Chi phí tham khảo: {est_fmt} VNĐ ({min_fmt} – {max_fmt} VNĐ)."
     )
     overall_assessment = (
-        f"Đánh giá cho dòng xe **{veh_display}** ({seg_label}): Qua phân tích phân đoạn pixel (YOLOv8-seg), "
-        f"phát hiện {len(damages)} vùng hư hỏng gồm: {'; '.join(parts)}. "
-        f"Tổng diện tích vùng bị tổn hại ước tính khoảng **{total_area_cm2} cm²** "
-        f"(chiếm {total_area_ratio:.2%} khung hình, tương đương {total_mask_px:,} pixel), mức độ **{sev_vi}**. "
+        f"Đánh giá sơ bộ cho xe **{veh_display}**: Hệ thống phát hiện {len(damages)} vị trí hư hỏng gồm: "
+        f"{'; '.join(parts)}. Mức độ tổng thể: **{sev_vi}**. "
         + (f"{combo_note} " if combo_note else "")
-        + f"Tổng kinh phí sửa chữa sau khi áp dụng hệ số dòng xe ({multiplier:.2g}x) là **{est_fmt} VNĐ** "
-        f"(dao động từ {min_fmt} đến {max_fmt} VNĐ)."
+        + f"Tổng chi phí sửa chữa tham khảo: **{est_fmt} VNĐ** "
+        f"(dao động khoảng {min_fmt} – {max_fmt} VNĐ). "
+        f"Kỹ thuật viên sẽ kiểm tra trực tiếp tại xưởng để chốt báo giá chính xác."
     )
 
     recommended = _build_recommended_items(damages, multiplier)
@@ -907,11 +1003,53 @@ def build_detection_summary_and_totals(
         "combo_discount_note": combo_note,
         "total_estimated_cost_vnd": final_est,
         "total_min_cost_vnd": final_min,
-        "total_max_cost_vnd": total_max,
+        "total_max_cost_vnd": final_max,
         "recommended_items": recommended,
         "summary": summary,
         "overall_assessment": overall_assessment,
     }
+
+
+def detect_possible_cross_image_duplicates(damages: list[DamageRegion]) -> list[str]:
+    """Cảnh báo nếu nhiều ảnh khác nhau cùng phát hiện 1 loại hư hỏng có mức độ và diện tích
+    gần tương đương (có khả năng chụp cùng 1 vết ở 2 góc khác nhau) để người dùng chọn bỏ tick.
+    """
+    warnings: list[str] = []
+    seen_pairs: set[tuple[int, int, str]] = set()
+    for i in range(len(damages)):
+        d1 = damages[i]
+        idx1 = d1.image_index
+        if not idx1:
+            continue
+        for j in range(i + 1, len(damages)):
+            d2 = damages[j]
+            idx2 = d2.image_index
+            if not idx2 or idx1 == idx2:
+                continue
+            if d1.class_name != d2.class_name or d1.severity != d2.severity:
+                continue
+            pair_key = (min(idx1, idx2), max(idx1, idx2), d1.class_name)
+            if pair_key in seen_pairs:
+                continue
+            if d1.class_name == "tire flat":
+                similar = True
+            else:
+                a1 = max(1.0, d1.estimated_area_cm2)
+                a2 = max(1.0, d2.estimated_area_cm2)
+                similar = abs(a1 - a2) / max(a1, a2) <= 0.30
+            if similar:
+                seen_pairs.add(pair_key)
+                label = d1.class_label_vi or CLASS_LABELS_VI.get(d1.class_name, d1.class_name)
+                if d1.class_name == "tire flat":
+                    warnings.append(
+                        f"Ảnh #{pair_key[0]} và Ảnh #{pair_key[1]} đều phát hiện {label} — nếu chụp cùng 1 bánh xe từ 2 góc, hãy bỏ chọn 1 vùng để tránh tính trùng chi phí."
+                    )
+                else:
+                    avg_cm2 = round((d1.estimated_area_cm2 + d2.estimated_area_cm2) / 2.0, 1)
+                    warnings.append(
+                        f"Ảnh #{pair_key[0]} và Ảnh #{pair_key[1]} đều phát hiện {label} diện tích tương đương (~{avg_cm2} cm²) — nếu là cùng 1 vết chụp từ 2 góc, hãy bỏ chọn 1 vùng để tránh tính trùng chi phí."
+                    )
+    return warnings
 
 
 def _xywh2xyxy(boxes: np.ndarray) -> np.ndarray:
@@ -1144,8 +1282,9 @@ class YoloOnnxDetector:
                 }
             )
 
-        # Hiệu chuẩn thước đo vật lý toàn cảnh nếu trong ảnh có bánh xe làm mốc tham chiếu
-        scene_scale = _calibrate_scene_scale(raw_items, (h, w), seg_key)
+        # Hiệu chuẩn thước đo vật lý toàn cảnh: ưu tiên bánh xe, sau đó biển số xe VN
+        scene_scale = _calibrate_scene_scale(raw_items, (h, w), seg_key, bgr=bgr)
+        calibration_source = str(scene_scale.get("source", "heuristic")) if scene_scale else "heuristic"
 
         results: list[DamageRegion] = []
         binary_masks: list[np.ndarray] = []
@@ -1196,6 +1335,7 @@ class YoloOnnxDetector:
                 vehicle_display=veh_display,
                 progress_override=progress,
                 seg_key=seg_key,
+                calibration_source=calibration_source,
             )
 
             results.append(
@@ -1217,6 +1357,7 @@ class YoloOnnxDetector:
                     max_cost_vnd=max_cost,
                     unit_price_note=unit_note,
                     repair_recommendation=plan,
+                    calibration_source=calibration_source,
                 )
             )
             binary_masks.append(bmask)

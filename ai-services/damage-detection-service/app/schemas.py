@@ -24,12 +24,30 @@ class DetectionRequest(BaseModel):
 class RecommendedItem(BaseModel):
     """Recommended repair service or replacement part corresponding to detected damage."""
     id: str
+    service_id: Optional[str] = None
+    code: Optional[str] = None
     name: str
     item_type: str = Field(..., description="service | part")
     category: str
     estimated_price_vnd: int
+    duration_minutes: Optional[int] = None
+    pricing_source: Optional[str] = None
+    damage_class: Optional[str] = None
     link: str
     reason: str
+
+
+class PerImageDetectionResult(BaseModel):
+    """Per-image summary returned when analyzing multiple images in a single batch."""
+    image_index: int
+    num_detections: int
+    overall_severity: str
+    annotated_image_base64: Optional[str] = None
+    image_width: int
+    image_height: int
+    summary: str = ""
+    validation_message: str = ""
+    calibration_source: str = "heuristic"
 
 
 class DamageRegion(BaseModel):
@@ -51,6 +69,9 @@ class DamageRegion(BaseModel):
     max_cost_vnd: int = Field(0, description="Maximum estimated repair cost in VND")
     unit_price_note: str = Field("", description="Explanation of how area (cm²) and segment multiplier determined the price")
     repair_recommendation: str = Field("", description="Assessment and recommended repair action in Vietnamese")
+    image_index: Optional[int] = Field(None, description="1-based image index for multi-image batch analysis")
+    calibration_source: str = Field("heuristic", description="wheel | license_plate | heuristic")
+    db_service_code: Optional[str] = Field(None, description="Matched inventory-service code when synced with DB")
 
 
 class DetectionResponse(BaseModel):
@@ -89,4 +110,25 @@ class DetectionResponse(BaseModel):
     annotated_image_base64: Optional[str] = Field(
         None,
         description="Base64-encoded JPEG image with segmentation masks, contours, and bounding boxes drawn",
+    )
+    image_count: int = Field(1, description="Number of images analyzed in this report")
+    image_results: list[PerImageDetectionResult] = Field(
+        default_factory=list,
+        description="Per-image breakdown when analyzing multiple images in a batch",
+    )
+    calibration_source: str = Field(
+        "heuristic",
+        description="Physical scale calibration source: wheel | license_plate | heuristic",
+    )
+    db_pricing_applied: bool = Field(
+        False,
+        description="True when region costs were anchored to live inventory-service catalog prices",
+    )
+    db_reference_total_vnd: int = Field(
+        0,
+        description="Sum of recommended DB service prices from inventory-service",
+    )
+    possible_duplicate_groups: list[str] = Field(
+        default_factory=list,
+        description="Cross-image overlap warnings when two photos may depict the same damage",
     )
