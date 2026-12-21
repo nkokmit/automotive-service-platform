@@ -30,8 +30,8 @@ class Settings(BaseSettings):
         description="Google Gemini API key for the ReAct Agent",
     )
     gemini_model: str = Field(
-        default="gemini-3-flash-preview",
-        description="Default Gemini model name",
+        default="gemini-3.1-flash-lite-preview",
+        description="Default Gemini model name (Flash Lite pool: 500 RPD / 15 RPM)",
     )
     openai_api_key: Optional[SecretStr] = Field(
         default=None,
