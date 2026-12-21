@@ -747,20 +747,6 @@ export default function ChatAssistant({
       (rawText || defaultImgText) + (hasImages && vehicleTag ? vehicleTag : "");
     const effectiveMessage = rawText || DEFAULT_IMAGE_QUESTION;
 
-    const userMsg: Msg = {
-      role: "user",
-      content: displayContent,
-      imagePreviewUrl: currentPreviews[0] ?? undefined,
-      imagePreviewUrls: currentPreviews.length > 0 ? currentPreviews : undefined,
-    };
-
-    setMessages((m) => [...m, userMsg]);
-    setInput("");
-    setAttachments([]);
-    setError(null);
-    setTypingWithImage(hasImages);
-    setTyping(true);
-
     let imagesBase64: string[] = [];
     if (hasImages) {
       try {
@@ -770,19 +756,35 @@ export default function ChatAssistant({
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Không thể đọc file ảnh.";
         setError(msg);
-        setTyping(false);
         return;
       }
     }
 
-    await executeAgentRequest({
+    const retryData: RetryPayload = {
       rawText,
       effectiveMessage,
       effectiveBrand,
       effectiveSegment,
       imagesBase64,
       previews: currentPreviews,
-    });
+    };
+
+    const userMsg: Msg = {
+      role: "user",
+      content: displayContent,
+      imagePreviewUrl: currentPreviews[0] ?? undefined,
+      imagePreviewUrls: currentPreviews.length > 0 ? currentPreviews : undefined,
+      retryPayload: retryData,
+    };
+
+    setMessages((m) => [...m, userMsg]);
+    setInput("");
+    setAttachments([]);
+    setError(null);
+    setTypingWithImage(hasImages);
+    setTyping(true);
+
+    await executeAgentRequest(retryData);
   };
 
   const chatBox = (
@@ -998,6 +1000,23 @@ export default function ChatAssistant({
                     if (!typing) {
                       void executeAgentRequest(retryData, i);
                     }
+                  }}
+                  onResendUser={(retryData) => {
+                    if (typing) return;
+                    if (i !== messages.length - 1) {
+                      const targetMsg = messages[i];
+                      setMessages((prev) => [
+                        ...prev,
+                        {
+                          role: "user",
+                          content: targetMsg.content,
+                          imagePreviewUrl: targetMsg.imagePreviewUrl,
+                          imagePreviewUrls: targetMsg.imagePreviewUrls,
+                          retryPayload: retryData,
+                        },
+                      ]);
+                    }
+                    void executeAgentRequest(retryData);
                   }}
                   onRestoreToInput={(retryData) => {
                     if (retryData.rawText) {
@@ -1345,6 +1364,7 @@ function MessageBubble({
   onBooked,
   retryDisabled,
   onRetry,
+  onResendUser,
   onRestoreToInput,
 }: {
   msg: Msg;
@@ -1352,6 +1372,7 @@ function MessageBubble({
   onBooked?: (booking: BookingResponse) => void;
   retryDisabled?: boolean;
   onRetry?: (retryData: RetryPayload) => void;
+  onResendUser?: (retryData: RetryPayload) => void;
   onRestoreToInput?: (retryData: RetryPayload) => void;
 }) {
   const isUser = msg.role === "user";
@@ -1434,22 +1455,26 @@ function MessageBubble({
             <div className="px-4 py-3 bg-primary/5 border-b border-ink/10 flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-sm text-primary">
-                  🔍 Báo cáo Diện tích Hư hỏng & Định giá AI
+                  Kết quả kiểm tra ảnh hư hỏng
                 </span>
                 <Badge tone={overallTone(report.overall_severity)}>
-                  Mức độ: {report.overall_severity.toUpperCase()}
+                  Mức độ:{" "}
+                  {({
+                    none: "Không có",
+                    low: "Nhẹ",
+                    medium: "Trung bình",
+                    high: "Nặng",
+                    critical: "Rất nặng",
+                  } as Record<string, string>)[report.overall_severity] ??
+                    report.overall_severity}
                 </Badge>
                 {report.vehicle_info && (
                   <span className="text-xs font-semibold bg-white border border-primary/20 text-primary px-2 py-0.5 rounded-md flex items-center gap-1">
                     <IconCar size={12} />
-                    {report.vehicle_info} ({report.price_multiplier ?? 1}x)
+                    {report.vehicle_info}
                   </span>
                 )}
               </div>
-              <span className="text-[11px] text-ink-muted font-mono">
-                {report.image_width}×{report.image_height}px ·{" "}
-                {report.processing_time_ms.toFixed(0)}ms
-              </span>
             </div>
 
             <div className="p-3.5 space-y-3.5">
@@ -1525,71 +1550,42 @@ function MessageBubble({
                 </div>
               )}
 
-              {/* Thống kê tổng diện tích (cm², %, px) & Tổng chi phí sửa chữa */}
+              {/* Thống kê tổng quan & Chi phí sửa chữa tham khảo */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="p-3 rounded-xl bg-bgsoft border border-ink/5">
                   <div className="text-[11px] text-ink-muted uppercase font-semibold">
-                    Tổng diện tích bị hư hỏng
+                    Tình trạng ghi nhận
                   </div>
                   <div className="text-lg font-bold text-ink mt-0.5">
-                    ~
-                    {(
-                      report.total_estimated_area_cm2 ??
-                      report.damages.reduce(
-                        (acc, d) => acc + (d.estimated_area_cm2 ?? 0),
-                        0,
-                      )
-                    ).toFixed(1)}{" "}
-                    cm²{" "}
-                    <span className="text-xs font-semibold text-primary">
-                      (
-                      {(
-                        (report.total_area_ratio ??
-                          report.damages.reduce(
-                            (acc, d) => acc + d.area_ratio,
-                            0,
-                          )) * 100
-                      ).toFixed(2)}
-                      %)
-                    </span>
+                    {report.damages.length} vị trí hư hỏng
                   </div>
-                  <div className="text-[11px] text-ink-muted mt-0.5">
-                    Tổng điểm ảnh mask:{" "}
-                    <strong>
-                      {(
-                        report.total_mask_area_px ??
-                        report.damages.reduce(
-                          (acc, d) => acc + (d.mask_area_px ?? 0),
-                          0,
-                        )
-                      ).toLocaleString("vi-VN")}{" "}
-                      px
-                    </strong>
-                  </div>
+                  {(report.total_estimated_area_cm2 ?? 0) > 0 && (
+                    <div className="text-[11px] text-ink-muted mt-0.5">
+                      Diện tích thân vỏ ước tính:{" "}
+                      <strong className="text-ink">
+                        ~{(report.total_estimated_area_cm2 ?? 0).toFixed(1)} cm²
+                      </strong>
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-3 rounded-xl bg-primary/5 border border-primary/20">
-                  <div className="text-[11px] text-primary uppercase font-semibold flex items-center justify-between">
-                    <span>Tổng chi phí dự kiến</span>
-                    {report.price_multiplier && report.price_multiplier !== 1 && (
-                      <span className="text-[10px] bg-primary text-white px-1.5 py-0.5 rounded">
-                        Hệ số xe {report.price_multiplier}x
-                      </span>
-                    )}
+                  <div className="text-[11px] text-primary uppercase font-semibold">
+                    Chi phí sửa chữa tham khảo
                   </div>
                   <div className="text-lg font-bold text-primary mt-0.5">
                     {formatVND(report.total_estimated_cost_vnd ?? 0)}
                   </div>
                   {report.combo_discount_vnd && report.combo_discount_vnd > 0 ? (
                     <div className="text-[11px] text-green-700 font-medium mt-0.5">
-                      🎁 Đã giảm combo: -{formatVND(report.combo_discount_vnd)}
+                      Đã áp dụng ưu đãi làm gộp: -{formatVND(report.combo_discount_vnd)}
                     </div>
                   ) : (
                     report.total_min_cost_vnd !== undefined &&
                     report.total_max_cost_vnd !== undefined &&
                     report.total_max_cost_vnd > 0 && (
                       <div className="text-[11px] text-ink-muted mt-0.5">
-                        Dao động: {formatVND(report.total_min_cost_vnd)} –{" "}
+                        Dao động khoảng: {formatVND(report.total_min_cost_vnd)} –{" "}
                         {formatVND(report.total_max_cost_vnd)}
                       </div>
                     )
@@ -1597,51 +1593,39 @@ function MessageBubble({
                 </div>
               </div>
 
-              {/* Thông tin phân khúc xe & chiết khấu combo nếu có */}
-              {(report.segment_label_vi ||
-                (report.combo_discount_vnd &&
-                  report.combo_discount_vnd > 0)) && (
-                <div className="px-3 py-2 rounded-lg bg-accent/40 border border-ink/5 text-xs space-y-1">
-                  {report.segment_label_vi && (
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-ink-light">
-                        🚘 Phân khúc định giá:{" "}
-                        <strong className="text-ink">
-                          {report.vehicle_info}
-                        </strong>{" "}
-                        - {report.segment_label_vi}
-                      </span>
-                    </div>
-                  )}
-                  {report.combo_discount_vnd !== undefined &&
-                    report.combo_discount_vnd > 0 && (
-                      <div className="text-green-700 font-medium">
-                        ✨ {report.combo_discount_note}
-                      </div>
-                    )}
-                </div>
-              )}
+              {/* Ưu đãi làm gộp nếu có */}
+              {report.combo_discount_vnd !== undefined &&
+                report.combo_discount_vnd > 0 &&
+                report.combo_discount_note && (
+                  <div className="px-3 py-2 rounded-lg bg-accent/40 border border-ink/5 text-xs text-green-700 font-medium">
+                    {report.combo_discount_note}
+                  </div>
+                )}
 
-              {/* Danh sách từng vùng hư hỏng kèm diện tích (cm², %, px) & giá tiền */}
+              {/* Danh sách từng vị trí hư hỏng */}
               {report.damages.length === 0 ? (
                 <div className="p-3 rounded-xl bg-green-50 border border-green-200 text-xs text-green-700 flex items-center gap-2">
                   <IconCheck size={16} />
                   <span>
-                    Không phát hiện vết hư hỏng nào trên xe. Chi phí dự kiến: 0 VNĐ.
+                    Không phát hiện vết hư hỏng rõ ràng trên xe.
                   </span>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="text-xs font-semibold text-ink flex items-center justify-between">
-                    <span>
-                      Bảng chi tiết diện tích (cm², %, px) & báo giá từng vùng:
-                    </span>
+                    <span>Chi tiết các vị trí hư hỏng:</span>
                     <span className="text-[11px] text-ink-muted font-normal">
-                      {report.damages.length} vùng hư hỏng
+                      {report.damages.length} vị trí
                     </span>
                   </div>
                   {report.damages.map((d, idx) => {
                     const colorHex = classColor(d.class_name);
+                    const sevVi =
+                      ({
+                        low: "Nhẹ",
+                        medium: "Trung bình",
+                        high: "Nặng",
+                      } as Record<string, string>)[d.severity] ?? d.severity;
                     return (
                       <div
                         key={idx}
@@ -1656,11 +1640,9 @@ function MessageBubble({
                               {idx + 1}
                             </span>
                             <span className="font-semibold text-xs text-ink">
-                              {labelVi(d.class_name, d.class_label_vi)}
+                              {labelVi(d.class_name, d.class_label_vi).split(" (")[0]}
                             </span>
-                            <Badge tone={severityTone[d.severity]}>
-                              {d.severity.toUpperCase()}
-                            </Badge>
+                            <Badge tone={severityTone[d.severity]}>{sevVi}</Badge>
                           </div>
                           <div className="text-right">
                             <span className="font-bold text-xs text-primary bg-primary/10 px-2 py-0.5 rounded-md">
@@ -1669,29 +1651,21 @@ function MessageBubble({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 flex-wrap text-[11px] text-ink-muted pl-7">
-                          <span>
-                            Diện tích:{" "}
-                            <strong className="text-ink">
-                              ~{(d.estimated_area_cm2 ?? 0).toFixed(1)} cm²
-                            </strong>{" "}
-                            {d.dimensions_cm_str ? `(${d.dimensions_cm_str})` : ""}
-                          </span>
-                          <span>
-                            Tỷ lệ mask:{" "}
-                            <strong className="text-ink">
-                              {(d.area_ratio * 100).toFixed(2)}%
-                            </strong>{" "}
-                            ({(d.mask_area_px ?? 0).toLocaleString("vi-VN")} px)
-                          </span>
-                          <span>
-                            Độ tin cậy: {(d.confidence * 100).toFixed(0)}%
-                          </span>
-                        </div>
+                        {d.class_name !== "tire flat" && (
+                          <div className="flex items-center gap-3 flex-wrap text-[11px] text-ink-muted pl-7">
+                            <span>
+                              Kích thước ước tính:{" "}
+                              <strong className="text-ink">
+                                ~{(d.estimated_area_cm2 ?? 0).toFixed(1)} cm²
+                              </strong>{" "}
+                              {d.dimensions_cm_str ? `(${d.dimensions_cm_str})` : ""}
+                            </span>
+                          </div>
+                        )}
 
                         {d.unit_price_note && (
                           <div className="text-[11px] text-primary/90 pl-7 font-medium">
-                            📐 {d.unit_price_note}
+                            {d.unit_price_note}
                           </div>
                         )}
 
@@ -1732,7 +1706,7 @@ function MessageBubble({
                               {(item.pricing_source === "EXACT" ||
                                 item.pricing_source === "BRAND") && (
                                 <span className="px-1.5 py-0.2 rounded bg-green-100 text-green-800 text-[10px] font-medium shrink-0">
-                                  Giá DB theo xe
+                                  Giá theo dòng xe
                                 </span>
                               )}
                             </div>
@@ -1787,6 +1761,31 @@ function MessageBubble({
         <div className="whitespace-pre-wrap leading-relaxed">
           {renderFormattedText(msg.content)}
         </div>
+
+        {/* Nút gửi lại prompt của người dùng (hữu ích khi chuyển sang Mở rộng giữa chừng hoặc muốn hỏi lại) */}
+        {isUser && onResendUser && (msg.retryPayload || msg.content.trim()) && (
+          <div className="mt-2 pt-1.5 border-t border-white/15 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={retryDisabled}
+              onClick={() =>
+                onResendUser(
+                  msg.retryPayload ?? {
+                    rawText: msg.content,
+                    effectiveMessage: msg.content,
+                    imagesBase64: [],
+                    previews: userPreviews,
+                  },
+                )
+              }
+              title="Gửi lại câu hỏi này"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-white text-[11px] font-medium disabled:opacity-50 transition-colors"
+            >
+              <IconRefresh size={11} />
+              <span>Gửi lại</span>
+            </button>
+          </div>
+        )}
 
         {/* Nút thử gửi lại khi mất kết nối / AI Service lỗi */}
         {!isUser && msg.isError && msg.retryPayload && (

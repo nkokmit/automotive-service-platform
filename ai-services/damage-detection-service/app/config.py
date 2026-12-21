@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", description="Host bind IP")
     port: int = Field(default=8001, ge=1, le=65535, description="Server port")
     debug: bool = Field(default=False, description="Chế độ debug")
+    inventory_service_url: str = Field(
+        default="http://inventory-service:8084",
+        description="URL tới inventory-service để đồng bộ bảng giá dịch vụ DB",
+    )
+    inventory_timeout_sec: float = Field(
+        default=3.0,
+        ge=0.5,
+        le=15.0,
+        description="Timeout (giây) khi gọi inventory-service lấy giá dịch vụ",
+    )
 
     damage_classes: list[str] = [
         "dent", "scratch", "crack", "glass shatter", "lamp broken", "tire flat"

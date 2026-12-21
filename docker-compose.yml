@@ -584,6 +584,7 @@ services:
       ONNX_MODEL_PATH: /models/yolov8s-seg.onnx
       CONF_THRESHOLD: ${CONF_THRESHOLD:-0.25}
       IOU_THRESHOLD: ${IOU_THRESHOLD:-0.45}
+      INVENTORY_SERVICE_URL: http://inventory-service:8084
     volumes:
       - ./ai-services/damage-detection-service/app/models:/models:ro
     ports:
