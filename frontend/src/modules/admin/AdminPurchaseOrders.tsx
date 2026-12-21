@@ -37,6 +37,7 @@ import {
 import { inventoryApi } from "../../api/endpoints/inventory";
 import { hasTokenAuthority } from "../../api/session";
 import type {
+  CategoryResponse,
   PartResponse,
   PurchaseOrderResponse,
   PurchaseOrderStatus,
@@ -48,7 +49,6 @@ import {
   PO_STATUS_TONE,
   PurchaseOrderDetailModal,
   PurchaseOrderEditor,
-  canReceivePo,
 } from "./AdminPurchaseOrderForms";
 
 // =========================
@@ -131,11 +131,6 @@ const columns: AdminTableColumn<PurchaseOrderResponse>[] = [
 const filters: AdminTableFilter<PurchaseOrderResponse>[] = [
   { id: "draft", label: "Nháp", predicate: (po) => po.status === "DRAFT" },
   {
-    id: "approved",
-    label: "Đã duyệt",
-    predicate: (po) => po.status === "APPROVED",
-  },
-  {
     id: "received",
     label: "Đã nhập kho",
     predicate: (po) => po.status === "RECEIVED",
@@ -150,7 +145,6 @@ const filters: AdminTableFilter<PurchaseOrderResponse>[] = [
 /** Ánh xạ id của filter chip → trạng thái tương ứng gửi lên server. */
 const STATUS_BY_FILTER_ID: Record<string, PurchaseOrderStatus> = {
   draft: "DRAFT",
-  approved: "APPROVED",
   received: "RECEIVED",
   canceled: "CANCELED",
 };
@@ -185,6 +179,7 @@ export default function AdminPurchaseOrders() {
   const [orders, setOrders] = useState<PurchaseOrderResponse[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierResponse[]>([]);
   const [parts, setParts] = useState<PartResponse[]>([]);
+  const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -221,7 +216,7 @@ export default function AdminPurchaseOrders() {
     setLoading(true);
     setError(null);
     try {
-      const [poRes, supRes, partRes, allRes] = await Promise.all([
+      const [poRes, supRes, partRes, catRes, allRes] = await Promise.all([
         inventoryApi.listPurchaseOrders({
           size: 100,
           keyword: keyword.trim() || undefined,
@@ -229,12 +224,14 @@ export default function AdminPurchaseOrders() {
         }),
         inventoryApi.listSuppliers({ isActive: true, size: 100 }),
         inventoryApi.listParts({ isActive: true, size: 100 }),
+        inventoryApi.listPartCategories({ size: 100 }),
         // Lần gọi không lọc - chỉ dùng để đếm số đơn theo trạng thái.
         inventoryApi.listPurchaseOrders({ size: 100 }),
       ]);
       setOrders(poRes.items ?? []);
       setSuppliers(supRes.items ?? []);
       setParts(partRes.items ?? []);
+      setCategories(catRes.items ?? []);
 
       const counts: Record<string, number> = {};
       for (const po of allRes.items ?? []) {
@@ -242,7 +239,6 @@ export default function AdminPurchaseOrders() {
       }
       setAllCounts({
         draft: counts.DRAFT ?? 0,
-        approved: counts.APPROVED ?? 0,
         received: counts.RECEIVED ?? 0,
         canceled: counts.CANCELED ?? 0,
       });
@@ -317,38 +313,21 @@ export default function AdminPurchaseOrders() {
     async (po: PurchaseOrderResponse) => {
       setBusy(true);
       try {
-        const updated = await inventoryApi.approvePurchaseOrder(po.id);
+        // Duyệt xong nhập kho luôn - bỏ bước trung gian "Đã duyệt".
+        const approved = await inventoryApi.approvePurchaseOrder(po.id);
+        const updated = await inventoryApi.completePurchaseOrder(po.id);
         // Chỉ cập nhật modal nếu nó đang mở cho đơn này - bấm nút ở bảng
         // không nên làm bật modal chi tiết lên.
         setDetail((prev) =>
           prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
         );
-        setOrders((prev) => prev.map((o) => (o.id === po.id ? updated : o)));
-        t.success(`Đã duyệt đơn ${updated.code}`);
+        setOrders((prev) =>
+          prev.map((o) => (o.id === po.id ? { ...o, ...approved, ...updated } : o)),
+        );
+        t.success(`Đã duyệt và nhập kho đơn ${updated.code}`);
       } catch (err) {
         t.error(
-          err instanceof Error ? err.message : "Không duyệt được đơn nhập hàng",
-        );
-      } finally {
-        setBusy(false);
-      }
-    },
-    [t],
-  );
-
-  const handleComplete = useCallback(
-    async (po: PurchaseOrderResponse) => {
-      setBusy(true);
-      try {
-        const updated = await inventoryApi.completePurchaseOrder(po.id);
-        setDetail((prev) =>
-          prev && prev.id === updated.id ? { ...prev, ...updated } : prev,
-        );
-        setOrders((prev) => prev.map((o) => (o.id === po.id ? updated : o)));
-        t.success(`Đã nhập kho đơn ${updated.code}`);
-      } catch (err) {
-        t.error(
-          err instanceof Error ? err.message : "Không nhập kho được đơn",
+          err instanceof Error ? err.message : "Không duyệt / nhập kho được đơn",
         );
       } finally {
         setBusy(false);
@@ -518,7 +497,8 @@ export default function AdminPurchaseOrders() {
                 {paged.map((po) => (
                   <tr
                     key={po.id}
-                    className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors"
+                    onClick={() => void openDetail(po)}
+                    className="border-b border-ink/5 hover:bg-bgsoft/40 transition-colors cursor-pointer"
                   >
                     {columns.map((col) => (
                       <td
@@ -535,7 +515,7 @@ export default function AdminPurchaseOrders() {
                         {col.render(po)}
                       </td>
                     ))}
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => void openDetail(po)}
@@ -549,19 +529,9 @@ export default function AdminPurchaseOrders() {
                             onClick={() => void handleApprove(po)}
                             disabled={busy}
                             className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary disabled:opacity-50"
-                            title="Duyệt đơn (DRAFT → Đã duyệt)"
+                            title="Duyệt & nhập kho (DRAFT → Đã nhập kho)"
                           >
                             <IconCheck size={15} />
-                          </button>
-                        )}
-                        {canWrite && canReceivePo(po.status) && (
-                          <button
-                            onClick={() => void handleComplete(po)}
-                            disabled={busy}
-                            className="p-1.5 rounded-md hover:bg-bgsoft text-ink-muted hover:text-primary disabled:opacity-50"
-                            title="Nhập kho (Đã duyệt → Đã nhập kho)"
-                          >
-                            <IconTruck size={15} />
                           </button>
                         )}
                         {canWrite && canEdit(po.status) && (
@@ -607,7 +577,6 @@ export default function AdminPurchaseOrders() {
           busy={busy}
           onClose={() => setDetail(null)}
           onApprove={() => void handleApprove(detail)}
-          onComplete={() => void handleComplete(detail)}
           onCancel={() => setCancelTarget(detail)}
         />
       )}
@@ -618,6 +587,8 @@ export default function AdminPurchaseOrders() {
           order={editing}
           suppliers={suppliers}
           parts={parts}
+          categories={categories}
+          onPartsChanged={(p) => setParts((prev) => [p, ...prev])}
           onClose={() => {
             setEditorOpen(false);
             setEditing(null);

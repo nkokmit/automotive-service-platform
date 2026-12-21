@@ -319,7 +319,7 @@ export default function AdminServices() {
         },
         {
           key: "priceFrom",
-          label: "Giá công mặc định (VNĐ)",
+          label: "Giá dịch vụ mặc định (VNĐ)",
           type: "number",
           required: true,
           placeholder: "200000",

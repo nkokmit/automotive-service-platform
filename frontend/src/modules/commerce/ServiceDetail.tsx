@@ -727,7 +727,7 @@ export default function ServiceDetail() {
                 <p className="text-xs text-ink-muted mt-1 mb-0">
                   {quote
                     ? `${quoteBrand || quoteModel ? `Xe ${quote.brand} ${quote.model} · ${quote.durationMinutes} phút · ${quote.pricingSource === "EXACT" ? "Đúng dòng xe" : quote.pricingSource === "BRAND" ? "Theo hãng xe" : "Giá niêm yết"} · ${quote.bomSource === "DEFAULT" ? "Định mức có sẵn" : quote.bomSource === "BRAND" ? "Theo hãng xe" : "Đúng dòng xe"}` : `Cấu hình mặc định · ${quote.durationMinutes} phút · Giá niêm yết`}`
-                    : "Giá công mặc định (chưa chọn xe)"}
+                    : "Giá dịch vụ mặc định (chưa chọn xe)"}
                 </p>
               </div>
             </Card>

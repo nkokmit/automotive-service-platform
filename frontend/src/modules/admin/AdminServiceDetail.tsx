@@ -314,7 +314,7 @@ export default function AdminServiceDetail() {
 
           <Card hover={false}>
             <div className="p-4 text-sm text-ink-muted">
-              Giá công mặc định: <b>{service ? fmt(service.baseLaborPrice) : "-"} VNĐ</b> · {service?.duration_minutes ?? "-"} phút.
+              Giá dịch vụ mặc định: <b>{service ? fmt(service.baseLaborPrice) : "-"} VNĐ</b> · {service?.duration_minutes ?? "-"} phút.
             </div>
           </Card>
 

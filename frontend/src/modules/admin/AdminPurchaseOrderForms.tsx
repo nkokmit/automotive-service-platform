@@ -4,20 +4,21 @@
  * Tách riêng khỏi `AdminPurchaseOrders.tsx` để file chính tập trung vào
  * bảng danh sách + điều phối trạng thái.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IconCheck,
   IconClose,
   IconPlus,
   IconTrash,
-  IconTruck,
   IconWarning,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
+import { FormModal, type AdminFormField } from "../../components/AdminTable";
 import { inventoryApi } from "../../api/endpoints/inventory";
 import type {
+  CategoryResponse,
   PartResponse,
   PurchaseOrderResponse,
   SupplierResponse,
@@ -56,9 +57,23 @@ export function canReceivePo(status: string): boolean {
   return status === "APPROVED";
 }
 
+/** Bỏ dấu + bỏ ký tự không chữ/số để gõ "v"/"vi" vẫn ra "Vios". */
+const loose = (v: string) =>
+  v.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
+
+/** Sinh SKU từ tên phụ tùng mới (khớp AdminParts.generateSku). */
+function generateSku(name: string): string {
+  const slug = name.toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return `SP-${(slug || "PHU-TUNG").toUpperCase()}`;
+}
+
 // =========================
 // Modal chi tiết
 // =========================
+
 
 export function PurchaseOrderDetailModal({
   order,
@@ -66,7 +81,6 @@ export function PurchaseOrderDetailModal({
   busy,
   onClose,
   onApprove,
-  onComplete,
   onCancel,
 }: {
   order: PurchaseOrderResponse;
@@ -74,7 +88,6 @@ export function PurchaseOrderDetailModal({
   busy: boolean;
   onClose: () => void;
   onApprove: () => void;
-  onComplete: () => void;
   onCancel: () => void;
 }) {
   const items = order.items ?? [];
@@ -189,13 +202,7 @@ export function PurchaseOrderDetailModal({
             {order.status === "DRAFT" && (
               <Button onClick={onApprove} disabled={busy}>
                 <IconCheck size={14} />
-                Duyệt đơn
-              </Button>
-            )}
-            {canReceivePo(order.status) && (
-              <Button onClick={onComplete} disabled={busy}>
-                <IconTruck size={14} />
-                Nhập kho
+                Duyệt & nhập kho
               </Button>
             )}
           </div>
@@ -219,6 +226,8 @@ export function PurchaseOrderEditor({
   order,
   suppliers,
   parts,
+  categories,
+  onPartsChanged,
   onClose,
   onSaved,
 }: {
@@ -226,6 +235,9 @@ export function PurchaseOrderEditor({
   order: PurchaseOrderResponse | null;
   suppliers: SupplierResponse[];
   parts: PartResponse[];
+  categories: CategoryResponse[];
+  /** Thêm phụ tùng mới vừa tạo vào danh sách chọn của đơn. */
+  onPartsChanged: (part: PartResponse) => void;
   onClose: () => void;
   onSaved: (saved: PurchaseOrderResponse) => void;
 }) {
@@ -240,6 +252,90 @@ export function PurchaseOrderEditor({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /** Text đang gõ trong ô chọn phụ tùng của từng dòng. */
+  const [partQueries, setPartQueries] = useState<Record<number, string>>({});
+  /** Text dùng để lọc danh sách (rỗng = hiện tất cả). */
+  const [partSearch, setPartSearch] = useState<Record<number, string>>({});
+  const [openPartBox, setOpenPartBox] = useState<number | null>(null);
+  const partBoxes = useRef<Record<number, HTMLDivElement | null>>({});
+
+  /** Form thêm phụ tùng mới (modal con, layout giống /admin/parts). */
+  const [showPartForm, setShowPartForm] = useState(false);
+  const [savingPart, setSavingPart] = useState(false);
+
+  // Đóng dropdown phụ tùng khi click ra ngoài.
+  useEffect(() => {
+    if (openPartBox === null) return;
+    const onDown = (e: MouseEvent) => {
+      const box = partBoxes.current[openPartBox];
+      if (box && !box.contains(e.target as Node)) setOpenPartBox(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [openPartBox]);
+
+  const partOptions = useMemo(() => {
+    const q = loose(partSearch[openPartBox ?? -1] ?? "");
+    const list = q ? parts.filter((p) => loose(`${p.name} ${p.sku}`).includes(q)) : parts;
+    return list.slice(0, 100);
+  }, [parts, partQueries, openPartBox]);
+
+  const pickPart = (index: number, part: PartResponse) => {
+    setLine(index, {
+      partId: part.id,
+      importPrice: Number(part.sellingPrice ?? 0),
+    });
+    setPartQueries((prev) => ({ ...prev, [index]: `${part.name} (${part.sku})` }));
+    setPartSearch((prev) => ({ ...prev, [index]: "" }));
+    setOpenPartBox(null);
+  };
+
+  /** Tạo phụ tùng mới rồi tự chọn vào dòng đang mở (hoặc dòng đầu). */
+  const handleCreatePart = async (values: Record<string, string | number>) => {
+    const name = String(values.name ?? "").trim();
+    if (!name) throw new Error("Vui lòng nhập tên phụ tùng.");
+    const categoryId = String(values.categoryId ?? "");
+    if (!categoryId) throw new Error("Vui lòng chọn nhóm phụ tùng.");
+
+    setSavingPart(true);
+    try {
+      const created = await inventoryApi.createPart({
+        categoryId,
+        sku: generateSku(name),
+        name,
+        brand: String(values.brand ?? "").trim() || null,
+        oemCode: String(values.oemCode ?? "").trim() || null,
+        unit: String(values.unit ?? "").trim() || "cái",
+        sellingPrice: Number(values.sellingPrice) || 0,
+        minStockLevel: 0,
+        isActive: true,
+      });
+      onPartsChanged(created);
+      if (lines.length === 0) {
+        setLines([{ partId: created.id, quantity: 1, importPrice: Number(created.sellingPrice ?? 0) }]);
+        setPartQueries((prev) => ({ ...prev, [0]: `${created.name} (${created.sku})` }));
+      } else {
+        pickPart(lines.length - 1, created);
+      }
+      setShowPartForm(false);
+      setError(null);
+    } finally {
+      setSavingPart(false);
+    }
+  };
+
+  const newPartFields: AdminFormField[] = [
+    { key: "name", label: "Tên sản phẩm", type: "text", required: true, placeholder: "VD: Lốp Michelin 205/55R16" },
+    { key: "brand", label: "Thương hiệu", type: "text", placeholder: "Michelin" },
+    { key: "oemCode", label: "Mã OEM", type: "text", placeholder: "56211" },
+    {
+      key: "categoryId", label: "Nhóm phụ tùng", type: "select", required: true,
+      options: categories.map((c) => ({ value: c.id, label: c.name })),
+    },
+    { key: "unit", label: "Đơn vị tính", type: "text", required: true, placeholder: "cái" },
+    { key: "sellingPrice", label: "Giá bán (VNĐ)", type: "number", required: true, placeholder: "500000" },
+  ];
 
   const partById = useMemo(() => {
     const map = new Map<string, PartResponse>();
@@ -338,7 +434,7 @@ export function PurchaseOrderEditor({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
           <h3 className="font-bold text-base">
@@ -380,19 +476,25 @@ export function PurchaseOrderEditor({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
               <label className="text-sm font-medium text-ink">
                 Mặt hàng <span className="text-red-500">*</span>
               </label>
-              <Button variant="outline" size="sm" onClick={addLine}>
-                <IconPlus size={13} />
-                Thêm dòng
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setShowPartForm(true)}>
+                  <IconPlus size={13} />
+                  Thêm phụ tùng mới
+                </Button>
+                <Button variant="outline" size="sm" onClick={addLine}>
+                  <IconPlus size={13} />
+                  Thêm phụ tùng
+                </Button>
+              </div>
             </div>
 
             {lines.length === 0 ? (
               <div className="rounded-xl border border-dashed border-ink/15 py-6 text-center text-sm text-ink-muted">
-                Chưa có mặt hàng. Bấm "Thêm dòng" để bắt đầu.
+                Chưa có mặt hàng. Bấm "Thêm phụ tùng" để bắt đầu.
               </div>
             ) : (
               <div className="space-y-2">
@@ -401,38 +503,52 @@ export function PurchaseOrderEditor({
                   return (
                     <div
                       key={i}
-                      className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1.4fr_auto] gap-2 items-end border border-ink/8 rounded-xl p-3"
+                      className="grid grid-cols-1 lg:grid-cols-[minmax(260px,3fr)_minmax(100px,1fr)_minmax(130px,1.1fr)_minmax(150px,1.2fr)_auto] gap-3 items-start border border-ink/8 rounded-xl p-3 bg-bgsoft/20"
                     >
-                      <div>
+                      <div ref={(el) => { partBoxes.current[i] = el; }}>
                         <label className="text-[11px] text-ink-muted mb-1 block">
-                          Phụ tùng
+                          Phụ tùng (gõ tên hoặc SKU để tìm)
                         </label>
-                        <select
-                          value={l.partId}
-                          onChange={(e) => {
-                            const next = partById.get(e.target.value);
-                            setLine(i, {
-                              partId: e.target.value,
-                              importPrice:
-                                next && !l.importPrice
-                                  ? Number(next.sellingPrice ?? 0)
-                                  : l.importPrice,
-                            });
-                          }}
-                          className="w-full h-10 px-2.5 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
-                        >
-                          <option value="">Chọn</option>
-                          {parts.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({p.sku})
-                            </option>
-                          ))}
-                        </select>
-                        {part && (
-                          <span className="text-[11px] text-ink-muted">
-                            Tồn khả dụng: {part.availableStock} {part.unit}
-                          </span>
-                        )}
+                        <div className="relative">
+                          <input
+                            value={partQueries[i] ?? (part ? `${part.name} (${part.sku})` : "")}
+                            onChange={(e) => {
+                              setPartQueries((prev) => ({ ...prev, [i]: e.target.value }));
+                              setPartSearch((prev) => ({ ...prev, [i]: e.target.value }));
+                              setLine(i, { partId: "" });
+                              setOpenPartBox(i);
+                            }}
+                            onFocus={() => {
+                              setOpenPartBox(i);
+                              setPartQueries((prev) => ({
+                                ...prev,
+                                [i]: prev[i] ?? (part ? `${part.name} (${part.sku})` : ""),
+                              }));
+                            }}
+                            placeholder="VD: nhớt, lọc gió, SKU..."
+                            className="w-full h-11 px-2.5 rounded-lg border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
+                          />
+                          {openPartBox === i && (
+                            <div className="absolute z-20 left-0 right-0 top-[calc(100%+4px)] max-h-52 overflow-y-auto rounded-lg border border-ink/10 bg-white shadow-lg">
+                              {partOptions.length === 0 ? (
+                                <div className="px-3 py-2 text-sm text-ink-muted">Không tìm thấy phụ tùng.</div>
+                              ) : partOptions.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => pickPart(i, p)}
+                                  className="w-full text-left px-3 py-2 text-sm hover:bg-bgsoft/60"
+                                >
+                                  <span className="font-medium">{p.name}</span>
+                                  <span className="text-ink-muted text-xs"> ({p.sku})</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="h-4 mt-1 text-[11px] text-ink-muted truncate">
+                          {part ? `Tồn khả dụng: ${part.availableStock} ${part.unit}` : ""}
+                        </div>
                       </div>
                       <div>
                         <label className="text-[11px] text-ink-muted mb-1 block">
@@ -445,6 +561,16 @@ export function PurchaseOrderEditor({
                             setLine(i, { quantity: Number(e.target.value) })
                           }
                         />
+                        <div className="h-4 mt-1" />
+                      </div>
+                      <div>
+                        <label className="text-[11px] text-ink-muted mb-1 block">
+                          Giá bán (tham khảo)
+                        </label>
+                        <div className="h-11 px-3 flex items-center rounded-lg border border-ink/10 bg-bgsoft/40 text-sm text-ink-muted tabular-nums">
+                          {part ? formatFullVND(Number(part.sellingPrice ?? 0)) : "—"}
+                        </div>
+                        <div className="h-4 mt-1" />
                       </div>
                       <div>
                         <label className="text-[11px] text-ink-muted mb-1 block">
@@ -457,11 +583,12 @@ export function PurchaseOrderEditor({
                             setLine(i, { importPrice: Number(e.target.value) })
                           }
                         />
+                        <div className="h-4 mt-1" />
                       </div>
                       <button
                         type="button"
                         onClick={() => removeLine(i)}
-                        className="p-2 rounded-md hover:bg-red-50 text-ink-muted hover:text-red-500"
+                        className="mt-6 p-2 rounded-md hover:bg-red-50 text-ink-muted hover:text-red-500"
                         title="Xoá dòng"
                       >
                         <IconTrash size={15} />
@@ -506,6 +633,18 @@ export function PurchaseOrderEditor({
           </Button>
         </div>
       </div>
+
+      {showPartForm && (
+        <FormModal
+          mode="add"
+          title="Thêm phụ tùng mới"
+          initial={null}
+          fields={newPartFields}
+          submitting={savingPart}
+          onClose={() => setShowPartForm(false)}
+          onSubmit={(values) => handleCreatePart(values)}
+        />
+      )}
     </div>
   );
 }

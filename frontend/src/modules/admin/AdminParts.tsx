@@ -247,6 +247,14 @@ export default function AdminParts() {
           placeholder: "500000",
         },
         {
+          key: "costPrice",
+          label: "Giá vốn hiện tại (VNĐ)",
+          type: "number",
+          readonly: true,
+          modes: ["edit"],
+          hint: "Giá vốn chỉ thay đổi qua đơn nhập hàng, không sửa trực tiếp ở đây.",
+        },
+        {
           key: "isActive",
           label: "Trạng thái hiển thị",
           type: "select",
