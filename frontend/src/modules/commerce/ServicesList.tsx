@@ -45,7 +45,6 @@ export default function ServicesList() {
 
   const [filters, setFilters] = useState({
     category: "Tất cả" as string,
-    maxPrice: 15000000,
   });
   const [sort, setSort] = useState<SortId>("popular");
   const [query, setQuery] = useState("");
@@ -62,7 +61,6 @@ export default function ServicesList() {
     let result = services.filter((s) => {
       if (filters.category !== "Tất cả" && s.category !== filters.category)
         return false;
-      if (s.priceFrom > filters.maxPrice) return false;
       if (
         query &&
         !`${s.name} ${displayDescription(s)} ${s.category}`
@@ -96,7 +94,7 @@ export default function ServicesList() {
     filtered,
     {
       pageSize: 8,
-      resetKey: `${filters.category}|${filters.maxPrice}|${sort}|${query}`,
+      resetKey: `${filters.category}|${sort}|${query}`,
     },
   );
 
@@ -186,35 +184,11 @@ export default function ServicesList() {
             ))}
           </FilterSection>
 
-          <FilterSection title="Khoảng giá">
-            <div className="text-sm font-medium text-primary mb-2">
-              {formatVND(filters.maxPrice)}
-            </div>
-            <input
-              type="range"
-              min={500000}
-              max={15000000}
-              step={500000}
-              value={filters.maxPrice}
-              onChange={(e) =>
-                setFilters({ ...filters, maxPrice: Number(e.target.value) })
-              }
-              className="w-full accent-primary"
-            />
-            <div className="flex justify-between text-xs text-ink-muted mt-1">
-              <span>500K</span>
-              <span>15 triệu</span>
-            </div>
-          </FilterSection>
-
           <Button
             variant="outline"
             fullWidth
             onClick={() =>
-              setFilters({
-                category: "Tất cả",
-                maxPrice: 15000000,
-              })
+              setFilters({ category: "Tất cả" })
             }
           >
             Xoá bộ lọc

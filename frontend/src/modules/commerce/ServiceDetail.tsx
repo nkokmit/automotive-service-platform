@@ -411,6 +411,42 @@ export default function ServiceDetail() {
         </div>
       )}
 
+      {/* Thanh giá cố định khi cuộn (mobile/tablet <lg). Đặt ở cấp page,
+          không nằm trong cột trái, nên dính suốt trang kể cả khi đang chọn
+          khung giờ ở cột phải. Từ lg trở lên dùng card giá trong widget. */}
+      <div className="lg:hidden sticky top-16 z-30 -mx-4 px-4 py-2 mb-3 bg-white/95 backdrop-blur border-b border-ink/8">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+            <IconWrench size={16} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[11px] text-ink-muted">Giá tham khảo</div>
+            <div className="text-base font-bold text-primary leading-tight truncate">
+              {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)}
+            </div>
+          </div>
+          <div className="text-right shrink-0 max-w-[45%]">
+            <div className="text-[11px] text-ink-muted truncate">
+              {quote
+                ? `${quote.durationMinutes} phút · ${quoteBrand || quoteModel ? (quote.pricingSource === "EXACT" ? "Đúng dòng xe" : quote.pricingSource === "BRAND" ? "Theo hãng xe" : "Giá niêm yết") : "Giá niêm yết"}`
+                : "Chưa chọn xe"}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById("booking-widget")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                })
+              }
+              className="text-[11px] text-primary font-medium"
+            >
+              Đặt lịch ↓
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div className="grid lg:grid-cols-[1fr_380px] gap-6">
         {/* LEFT: thông tin dịch vụ */}
         <div>
@@ -664,27 +700,38 @@ export default function ServiceDetail() {
           )}
         </div>
 
-        {/* RIGHT: booking widget sticky */}
-        <div className="lg:sticky lg:top-20 lg:self-start">
+        {/* RIGHT: card giá luôn dính + widget đặt lịch bên dưới */}
+        <div id="booking-widget" className="self-start">
+          {/* Card giá sticky: luôn nhìn thấy khi kéo chọn khung giờ/báo giá.
+              Trên mobile thì đây cũng là nơi duy nhất hiển thị giá. */}
+          <div className="hidden lg:block lg:sticky lg:top-20 z-20 mb-4">
+            <Card hover={false}>
+              <div className="p-4">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-ink-muted flex items-center gap-1.5">
+                    <IconWrench size={14} /> Giá tham khảo
+                  </span>
+                  {service.priceTo > service.priceFrom && (
+                    <span className="text-xs text-ink-muted">
+                      đến {formatVND(service.priceTo)}
+                    </span>
+                  )}
+                </div>
+                <div className="text-2xl font-bold text-primary">
+                  {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)}
+                </div>
+                <p className="text-xs text-ink-muted mt-1 mb-0">
+                  {quote
+                    ? `${quoteBrand || quoteModel ? `Xe ${quote.brand} ${quote.model} · ${quote.durationMinutes} phút · ${quote.pricingSource === "EXACT" ? "Đúng dòng xe" : quote.pricingSource === "BRAND" ? "Theo hãng xe" : "Giá niêm yết"} · ${quote.bomSource === "DEFAULT" ? "Định mức có sẵn" : quote.bomSource === "BRAND" ? "Theo hãng xe" : "Đúng dòng xe"}` : `Cấu hình mặc định · ${quote.durationMinutes} phút · Giá niêm yết`}`
+                    : "Giá công mặc định (chưa chọn xe)"}
+                </p>
+              </div>
+            </Card>
+          </div>
+
+          {/* Widget đặt lịch - cuộn bình thường, giá đã có card sticky ở trên */}
           <Card>
             <div className="p-5">
-              <div className="flex items-baseline justify-between mb-1">
-                <span className="text-sm text-ink-muted">Giá tham khảo</span>
-                {service.priceTo > service.priceFrom && (
-                  <span className="text-xs text-ink-muted">
-                    đến {formatVND(service.priceTo)}
-                  </span>
-                )}
-              </div>
-              <div className="text-2xl font-bold text-primary mb-4">
-                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)}
-              </div>
-              <p className="text-xs text-ink-muted mb-4">
-                {quote
-                  ? `${quoteBrand || quoteModel ? `Xe ${quote.brand} ${quote.model}` : "Cấu hình mặc định"} · ${quote.durationMinutes} phút · Giá ${quote.pricingSource} · BOM ${quote.bomSource}`
-                  : "Giá công mặc định (chưa chọn xe)"}
-              </p>
-
               {/* Thêm vào giỏ - khách muốn nhiều dịch vụ thì thêm vào giỏ rồi
                   đặt lịch 1 lần từ trang `/booking`. */}
               <div className="mb-4">
@@ -764,6 +811,11 @@ export default function ServiceDetail() {
                 <label className="text-sm font-medium mb-2 block flex items-center gap-1">
                   <IconClock size={14} />
                   Chọn khung giờ
+                  {slots.length > 0 && (
+                    <span className="ml-auto text-xs font-normal text-ink-muted">
+                      {slots.length} khung trống
+                    </span>
+                  )}
                 </label>
                 {slotsLoading ? (
                   <div className="grid grid-cols-3 gap-2">
@@ -815,7 +867,7 @@ export default function ServiceDetail() {
                     Ngày này đã kín lịch. Vui lòng chọn ngày khác.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="max-h-44 overflow-y-auto pr-1 grid grid-cols-3 gap-2 content-start rounded-lg">
                     {slots.map((slot) => {
                       const isSelected = selectedSlot === slot.startAt;
                       const time = new Date(slot.startAt).toLocaleTimeString(
