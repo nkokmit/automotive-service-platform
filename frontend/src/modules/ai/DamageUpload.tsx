@@ -16,7 +16,6 @@ import Badge from "../../components/Badge";
 import { damageApi } from "../../api/endpoints/ai";
 import type {
   DetectionResponse,
-  PerImageDetectionResult,
   Severity,
 } from "../../api/endpoints/ai";
 import { normalizeAiLink } from "../../utils/links";
@@ -24,10 +23,12 @@ import InlineBookingForm, {
   type ServiceQuoteOverride,
 } from "./InlineBookingForm";
 import {
+  alignDamageReportWithDbQuotes,
   buildShortRepairNoteFromReport,
   buildSymptomSummaryFromReport,
   extractReportImagesBase64,
   isUuid,
+  recomputeDamageTotals,
   resolveDbRecommendedServices,
   VEHICLE_BRAND_LIST,
   VEHICLE_BRAND_MODELS,
@@ -42,17 +43,25 @@ const severityTone: Record<Severity, Tone> = {
 };
 
 const CLASS_LABEL_VI: Record<string, string> = {
-  dent: "Móp méo thân vỏ (Dent)",
-  scratch: "Trầy xước sơn (Scratch)",
-  crack: "Nứt vỡ thân vỏ / cản (Crack)",
-  "glass shatter": "Nứt / Vỡ kính xe (Glass Shatter)",
-  "lamp broken": "Vỡ / Hư hỏng cụm đèn (Lamp Broken)",
-  "tire flat": "Xẹp lốp / Hư hỏng lốp (Tire Flat)",
-  glass_damage: "Vỡ kính (Glass)",
-  lamp_damage: "Hư đèn (Lamp)",
-  tire_damage: "Hư lốp (Tire)",
-  rust: "Rỉ sét (Rust)",
-  deformation: "Biến dạng khung (Deformation)",
+  dent: "Móp méo thân vỏ",
+  scratch: "Trầy xước sơn",
+  crack: "Nứt vỡ thân vỏ / cản",
+  "glass shatter": "Nứt / Vỡ kính xe",
+  "lamp broken": "Vỡ / Hư hỏng cụm đèn",
+  "tire flat": "Xẹp / Hư hỏng lốp",
+  glass_damage: "Vỡ kính",
+  lamp_damage: "Hư đèn",
+  tire_damage: "Hư lốp",
+  rust: "Rỉ sét",
+  deformation: "Biến dạng khung",
+};
+
+const SEVERITY_LABEL_VI: Record<string, string> = {
+  none: "Không có",
+  low: "Nhẹ",
+  medium: "Trung bình",
+  high: "Nặng",
+  critical: "Rất nặng",
 };
 
 const CLASS_COLOR_HEX: Record<string, string> = {
@@ -100,14 +109,6 @@ function overallTone(severity: DetectionResponse["overall_severity"]): Tone {
 
 const MAX_UPLOAD_IMAGES = 5;
 
-const SEVERITY_RANK: Record<DetectionResponse["overall_severity"], number> = {
-  none: 0,
-  low: 1,
-  medium: 2,
-  high: 3,
-  critical: 4,
-};
-
 export default function DamageUpload() {
   const [stage, setStage] = useState<"upload" | "analyzing" | "result">("upload");
   const [previews, setPreviews] = useState<string[]>([]);
@@ -120,6 +121,21 @@ export default function DamageUpload() {
   const [viewMode, setViewMode] = useState<"annotated" | "original">("annotated");
   const [showBoxesOnOriginal, setShowBoxesOnOriginal] = useState<boolean>(true);
   const [showBookingForm, setShowBookingForm] = useState<boolean>(false);
+  const [excludedDamageIndices, setExcludedDamageIndices] = useState<Set<number>>(
+    () => new Set(),
+  );
+
+  const toggleDamageIncluded = (idx: number) => {
+    setExcludedDamageIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) {
+        next.delete(idx);
+      } else {
+        next.add(idx);
+      }
+      return next;
+    });
+  };
 
   function readFileAsBase64(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -274,35 +290,24 @@ export default function DamageUpload() {
     const effectiveSegment = undefined;
 
     try {
-      const perFileOutputs = await Promise.all(
+      // 1. Xác thực ảnh xe qua Vision song song trước khi gửi batch phân tích
+      const validations = await Promise.all(
         pickedFiles.map(async (file, idx) => {
           const b64 = await readFileAsBase64(file).catch(() => "");
-          const [res, validation] = await Promise.all([
-            damageApi.upload(file, 0.25, effectiveBrand, effectiveSegment),
-            b64
-              ? damageApi.validateVehicleImage(b64).catch(() => null)
-              : Promise.resolve(null),
-          ]);
-          return { idx, file, res, validation };
+          const validation = b64
+            ? await damageApi.validateVehicleImage(b64).catch(() => null)
+            : null;
+          return { idx, file, validation };
         }),
       );
 
       const skippedNotes: string[] = [];
-      const validEntries: typeof perFileOutputs = [];
-      for (const item of perFileOutputs) {
+      const validEntries: typeof validations = [];
+      for (const item of validations) {
         if (item.validation && item.validation.is_vehicle === false) {
           const subject = item.validation.detected_subject || "đối tượng không phải ô tô";
           skippedNotes.push(`Ảnh #${item.idx + 1} (${subject})`);
           continue;
-        }
-        if (
-          item.validation &&
-          item.validation.is_clear_enough === false &&
-          item.res.num_detections === 0
-        ) {
-          item.res.validation_message =
-            item.validation.reason_vi ||
-            "Ảnh hơi mờ hoặc thiếu sáng nên AI chưa phát hiện rõ vết hư hỏng.";
         }
         validEntries.push(item);
       }
@@ -315,108 +320,35 @@ export default function DamageUpload() {
         return;
       }
 
-      let merged: DetectionResponse;
-      if (validEntries.length === 1) {
-        const only = validEntries[0].res;
-        const taggedDamages = (only.damages ?? []).map((d) => ({
-          ...d,
-          image_index: 1,
-        }));
+      // 2. Gửi gộp toàn bộ ảnh hợp lệ trong 1 lượt tới backend (tính combo & cảnh báo trùng góc chính xác)
+      const validFiles = validEntries.map((v) => v.file);
+      let merged: DetectionResponse =
+        validFiles.length === 1
+          ? await damageApi.upload(validFiles[0], 0.25, effectiveBrand, effectiveSegment)
+          : await damageApi.uploadBatch(validFiles, 0.25, effectiveBrand, effectiveSegment);
+
+      // Gắn thông báo ảnh mờ từ Vision (nếu ảnh đó không phát hiện được vết hư hỏng)
+      if (merged.image_results && merged.image_results.length > 0) {
         merged = {
-          ...only,
-          damages: taggedDamages,
-          image_count: 1,
-          image_results: [
-            {
-              image_index: 1,
-              num_detections: only.num_detections,
-              overall_severity: only.overall_severity,
-              annotated_image_base64: only.annotated_image_base64,
-              image_width: only.image_width,
-              image_height: only.image_height,
-              summary: only.summary,
-              validation_message: only.validation_message,
-            },
-          ],
+          ...merged,
+          image_results: merged.image_results.map((ir, pos) => {
+            const val = validEntries[pos]?.validation;
+            if (val && val.is_clear_enough === false && ir.num_detections === 0) {
+              return {
+                ...ir,
+                validation_message:
+                  val.reason_vi ||
+                  "Ảnh hơi mờ hoặc thiếu sáng nên AI chưa phát hiện rõ vết hư hỏng.",
+              };
+            }
+            return ir;
+          }),
         };
-        if (skippedNotes.length > 0) {
-          merged.summary = `${merged.summary} (Đã bỏ qua ảnh không phải xe: ${skippedNotes.join(", ")}.)`;
-        }
-      } else {
-        const allDamages: DetectionResponse["damages"] = [];
-        const imageResults: PerImageDetectionResult[] = [];
-        let overallSeverity: DetectionResponse["overall_severity"] = "none";
-        let totalAreaCm2 = 0;
-        let totalAreaRatio = 0;
-        let totalCostVnd = 0;
-        let totalMinCost = 0;
-        let totalMaxCost = 0;
-        let totalProcMs = 0;
-        let primaryAnnotated: string | undefined;
-        let primaryWidth = validEntries[0].res.image_width;
-        let primaryHeight = validEntries[0].res.image_height;
-
-        validEntries.forEach(({ res: r }, pos) => {
-          const imgIdx = pos + 1;
-          for (const d of r.damages ?? []) {
-            allDamages.push({ ...d, image_index: imgIdx });
-          }
-          imageResults.push({
-            image_index: imgIdx,
-            num_detections: r.num_detections,
-            overall_severity: r.overall_severity,
-            annotated_image_base64: r.annotated_image_base64,
-            image_width: r.image_width,
-            image_height: r.image_height,
-            summary: r.summary,
-            validation_message: r.validation_message,
-          });
-          if (SEVERITY_RANK[r.overall_severity] > SEVERITY_RANK[overallSeverity]) {
-            overallSeverity = r.overall_severity;
-          }
-          totalAreaCm2 += r.total_estimated_area_cm2 ?? 0;
-          totalAreaRatio += r.total_area_ratio ?? 0;
-          totalCostVnd += r.total_estimated_cost_vnd ?? 0;
-          totalMinCost += r.total_min_cost_vnd ?? 0;
-          totalMaxCost += r.total_max_cost_vnd ?? 0;
-          totalProcMs += r.processing_time_ms ?? 0;
-          if (!primaryAnnotated && r.annotated_image_base64 && r.num_detections > 0) {
-            primaryAnnotated = r.annotated_image_base64;
-            primaryWidth = r.image_width;
-            primaryHeight = r.image_height;
-          }
-        });
-
-        if (!primaryAnnotated) {
-          primaryAnnotated = validEntries[0].res.annotated_image_base64;
-        }
-
-        const first = validEntries[0].res;
-        const skippedSuffix =
-          skippedNotes.length > 0
-            ? ` (Đã bỏ qua ảnh không phải xe: ${skippedNotes.join(", ")}.)`
-            : "";
-
+      }
+      if (skippedNotes.length > 0) {
         merged = {
-          ...first,
-          num_detections: allDamages.length,
-          damages: allDamages,
-          overall_severity: overallSeverity,
-          total_estimated_area_cm2: Number(totalAreaCm2.toFixed(1)),
-          total_area_ratio: Number((totalAreaRatio / validEntries.length).toFixed(4)),
-          total_estimated_cost_vnd: totalCostVnd,
-          total_min_cost_vnd: totalMinCost,
-          total_max_cost_vnd: totalMaxCost,
-          processing_time_ms: totalProcMs,
-          annotated_image_base64: primaryAnnotated,
-          image_width: primaryWidth,
-          image_height: primaryHeight,
-          image_count: validEntries.length,
-          image_results: imageResults,
-          summary:
-            allDamages.length > 0
-              ? `Đã phân tích tổng hợp ${validEntries.length} ảnh xe ${effectiveBrand}: phát hiện ${allDamages.length} vùng hư hỏng (tổng ~${totalAreaCm2.toFixed(1)} cm²), mức độ tổng thể ${overallSeverity.toUpperCase()}.${skippedSuffix}`
-              : `Đã kiểm tra ${validEntries.length} ảnh xe ${effectiveBrand} nhưng không phát hiện hư hỏng ngoại thất rõ ràng.${skippedSuffix}`,
+          ...merged,
+          summary: `${merged.summary} (Đã bỏ qua ảnh không phải xe: ${skippedNotes.join(", ")}.)`,
         };
       }
 
@@ -426,12 +358,7 @@ export default function DamageUpload() {
           effectiveBrand || merged.vehicle_info,
         );
         if (dbItems.length > 0) {
-          merged.recommended_items = dbItems;
-          merged.db_pricing_applied = true;
-          merged.db_reference_total_vnd = dbItems.reduce(
-            (sum, it) => sum + (it.estimated_price_vnd || 0),
-            0,
-          );
+          merged = alignDamageReportWithDbQuotes(merged, dbItems);
         }
       }
 
@@ -447,6 +374,7 @@ export default function DamageUpload() {
         setPickedFiles(validEntries.map((v) => v.file));
       }
 
+      setExcludedDamageIndices(new Set());
       setResult(merged);
       setShowBookingForm(false);
       setViewMode(merged.annotated_image_base64 ? "annotated" : "original");
@@ -466,6 +394,7 @@ export default function DamageUpload() {
     setPreviews([]);
     setPickedFiles([]);
     setActiveImageIdx(0);
+    setExcludedDamageIndices(new Set());
     setResult(null);
     setError(null);
     setStage("upload");
@@ -894,20 +823,51 @@ export default function DamageUpload() {
                 ) : (
                   <div>
                     <h3 className="font-semibold text-sm mb-3 flex items-center justify-between flex-wrap gap-2">
-                      <span>Chi tiết diện tích (cm², %, px) & đơn giá từng vùng</span>
+                      <span>Chi tiết các vị trí hư hỏng phát hiện được</span>
                       <span className="text-xs text-ink-muted font-normal">
-                        {result.segment_label_vi}
+                        {result.vehicle_info}
                       </span>
                     </h3>
+
+                    {result.possible_duplicate_groups &&
+                      result.possible_duplicate_groups.length > 0 && (
+                        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+                          <div className="font-semibold flex items-center gap-1.5">
+                            <IconWarning size={14} className="shrink-0" />
+                            Phát hiện khả năng trùng góc chụp giữa các ảnh:
+                          </div>
+                          {result.possible_duplicate_groups.map((msg, idx) => (
+                            <p key={idx} className="leading-relaxed">
+                              • {msg}
+                            </p>
+                          ))}
+                        </div>
+                      )}
 
                     <div className="space-y-3">
                       {result.damages.map((d, i) => {
                         const colorHex = classColor(d.class_name);
+                        const isExcluded = excludedDamageIndices.has(i);
                         return (
                           <div
                             key={i}
-                            className="flex items-start gap-3 p-3.5 rounded-xl bg-bgsoft border border-ink/5 hover:border-primary/20 transition-all"
+                            className={[
+                              "flex items-start gap-3 p-3.5 rounded-xl bg-bgsoft border transition-all",
+                              isExcluded
+                                ? "opacity-50 border-dashed border-ink/15"
+                                : "border-ink/5 hover:border-primary/20",
+                            ].join(" ")}
                           >
+                            {result.damages.length > 1 && (
+                              <input
+                                type="checkbox"
+                                checked={!isExcluded}
+                                onChange={() => toggleDamageIncluded(i)}
+                                aria-label={`Tính vùng hư hỏng #${i + 1} vào báo giá`}
+                                title="Bỏ chọn nếu vùng này chụp trùng góc với ảnh khác"
+                                className="mt-2 h-4 w-4 accent-primary cursor-pointer shrink-0"
+                              />
+                            )}
                             <div
                               className="w-8 h-8 rounded-full text-white flex items-center justify-center text-sm font-bold shrink-0 shadow-sm mt-0.5"
                               style={{ backgroundColor: colorHex }}
@@ -922,35 +882,39 @@ export default function DamageUpload() {
                                   </span>
                                 )}
                                 <span className="font-semibold text-sm">
-                                  {labelVi(d.class_name, d.class_label_vi)}
+                                  {labelVi(d.class_name, d.class_label_vi).split(" (")[0]}
                                 </span>
                                 <Badge tone={severityTone[d.severity]}>
-                                  Mức độ: {d.severity}
+                                  Mức độ: {SEVERITY_LABEL_VI[d.severity] ?? d.severity}
                                 </Badge>
-                                <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
-                                  Diện tích: ~{(d.estimated_area_cm2 ?? 0).toFixed(1)} cm² ({(d.area_ratio * 100).toFixed(2)}%)
-                                </span>
+                                {d.class_name === "tire flat" ? (
+                                  <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                                    Vấn đề về lốp
+                                  </span>
+                                ) : (
+                                  <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                                    Diện tích ước tính: ~{(d.estimated_area_cm2 ?? 0).toFixed(1)} cm²
+                                  </span>
+                                )}
                                 {d.estimated_cost_vnd !== undefined && (
-                                  <span className="text-xs font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-md">
-                                    Giá dự kiến: {formatVND(d.estimated_cost_vnd)}
+                                  <span
+                                    className={[
+                                      "text-xs font-bold px-2 py-0.5 rounded-md",
+                                      isExcluded
+                                        ? "text-ink-muted bg-ink/10 line-through"
+                                        : "text-green-700 bg-green-100",
+                                    ].join(" ")}
+                                  >
+                                    Tham khảo: {formatVND(d.estimated_cost_vnd)}
                                   </span>
                                 )}
                               </div>
                               <div className="text-xs text-ink-muted flex items-center gap-3 flex-wrap">
-                                {d.dimensions_cm_str && (
+                                {d.dimensions_cm_str && d.class_name !== "tire flat" && (
                                   <span>
                                     Kích thước: <strong>{d.dimensions_cm_str}</strong>
                                   </span>
                                 )}
-                                <span>
-                                  Mask pixel:{" "}
-                                  <strong>
-                                    {d.mask_area_px
-                                      ? d.mask_area_px.toLocaleString("vi-VN")
-                                      : "N/A"}{" "}
-                                    px
-                                  </strong>
-                                </span>
                                 {d.min_cost_vnd !== undefined &&
                                   d.max_cost_vnd !== undefined && (
                                     <span>
@@ -961,20 +925,14 @@ export default function DamageUpload() {
                               </div>
                               {d.unit_price_note && (
                                 <p className="text-xs text-primary font-medium mt-1">
-                                  📐 {d.unit_price_note}
+                                  {d.unit_price_note}
                                 </p>
                               )}
                               {d.repair_recommendation && (
                                 <p className="text-xs text-ink-light mt-1">
-                                  🔧 {d.repair_recommendation}
+                                  Gợi ý xử lý: {d.repair_recommendation}
                                 </p>
                               )}
-                            </div>
-                            <div className="text-right shrink-0">
-                              <div className="text-[11px] text-ink-muted">Độ tin cậy</div>
-                              <div className="font-bold text-sm text-primary">
-                                {(d.confidence * 100).toFixed(0)}%
-                              </div>
                             </div>
                           </div>
                         );
@@ -982,51 +940,71 @@ export default function DamageUpload() {
                     </div>
                   </div>
                 )}
-
-                <div className="mt-4 pt-4 border-t border-ink/10 text-xs text-ink-muted flex justify-between flex-wrap gap-2">
-                  <span>
-                    Độ phân giải: <strong>{result.image_width}×{result.image_height} px</strong>
-                  </span>
-                  <span>
-                    Thời gian suy luận ONNX: <strong>{result.processing_time_ms.toFixed(0)} ms</strong>
-                  </span>
-                </div>
               </div>
             </Card>
 
+            {(() => {
+              const activeDamages = result.damages.filter(
+                (_, idx) => !excludedDamageIndices.has(idx),
+              );
+              const live =
+                excludedDamageIndices.size > 0
+                  ? recomputeDamageTotals(activeDamages)
+                  : {
+                      total_estimated_area_cm2: result.total_estimated_area_cm2 ?? 0,
+                      total_area_ratio:
+                        result.total_area_ratio ??
+                        result.damages.reduce((s, d) => s + d.area_ratio, 0),
+                      combo_discount_vnd: result.combo_discount_vnd ?? 0,
+                      combo_discount_note: result.combo_discount_note ?? "",
+                      total_estimated_cost_vnd: result.total_estimated_cost_vnd ?? 0,
+                      total_min_cost_vnd: result.total_min_cost_vnd ?? 0,
+                      total_max_cost_vnd: result.total_max_cost_vnd ?? 0,
+                      tire_count: result.damages.filter((d) => d.class_name === "tire flat")
+                        .length,
+                      body_count: result.damages.filter((d) => d.class_name !== "tire flat")
+                        .length,
+                    };
+
+              const areaSummaryText =
+                live.body_count > 0 && live.tire_count > 0
+                  ? `Diện tích thân vỏ ước tính ~${live.total_estimated_area_cm2.toFixed(1)} cm² · kèm ${live.tire_count} vấn đề về lốp`
+                  : live.body_count > 0
+                    ? `Diện tích thân vỏ ước tính ~${live.total_estimated_area_cm2.toFixed(1)} cm²`
+                    : live.tire_count > 0
+                      ? `${live.tire_count} vấn đề về lốp xe`
+                      : "Chưa chọn vị trí hư hỏng";
+
+              return (
             <Card>
               <div className="p-6 bg-bgsoft rounded-2xl space-y-4">
                 <div className="flex items-start gap-3">
                   <IconSparkles size={22} className="text-primary mt-1" />
                   <div className="flex-1">
                     <div className="text-sm text-ink-muted">
-                      {result.vehicle_info} · Phát hiện {result.num_detections} vùng hư hỏng · Tổng diện tích: ~
-                      {(result.total_estimated_area_cm2 ?? 0).toFixed(1)} cm² (
-                      {(
-                        (result.total_area_ratio ??
-                          result.damages.reduce((s, d) => s + d.area_ratio, 0)) *
-                        100
-                      ).toFixed(2)}
-                      %)
+                      {result.vehicle_info} · {activeDamages.length}/{result.num_detections} vùng tính giá ·{" "}
+                      {areaSummaryText}
                     </div>
                     <div className="text-xl md:text-2xl font-bold text-primary mt-0.5">
                       Tổng chi phí sửa chữa ước tính:{" "}
-                      {formatVND(result.total_estimated_cost_vnd ?? 0)}
+                      {formatVND(live.total_estimated_cost_vnd)}
                     </div>
-                    {result.combo_discount_vnd !== undefined &&
-                      result.combo_discount_vnd > 0 && (
-                        <div className="text-xs font-semibold text-green-700 mt-1">
-                          🎁 {result.combo_discount_note}
-                        </div>
-                      )}
-                    {result.total_min_cost_vnd !== undefined &&
-                      result.total_max_cost_vnd !== undefined &&
-                      result.total_max_cost_vnd > 0 && (
-                        <div className="text-xs font-medium text-ink-light mt-0.5">
-                          Khoảng giá tham khảo: {formatVND(result.total_min_cost_vnd)} –{" "}
-                          {formatVND(result.total_max_cost_vnd)}
-                        </div>
-                      )}
+                    <div className="text-xs text-ink-muted mt-0.5">
+                      {result.db_pricing_applied
+                        ? "Đã đồng bộ đơn giá tham khảo theo bảng giá xưởng (kiểm tra thực tế trước khi thực hiện)."
+                        : "Chi phí ước tính tham khảo trước khi kỹ thuật viên kiểm tra trực tiếp."}
+                    </div>
+                    {live.combo_discount_vnd > 0 && (
+                      <div className="text-xs font-semibold text-green-700 mt-1">
+                        🎁 {live.combo_discount_note}
+                      </div>
+                    )}
+                    {live.total_max_cost_vnd > 0 && (
+                      <div className="text-xs font-medium text-ink-light mt-0.5">
+                        Khoảng giá tham khảo: {formatVND(live.total_min_cost_vnd)} –{" "}
+                        {formatVND(live.total_max_cost_vnd)}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1034,12 +1012,12 @@ export default function DamageUpload() {
                   <div className="pt-2 border-t border-ink/10 space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="text-xs font-semibold text-ink">
-                        🛠️ Dịch vụ đề xuất &amp; Giá tham khảo từ DB xưởng:
+                        Dịch vụ đề xuất tại xưởng:
                       </div>
                       {result.db_reference_total_vnd !== undefined &&
                         result.db_reference_total_vnd > 0 && (
                           <div className="text-xs font-bold text-primary">
-                            Tổng tham khảo DB:{" "}
+                            Tổng giá dịch vụ tham khảo:{" "}
                             {formatVND(result.db_reference_total_vnd)}
                           </div>
                         )}
@@ -1124,19 +1102,26 @@ export default function DamageUpload() {
                       initialServiceIds={initialServiceIds}
                       initialVehicleBrand={result.vehicle_info || ""}
                       initialPriceOverrides={initialPriceOverrides}
-                      initialSymptomSummary={buildSymptomSummaryFromReport(
-                        result,
-                      )}
+                      initialSymptomSummary={buildSymptomSummaryFromReport({
+                        ...result,
+                        damages: activeDamages,
+                        total_estimated_area_cm2: live.total_estimated_area_cm2,
+                      })}
                       initialDamageImageBase64={result.annotated_image_base64}
                       initialDamageImagesBase64={extractReportImagesBase64(
                         result,
                       )}
-                      initialNote={buildShortRepairNoteFromReport(result)}
+                      initialNote={buildShortRepairNoteFromReport({
+                        ...result,
+                        damages: activeDamages,
+                      })}
                     />
                   );
                 })()}
               </div>
             </Card>
+              );
+            })()}
           </div>
         )}
       </div>

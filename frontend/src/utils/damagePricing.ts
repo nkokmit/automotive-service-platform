@@ -188,12 +188,12 @@ const SEVERITY_RANK: Record<string, number> = {
 };
 
 const CLASS_LABELS_VI: Record<string, string> = {
-  dent: "Móp méo thân vỏ (Dent)",
-  scratch: "Trầy xước sơn (Scratch)",
-  crack: "Nứt vỡ thân vỏ / cản (Crack)",
-  "glass shatter": "Nứt / Vỡ kính xe (Glass Shatter)",
-  "lamp broken": "Vỡ / Hư hỏng cụm đèn (Lamp Broken)",
-  "tire flat": "Xẹp lốp / Hư hỏng lốp (Tire Flat)",
+  dent: "Móp méo thân vỏ",
+  scratch: "Trầy xước sơn",
+  crack: "Nứt vỡ thân vỏ / cản",
+  "glass shatter": "Nứt / Vỡ kính xe",
+  "lamp broken": "Vỡ / Hư hỏng cụm đèn",
+  "tire flat": "Xẹp / Hư hỏng lốp",
 };
 
 /**
@@ -402,10 +402,10 @@ export async function resolveDbRecommendedServices(
       brand && model ? `${brand} ${model}` : brand || "xe phổ thông";
     const sourceNote =
       pricingSource === "EXACT"
-        ? `Giá niêm yết DB cho ${vehicleDisplay}`
+        ? `Giá niêm yết tại xưởng cho ${vehicleDisplay}`
         : pricingSource === "BRAND"
-          ? `Giá niêm yết DB theo hãng ${brand}`
-          : "Giá công cơ sở niêm yết tại xưởng";
+          ? `Giá niêm yết theo hãng ${brand}`
+          : "Giá dịch vụ niêm yết tại xưởng";
 
     return {
       id: svc.id,
@@ -422,4 +422,142 @@ export async function resolveDbRecommendedServices(
       reason: `Khắc phục ${CLASS_LABELS_VI[cname] ?? cname} · ${sourceNote}`,
     };
   });
+}
+
+function roundVnd(amount: number, step = 50_000): number {
+  return Math.round(amount / step) * step;
+}
+
+export interface ComputedDamageTotals {
+  total_estimated_area_cm2: number;
+  total_area_ratio: number;
+  subtotal_cost_vnd: number;
+  combo_discount_vnd: number;
+  combo_discount_note: string;
+  total_estimated_cost_vnd: number;
+  total_min_cost_vnd: number;
+  total_max_cost_vnd: number;
+  tire_count: number;
+  body_count: number;
+}
+
+/**
+ * Tính tổng diện tích thân vỏ (loại trừ `tire flat`) và tổng chi phí có chiết khấu combo
+ * đồng nhất cho cả `min`, `est`, `max`. Dùng chung khi đồng bộ giá DB hoặc khi người dùng
+ * bỏ chọn vùng nghi ngờ chụp trùng từ 2 góc.
+ */
+export function recomputeDamageTotals(
+  damages: DamageRegion[],
+): ComputedDamageTotals {
+  const bodyDamages = damages.filter((d) => d.class_name !== "tire flat");
+  const tireDamages = damages.filter((d) => d.class_name === "tire flat");
+  const areaSource = bodyDamages.length > 0 ? bodyDamages : damages;
+
+  const totalAreaCm2 = Number(
+    bodyDamages
+      .reduce((sum, d) => sum + (d.estimated_area_cm2 ?? 0), 0)
+      .toFixed(1),
+  );
+  const totalAreaRatio = Number(
+    areaSource.reduce((sum, d) => sum + (d.area_ratio ?? 0), 0).toFixed(4),
+  );
+
+  const subtotalEst = damages.reduce(
+    (sum, d) => sum + (d.estimated_cost_vnd ?? 0),
+    0,
+  );
+  const totalMin = damages.reduce((sum, d) => sum + (d.min_cost_vnd ?? 0), 0);
+  const totalMax = damages.reduce((sum, d) => sum + (d.max_cost_vnd ?? 0), 0);
+
+  const comboDiscount = 0;
+  const comboNote = "";
+  const finalEst = subtotalEst;
+  const finalMin = totalMin;
+  const finalMax = totalMax;
+
+  return {
+    total_estimated_area_cm2: totalAreaCm2,
+    total_area_ratio: totalAreaRatio,
+    subtotal_cost_vnd: subtotalEst,
+    combo_discount_vnd: comboDiscount,
+    combo_discount_note: comboNote,
+    total_estimated_cost_vnd: finalEst,
+    total_min_cost_vnd: finalMin,
+    total_max_cost_vnd: finalMax,
+    tire_count: tireDamages.length,
+    body_count: bodyDamages.length,
+  };
+}
+
+/**
+ * Đồng bộ đơn giá từng vùng hư hỏng với bảng giá DB từ `inventory-service` khi backend AI
+ * chưa kết nối trực tiếp được tới `inventory-service` (fallback chạy local).
+ */
+export function alignDamageReportWithDbQuotes(
+  report: DetectionResponse,
+  dbItems: RecommendedItem[],
+): DetectionResponse {
+  if (!dbItems || dbItems.length === 0) return report;
+
+  const dbRefTotal = dbItems.reduce(
+    (sum, it) => sum + (it.estimated_price_vnd || 0),
+    0,
+  );
+
+  // Nếu backend đã đồng bộ trực tiếp với inventory-service rồi, chỉ cập nhật recommended_items
+  if (report.db_pricing_applied) {
+    return {
+      ...report,
+      recommended_items: dbItems,
+      db_reference_total_vnd: dbRefTotal,
+    };
+  }
+
+  const byClass = new Map<string, RecommendedItem>();
+  for (const item of dbItems) {
+    if (item.damage_class) {
+      byClass.set(item.damage_class.trim().toLowerCase(), item);
+    }
+  }
+
+  const syncedDamages = (report.damages ?? []).map((d) => {
+    const matched = byClass.get((d.class_name || "").trim().toLowerCase());
+    if (!matched || !matched.estimated_price_vnd) return d;
+
+    const unitPrice = matched.estimated_price_vnd;
+    const sevFactor =
+      d.severity === "low" ? 0.95 : d.severity === "high" ? 1.1 : 1.0;
+    const estCost = Math.max(50_000, roundVnd(unitPrice * sevFactor));
+    const minCost = Math.min(estCost, Math.max(50_000, roundVnd(unitPrice * 0.85)));
+    const maxCost = Math.max(estCost, roundVnd(unitPrice * 1.2));
+    const unitFmt = new Intl.NumberFormat("vi-VN").format(unitPrice);
+
+    return {
+      ...d,
+      base_cost_vnd: unitPrice,
+      estimated_cost_vnd: estCost,
+      min_cost_vnd: minCost,
+      max_cost_vnd: maxCost,
+      db_service_code: matched.code,
+      unit_price_note: `Tham khảo theo bảng giá xưởng: ${matched.name} (${unitFmt}đ)`,
+    };
+  });
+
+  const totals = recomputeDamageTotals(syncedDamages);
+
+  return {
+    ...report,
+    damages: syncedDamages,
+    recommended_items: dbItems,
+    db_pricing_applied: true,
+    db_reference_total_vnd: dbRefTotal,
+    total_estimated_area_cm2: totals.total_estimated_area_cm2,
+    total_area_ratio: totals.total_area_ratio,
+    subtotal_cost_vnd: totals.subtotal_cost_vnd,
+    combo_discount_vnd: totals.combo_discount_vnd,
+    combo_discount_note: totals.combo_discount_note,
+    total_estimated_cost_vnd: totals.total_estimated_cost_vnd,
+    total_min_cost_vnd: totals.total_min_cost_vnd,
+    total_max_cost_vnd: totals.total_max_cost_vnd,
+  };
 }

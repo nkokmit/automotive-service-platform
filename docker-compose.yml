@@ -584,6 +584,7 @@ services:
       ONNX_MODEL_PATH: /models/yolov8s-seg.onnx
       CONF_THRESHOLD: ${CONF_THRESHOLD:-0.25}
       IOU_THRESHOLD: ${IOU_THRESHOLD:-0.45}
+      INVENTORY_SERVICE_URL: http://inventory-service:8084
     volumes:
       - ./ai-services/damage-detection-service/app/models:/models:ro
     ports:
@@ -604,7 +605,7 @@ services:
     restart: unless-stopped
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite-preview}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       QDRANT_URL: http://qdrant:6333

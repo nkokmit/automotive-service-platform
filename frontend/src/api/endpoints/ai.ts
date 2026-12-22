@@ -69,6 +69,10 @@ export interface DamageRegion {
   repair_recommendation?: string;
   /** Thứ tự ảnh (1-based) khi phân tích nhiều ảnh cùng lúc. */
   image_index?: number;
+  /** Nguồn hiệu chuẩn thước đo vật lý: wheel | license_plate | heuristic. */
+  calibration_source?: string;
+  /** Mã dịch vụ DB đã đồng bộ đơn giá (nếu có). */
+  db_service_code?: string;
 }
 
 export interface PerImageDetectionResult {
@@ -82,6 +86,7 @@ export interface PerImageDetectionResult {
   total_estimated_cost_vnd?: number;
   summary?: string;
   validation_message?: string;
+  calibration_source?: string;
 }
 
 export interface DetectionResponse {
@@ -121,6 +126,10 @@ export interface DetectionResponse {
   image_count?: number;
   /** Kết quả chi tiết từng ảnh khi người dùng gửi nhiều ảnh. */
   image_results?: PerImageDetectionResult[];
+  /** Nguồn hiệu chuẩn tỷ lệ ảnh tổng hợp: wheel | license_plate | heuristic. */
+  calibration_source?: string;
+  /** Cảnh báo khi nhiều ảnh có khả năng chụp trùng cùng 1 vết ở 2 góc khác nhau. */
+  possible_duplicate_groups?: string[];
 }
 
 // ── Chat (LangGraph ReAct Agent) ──────────────────────────────────────────────
@@ -207,6 +216,36 @@ export const damageApi = {
       form.append("vehicle_segment", vehicleSegment.trim());
     }
     return client.request<DetectionResponse>("/ai/detect/upload", {
+      method: "POST",
+      formData: form,
+    });
+  },
+
+  /**
+   * Gửi nhiều ảnh hư hỏng trong 1 request để backend tổng hợp chung diện tích,
+   * chiết khấu combo toàn cục và phát hiện trùng góc chụp.
+   * Endpoint backend: `POST /api/v1/detect/upload-batch` (multipart).
+   */
+  uploadBatch(
+    files: File[],
+    confThreshold?: number,
+    vehicleBrand?: string,
+    vehicleSegment?: string,
+  ): Promise<DetectionResponse> {
+    const form = new FormData();
+    for (const file of files) {
+      form.append("files", file);
+    }
+    if (typeof confThreshold === "number") {
+      form.append("conf_threshold", String(confThreshold));
+    }
+    if (vehicleBrand && vehicleBrand.trim()) {
+      form.append("vehicle_brand", vehicleBrand.trim());
+    }
+    if (vehicleSegment && vehicleSegment.trim()) {
+      form.append("vehicle_segment", vehicleSegment.trim());
+    }
+    return client.request<DetectionResponse>("/ai/detect/upload-batch", {
       method: "POST",
       formData: form,
     });

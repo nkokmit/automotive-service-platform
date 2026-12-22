@@ -23,7 +23,7 @@ def _build_gemini_candidates(
             model=model_name,
             google_api_key=api_key,
             temperature=temperature,
-            max_retries=2,
+            max_retries=1,
         )
         for model_name in unique_models
     ]
@@ -42,10 +42,10 @@ def create_llm_with_tools(tools: list[Any], temperature: float = 0.1) -> Any:
     if gemini_key:
         candidate_models = [
             settings.gemini_model,
-            "gemini-3-flash-preview",
             "gemini-3.1-flash-lite-preview",
             "gemini-flash-lite-latest",
             "gemini-flash-latest",
+            "gemini-3-flash-preview",
         ]
         bound_llms = _build_gemini_candidates(
             gemini_key, candidate_models, temperature=temperature, tools=tools
