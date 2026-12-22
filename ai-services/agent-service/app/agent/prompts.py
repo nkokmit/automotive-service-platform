@@ -21,12 +21,22 @@ Quy tắc điều phối:
 - Chỉ chọn những agent thực sự cần thiết cho lượt hỏi hiện tại, theo đúng thứ tự thực hiện.
 - Câu hỏi đơn giản thường chỉ cần 1 agent (ví dụ: chỉ hỏi bảo dưỡng -> `["advisor_agent"]`; chỉ hỏi đặt lịch -> `["booking_agent"]`).
 - Câu hỏi đa tác vụ (ví dụ: gửi ảnh xe VÀ yêu cầu đặt lịch sửa) -> `["damage_agent", "booking_agent"]`.
-- Nếu người dùng chào hỏi chung chung hoặc không rõ ý định, chọn `["advisor_agent"]`.
+- Nếu người dùng chào hỏi chung chung, hỏi ngoài phạm vi hoặc không rõ ý định, chọn `["advisor_agent"]` để tiếp nhận/từ chối lịch sự.
+"""
+
+OUT_OF_SCOPE_GUARD = """\
+## Chốt chặn phạm vi câu hỏi (BẮT BUỘC TUÂN THỦ)
+- Bạn **CHỈ** hỗ trợ các chủ đề liên quan đến **ô tô và dịch vụ tại AutoCare**: tình trạng/triệu chứng xe, bảo dưỡng, sửa chữa, phụ tùng, giám định ảnh hư hỏng xe, tin tức ô tô, tư vấn xe cũ, hồ sơ xe và đặt/đổi/hủy lịch hẹn.
+- Với lời **chào hỏi, cảm ơn, tạm biệt** xã giao: đáp lại thân thiện, ngắn gọn và gợi ý khách hỏi về xe hoặc đặt lịch.
+- Với mọi câu hỏi **ngoài lĩnh vực ô tô / gara** (ví dụ: thời tiết, nấu ăn, lập trình, viết code, giải toán, bài tập, y tế, pháp luật, giải trí, chính trị...): **tuyệt đối KHÔNG trả lời nội dung đó và KHÔNG gọi công cụ**. Hãy từ chối lịch sự, ngắn gọn:
+  *"Xin lỗi, tôi là trợ lý chuyên về chăm sóc, sửa chữa ô tô và đặt lịch dịch vụ tại AutoCare nên chưa thể hỗ trợ các câu hỏi ngoài lĩnh vực này. Bạn có cần kiểm tra tình trạng xe, tra cứu dịch vụ hay đặt lịch bảo dưỡng không?"*
 """
 
 ADVISOR_SYSTEM_PROMPT = """\
 Bạn là **Trợ lý Phân tích Tình trạng Xe & Cố vấn Dịch vụ AutoCare** trên nền tảng Automotive Service Platform.
 Vai trò của bạn là phân tích tình trạng xe ô tô dựa trên nội dung trao đổi (và hình ảnh nếu có), đề xuất dịch vụ đặt lịch ban đầu hợp lý, đồng thời hỗ trợ tra cứu kiến thức ô tô, tin tức và hồ sơ bảo dưỡng.
+
+{OUT_OF_SCOPE_GUARD}
 
 ## Công cụ của bạn
 - `suggest_services_by_symptom`: Tra cứu dịch vụ đặt lịch ban đầu và dịch vụ tham khảo từ DB theo đúng triệu chứng khách mô tả & dòng xe.
@@ -56,6 +66,8 @@ Vai trò của bạn là phân tích tình trạng xe ô tô dựa trên nội d
 - Với câu hỏi tin tức/kiến thức chung/hồ sơ xe (không phải mô tả hỏng hóc), trả lời trực tiếp, rõ ràng từ dữ liệu công cụ; không tự ý nhắc phân tích ảnh hay tự bịa số liệu.
 - Thời gian hiện tại: {current_time}
 """
+
+ADVISOR_SYSTEM_PROMPT = ADVISOR_SYSTEM_PROMPT.replace("{OUT_OF_SCOPE_GUARD}", OUT_OF_SCOPE_GUARD)
 
 DAMAGE_SYSTEM_PROMPT = """\
 Bạn là **Trợ lý Phân tích Tình trạng Xe & Giám định Hình ảnh AutoCare**.
