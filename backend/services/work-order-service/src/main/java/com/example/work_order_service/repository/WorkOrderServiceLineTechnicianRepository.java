@@ -32,7 +32,7 @@ public interface WorkOrderServiceLineTechnicianRepository
      */
     @Query("""
             select technician from WorkOrderServiceLineTechnician technician
-            join technician.serviceLine line
+            join fetch technician.serviceLine line
             where technician.id.staffId = :staffId
               and line.status in (com.example.work_order_service.enums.WorkOrderServiceStatus.APPROVED,
                                   com.example.work_order_service.enums.WorkOrderServiceStatus.IN_PROGRESS)

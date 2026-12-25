@@ -279,10 +279,6 @@ export default function AdminReports() {
             Doanh thu, dòng tiền và cơ cấu hóa đơn của xưởng.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
       </div>
 
       {error && (

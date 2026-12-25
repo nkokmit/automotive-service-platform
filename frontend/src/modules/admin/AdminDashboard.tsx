@@ -131,10 +131,6 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="md" onClick={reload}>
-            <IconRefresh size={14} />
-            {loading ? "Đang tải..." : "Làm mới"}
-          </Button>
           {canSeeWorkOrders && (
             <Link to="/admin/work-orders">
               <Button size="md">

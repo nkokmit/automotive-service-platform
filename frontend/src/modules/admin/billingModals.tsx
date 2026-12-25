@@ -200,7 +200,7 @@ export function InvoiceDetailModal({
               <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">
                 Tổng hợp thanh toán
               </h4>
-              <Row label="Phí công" value={fullVND(detail.subtotalLabor)} />
+              <Row label="Tiền dịch vụ" value={fullVND(detail.subtotalLabor)} />
               <Row label="Tiền phụ tùng" value={fullVND(detail.subtotalParts)} />
               <Row
                 label="Chiết khấu"
@@ -260,7 +260,7 @@ export function InvoiceDetailModal({
                         <div className="text-right shrink-0 flex items-center gap-2">
                           <div>
                             <div className="font-semibold text-ink">
-                              {compactVND(p.amount)}
+                              {fullVND(p.amount)}
                             </div>
                             {p.status === "REFUNDED" && (
                               <Badge tone="warning">Đã hoàn</Badge>
@@ -360,7 +360,7 @@ export function DiscountModal({
     >
       <div className="space-y-4">
         <div className="bg-bgsoft/60 rounded-lg p-3 text-sm space-y-1">
-          <Row label="Phí công" value={fullVND(invoice.subtotalLabor)} />
+          <Row label="Dịch vụ" value={fullVND(invoice.subtotalLabor)} />
           <Row label="Tiền phụ tùng" value={fullVND(invoice.subtotalParts)} />
           <Row label="Thuế" value={fullVND(invoice.taxAmount)} />
           <div className="flex justify-between pt-1 border-t border-ink/10">

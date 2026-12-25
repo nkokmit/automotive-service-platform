@@ -129,6 +129,11 @@ export default function CartButton() {
                       <div className="text-sm font-medium text-ink line-clamp-1">
                         {s.name}
                       </div>
+                      {s.brand && (
+                        <div className="text-[11px] text-primary mt-0.5">
+                          🚗 {s.brand}{s.model ? ` ${s.model}` : ""}
+                        </div>
+                      )}
                       <div className="text-xs text-ink-muted">
                         ~{s.durationMin} phút · {s.requiredTechs} kỹ thuật viên
                       </div>

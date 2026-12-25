@@ -252,7 +252,7 @@ export default function AdminParts() {
           type: "number",
           readonly: true,
           modes: ["edit"],
-          hint: "Giá vốn chỉ thay đổi qua đơn nhập hàng, không sửa trực tiếp ở đây.",
+          hint: "Giá vốn chỉ thay đổi qua đơn nhập hàng",
         },
         {
           key: "isActive",

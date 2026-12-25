@@ -39,6 +39,7 @@ public class PartsReservationResultHandler {
     private final WorkOrderRepository workOrderRepository;
     private final WorkOrderStatusHistoryRepository statusHistoryRepository;
     private final PartsReleaseRequestPublisher releaseRequestPublisher;
+    private final WorkOrderPartTransaction workOrderPartTransaction;
 
     @Transactional
     public void handleReserved(PartsReservedEvent event) {
@@ -51,9 +52,25 @@ public class PartsReservationResultHandler {
                     UUID.randomUUID(), event.workOrderId(), event.requestedBy(), event.parts()));
             return;
         }
-        updatePartLines(estimate, event.parts(), true);
+        List<WorkOrderPartLine> newlyReserved = updatePartLines(estimate, event.parts(), true);
         if (estimate.getType() == EstimateType.INITIAL) {
             moveInitialWorkOrderToInProgress(estimate, event.requestedBy());
+        }
+        // Khách duyệt xong thì tự động xuất kho - không cần nhân viên bấm
+        // "Xuất kho" trên phiếu sửa chữa. Chỉ xuất các dòng VỪA reserve ở sự
+        // kiện này (event lặp lại qua inbox → danh sách rỗng → không xuất lại).
+        for (WorkOrderPartLine line : newlyReserved) {
+            try {
+                workOrderPartTransaction.issue(
+                        event.workOrderId(), line.getId(), line.getRequestedQuantity(),
+                        event.requestedBy());
+            } catch (RuntimeException exception) {
+                // Không làm hỏng toàn bộ sự kiện reserve: line khác vẫn được
+                // xuất và phiếu vẫn sang IN_PROGRESS. Lỗi được ghi log để xưởng
+                // đối soát trong Inventory Service.
+                log.error("Auto-issue failed for Work Order {} Part Line {} after approval",
+                        event.workOrderId(), line.getId(), exception);
+            }
         }
     }
 
@@ -87,8 +104,10 @@ public class PartsReservationResultHandler {
         return estimate;
     }
 
-    private void updatePartLines(Estimate estimate, List<PartReservationItem> items, boolean reserved) {
+    private List<WorkOrderPartLine> updatePartLines(
+            Estimate estimate, List<PartReservationItem> items, boolean reserved) {
         Set<UUID> seenPartLineIds = new HashSet<>();
+        List<WorkOrderPartLine> changed = new java.util.ArrayList<>();
         for (PartReservationItem item : items) {
             if (item == null || item.workOrderPartId() == null || item.catalogPartId() == null
                     || item.quantity() == null || item.quantity() < 1
@@ -102,8 +121,13 @@ public class PartsReservationResultHandler {
                     || !line.getRequestedQuantity().equals(item.quantity())) {
                 throw new IllegalArgumentException("Reservation result does not match the approved part line");
             }
+            boolean becameReserved = line.getStatus() == WorkOrderPartStatus.APPROVED && reserved;
             updatePartLine(line, reserved);
+            if (becameReserved && line.getStatus() == WorkOrderPartStatus.RESERVED) {
+                changed.add(line);
+            }
         }
+        return changed;
     }
 
     private void updatePartLine(WorkOrderPartLine line, boolean reserved) {

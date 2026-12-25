@@ -1290,7 +1290,7 @@ function InvoicesTab() {
 
                 <div className="border-t border-ink/8 pt-3 space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-ink-light">Phí công</span>
+                    <span className="text-ink-light">Dịch vụ</span>
                     <span className="text-ink">{formatFullVND(detail.subtotalLabor)}</span>
                   </div>
                   <div className="flex justify-between">

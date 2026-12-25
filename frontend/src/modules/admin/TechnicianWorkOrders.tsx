@@ -173,15 +173,6 @@ export default function TechnicianWorkOrders() {
             {lines.length} hạng mục
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
       </div>
 
       {/* Filters */}

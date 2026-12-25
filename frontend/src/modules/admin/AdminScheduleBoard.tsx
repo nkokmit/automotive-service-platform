@@ -233,10 +233,6 @@ export default function AdminScheduleBoard() {
             <IconUsers size={14} />
             Tra cứu nhân viên rảnh
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-            Làm mới
-          </Button>
         </div>
       </div>
 

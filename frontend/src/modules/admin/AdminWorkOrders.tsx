@@ -228,15 +228,6 @@ export default function AdminWorkOrders() {
           </h1>
           <p className="text-sm text-ink-muted mt-1">{items.length} phiếu</p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
       </div>
 
       {/* Filters */}

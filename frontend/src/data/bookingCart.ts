@@ -25,6 +25,20 @@ import type { CatalogService } from "./catalogTypes";
 
 const STORAGE_KEY = "autocare:booking-cart";
 const EVENT_NAME = "autocare:booking-cart:changed";
+const AUTH_EVENT_NAME = "autocare:auth:changed";
+
+/** Giỏ riêng cho từng tài khoản - không dẫn giỏ của user A sang user B. */
+function storageKey(): string {
+  try {
+    const raw = localStorage.getItem("autocare:auth");
+    if (!raw) return STORAGE_KEY;
+    const session = JSON.parse(raw);
+    const id = session?.user?.id;
+    return typeof id === "string" && id ? `${STORAGE_KEY}:${id}` : STORAGE_KEY;
+  } catch {
+    return STORAGE_KEY;
+  }
+}
 
 /** Số dịch vụ tối đa được giữ trong giỏ. */
 const MAX_ITEMS = 20;
@@ -50,13 +64,22 @@ export interface CartItem {
   requiredTechs: number;
   priceFrom: number;
   image: string;
+  /** Hãng/dòng xe khách nhập khi xem báo giá chi tiết dịch vụ (tuỳ chọn). */
+  brand?: string;
+  model?: string;
+}
+
+/** Thông tin xe gắn với dịch vụ khi thêm vào giỏ. */
+export interface CartVehicle {
+  brand?: string;
+  model?: string;
 }
 
 function emptyState(): CartState {
   return { items: [] };
 }
 
-function toCartItem(service: CatalogService): CartItem {
+function toCartItem(service: CatalogService, vehicle?: CartVehicle): CartItem {
   return {
     id: service.id,
     slug: service.slug,
@@ -66,12 +89,14 @@ function toCartItem(service: CatalogService): CartItem {
     requiredTechs: service.requiredTechs,
     priceFrom: service.priceFrom,
     image: service.image,
+    brand: vehicle?.brand || undefined,
+    model: vehicle?.model || undefined,
   };
 }
 
 function readState(): CartState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey());
     if (!raw) return emptyState();
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return emptyState();
@@ -105,7 +130,7 @@ function setState(next: CartState): void {
   current = next;
   try {
     localStorage.setItem(
-      STORAGE_KEY,
+      storageKey(),
       JSON.stringify(next),
     );
   } catch {
@@ -123,6 +148,8 @@ function syncFromStorage(): void {
 if (typeof window !== "undefined") {
   window.addEventListener(EVENT_NAME, syncFromStorage);
   window.addEventListener("storage", syncFromStorage);
+  // Đổi tài khoản → nạp giỏ của tài khoản mới (không giữ giỏ của tài khoản cũ).
+  window.addEventListener(AUTH_EVENT_NAME, syncFromStorage);
 }
 
 function subscribe(listener: () => void): () => void {
@@ -158,11 +185,37 @@ export function useBookingCart() {
    * một lần trong giỏ (backend cũng từ chối `serviceIds` có id lặp, xem
    * `ServiceSelectionValidator.validateUnique`).
    */
-  const add = useCallback((service: CatalogService) => {
-    if (current.items.some((i) => i.id === service.id)) return;
-    if (current.items.length >= MAX_ITEMS) return;
-    // Chỉ lưu các trường cần cho giỏ - không nhét cả object `CatalogService`.
-    setState({ ...current, items: [...current.items, toCartItem(service)] });
+  const add = useCallback(
+    (service: CatalogService, vehicle?: CartVehicle) => {
+      const existing = current.items.find((i) => i.id === service.id);
+      if (existing) {
+        // Đã có trong giỏ: cập nhật thông tin xe nếu khách vừa nhập/đổi báo giá.
+        if (
+          vehicle &&
+          (vehicle.brand !== existing.brand || vehicle.model !== existing.model)
+        ) {
+          setState({
+            ...current,
+            items: current.items.map((i) =>
+              i.id === service.id ? { ...i, ...vehicle } : i,
+            ),
+          });
+        }
+        return;
+      }
+      if (current.items.length >= MAX_ITEMS) return;
+      // Chỉ lưu các trường cần cho giỏ - không nhét cả object `CatalogService`.
+      setState({ ...current, items: [...current.items, toCartItem(service, vehicle)] });
+    },
+    [],
+  );
+
+  /** Cập nhật hãng/dòng xe cho mọi dịch vụ trong giỏ (dùng ở trang đặt lịch). */
+  const updateVehicle = useCallback((vehicle: CartVehicle) => {
+    setState({
+      ...current,
+      items: current.items.map((i) => ({ ...i, ...vehicle })),
+    });
   }, []);
 
   const remove = useCallback((id: string) => {
@@ -189,6 +242,7 @@ export function useBookingCart() {
     totalPrice,
     has,
     add,
+    updateVehicle,
     remove,
     clear,
   };

@@ -608,10 +608,6 @@ export default function AdminStaffSchedule() {
                 : "Nhân viên"}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()}>
-          <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </Button>
       </div>
 
       {/* Chọn khoảng ngày */}
@@ -729,9 +725,7 @@ export default function AdminStaffSchedule() {
           <h2 className="font-semibold text-sm">
             Lịch thực tế trong khoảng {fromDate} → {toDate}
           </h2>
-          <p className="text-xs text-ink-muted">
-            Đã gộp lịch định kỳ + ngoại lệ + ngày nghỉ của backend.
-          </p>
+          
         </div>
         {loading ? (
           <div className="p-8 text-center text-sm text-ink-muted">Đang tải...</div>
@@ -1054,10 +1048,7 @@ export default function AdminStaffSchedule() {
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-ink-muted">
-                <IconWarning size={13} />
-                Ca đang tạm ngưng không thể đưa vào lịch định kỳ.
-              </div>
+              
             </div>
             <div className="px-5 py-4 border-t border-ink/8 flex items-center justify-between gap-2">
               <Button

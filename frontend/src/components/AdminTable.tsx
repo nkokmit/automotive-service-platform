@@ -474,12 +474,6 @@ export function AdminTable<T extends { id: string }>({
           )}
         </div>
         <div className="flex items-center gap-2">
-          {onRefresh && (
-            <Button variant="outline" size="sm" onClick={onRefresh}>
-              <IconRefresh size={14} className={refreshing ? "animate-spin" : ""} />
-              Làm mới
-            </Button>
-          )}
           {!readOnly && (
             <Button onClick={handleAddClick}>
               <IconPlus size={16} />

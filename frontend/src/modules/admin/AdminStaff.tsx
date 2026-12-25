@@ -23,6 +23,8 @@ import {
   IconClose,
   IconCalendar,
   IconEdit,
+  IconMinus,
+  IconTrash,
 } from "../../components/icons";
 import Badge from "../../components/Badge";
 import Button from "../../components/Button";
@@ -32,6 +34,7 @@ import { useToast } from "../../components/Toast";
 import Pagination, { useClientPagination } from "../../components/Pagination";
 import { staffApi } from "../../api/endpoints/staff";
 import { adminUserApi } from "../../api/endpoints/user";
+import { roleApi, userRoleApi } from "../../api/endpoints/rbac";
 import { hasTokenAuthority } from "../../api/session";
 import type { StaffResponse, UserResponse } from "../../api/types";
 
@@ -47,7 +50,6 @@ const POSITION_LABEL: Record<string, string> = {
   RECEPTIONIST: "Lễ tân",
   MANAGER: "Quản lý",
   ADMIN: "Quản trị viên",
-  WAREHOUSE: "Kho",
 };
 
 const POSITION_OPTIONS = [
@@ -55,13 +57,61 @@ const POSITION_OPTIONS = [
   { value: "SERVICE_ADVISOR", label: "Tư vấn viên" },
   { value: "CASHIER", label: "Thu ngân" },
   { value: "RECEPTIONIST", label: "Lễ tân" },
-  { value: "WAREHOUSE", label: "Nhân viên kho" },
   { value: "MANAGER", label: "Quản lý" },
 ];
 
 function positionLabel(position: string | null) {
   if (!position) return "-";
   return POSITION_LABEL[position] ?? position;
+}
+
+/** Chức vụ trong hồ sơ staff có role tương ứng trong user-service. */
+const ROLE_POSITIONS = [
+  "MANAGER",
+  "MECHANIC",
+  "TECHNICIAN",
+  "SERVICE_ADVISOR",
+  "CASHIER",
+  "RECEPTIONIST",
+] as const;
+
+/**
+ * Đồng bộ Staff → Users: nếu hồ sơ có liên kết tài khoản, đảm bảo tài khoản
+ * đó có role tương ứng với chức vụ. `assignRoles` THAY THẾ toàn bộ role nên
+ * phải gửi kèm các role hiện có của user.
+ */
+async function ensureUserRole(
+  userId: string,
+  position: string | null,
+  isMechanic: boolean,
+): Promise<string | null> {
+  const roleName = isMechanic
+    ? "MECHANIC"
+    : (position ?? "").toUpperCase();
+  if (!ROLE_POSITIONS.includes(roleName as (typeof ROLE_POSITIONS)[number])) {
+    return null;
+  }
+
+  const [rolePage, userPage] = await Promise.all([
+    roleApi.listRoles({ size: 200 }),
+    adminUserApi.listUsers({ size: 200 }),
+  ]);
+  const role = (rolePage.items ?? []).find(
+    (r) => r.name?.toUpperCase() === roleName,
+  );
+  if (!role) {
+    throw new Error(
+      `Không tìm thấy role "${roleName}" trong hệ thống. Cần tạo role này ở quản lý vai trò.`,
+    );
+  }
+  const user = (userPage.items ?? []).find((u) => u.id === userId);
+  if (!user) {
+    throw new Error("Không tìm thấy tài khoản được liên kết.");
+  }
+  const currentIds = (user.roles ?? []).map((r) => r.id);
+  if (currentIds.includes(role.id)) return role.name;
+  await userRoleApi.assignRoles(userId, [...currentIds, role.id]);
+  return role.name;
 }
 
 // =========================
@@ -205,10 +255,28 @@ export default function AdminStaff() {
           ? prev.map((s) => (s.id === saved.id ? saved : s))
           : [saved, ...prev],
       );
+      let syncNote = "";
+      if (payload.userId) {
+        try {
+          const roleName = await ensureUserRole(
+            payload.userId,
+            payload.position,
+            payload.isMechanic,
+          );
+          if (roleName) syncNote = ` · đã gán role ${roleName} cho tài khoản`;
+        } catch (syncErr) {
+          // Hồ sơ đã lưu xong; lỗi gán role báo riêng để admin xử lý tiếp.
+          t.error(
+            `Đã lưu hồ sơ nhưng chưa gán role: ${
+              syncErr instanceof Error ? syncErr.message : "lỗi không xác định"
+            }`,
+          );
+        }
+      }
       t.success(
-        initial
+        (initial
           ? `Đã cập nhật hồ sơ "${saved.fullName}"`
-          : `Đã thêm nhân viên "${saved.fullName}"`,
+          : `Đã thêm nhân viên "${saved.fullName}"`) + syncNote,
       );
       return saved;
     },
@@ -260,10 +328,6 @@ export default function AdminStaff() {
               Thêm nhân viên
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-            Làm mới
-          </Button>
         </div>
       </div>
 
@@ -342,7 +406,6 @@ export default function AdminStaff() {
               <thead>
                 <tr className="text-left text-xs text-ink-muted uppercase border-b border-ink/8 bg-bgsoft/30">
                   <th className="font-medium px-4 py-3">Nhân viên</th>
-                  <th className="font-medium px-4 py-3">Mã NV</th>
                   <th className="font-medium px-4 py-3">Chức vụ</th>
                   <th className="font-medium px-4 py-3 hidden md:table-cell">
                     Liên hệ
@@ -362,15 +425,13 @@ export default function AdminStaff() {
                     className="border-b border-ink/5 hover:bg-bgsoft/40"
                   >
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-ink line-clamp-1">
+                      <Link
+                        to={`/admin/staff/${s.id}/schedule`}
+                        className="font-semibold text-ink hover:text-primary line-clamp-1"
+                        title="Xem lịch trình nhân viên"
+                      >
                         {s.fullName ?? "-"}
-                      </div>
-                      <div className="text-[11px] text-ink-muted font-mono">
-                        {s.employeeCode ?? "-"}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">
-                      {s.employeeCode ?? "-"}
+                      </Link>
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone="primary">{positionLabel(s.position)}</Badge>
@@ -413,7 +474,7 @@ export default function AdminStaff() {
                               }
                             >
                               {s.isActive ? (
-                                <IconClose size={15} />
+                                <IconMinus size={15} />
                               ) : (
                                 <IconCheckCircle size={15} />
                               )}
@@ -436,7 +497,7 @@ export default function AdminStaff() {
                             className="p-1.5 rounded-md hover:bg-red-50 text-ink-muted hover:text-red-500"
                             title="Xoá hồ sơ"
                           >
-                            <IconClose size={15} />
+                            <IconTrash size={15} />
                           </button>
                         )}
                       </div>
@@ -509,8 +570,14 @@ function StaffEditorModal({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [position, setPosition] = useState("MECHANIC");
-  const [isMechanic, setIsMechanic] = useState(true);
   const [userId, setUserId] = useState("");
+
+  /** Mã NV tự sinh (chỉ dùng khi tạo mới, không cho sửa). */
+  function generateEmployeeCode(id: string): string {
+    const suffix = (id.replace(/[^a-zA-Z0-9]/g, "").slice(-6) ||
+      crypto.randomUUID().replace(/-/g, "").slice(-6)).toUpperCase();
+    return `NV-${suffix}`;
+  }
 
   // Nạp dữ liệu hồ sơ vào form mỗi khi modal mở.
   useEffect(() => {
@@ -520,7 +587,6 @@ function StaffEditorModal({
     setPhone(initial?.phone ?? "");
     setEmail(initial?.email ?? "");
     setPosition(initial?.position ?? "MECHANIC");
-    setIsMechanic(initial?.isMechanic ?? true);
     setUserId(initial?.userId ?? "");
     setError(null);
   }, [open, initial]);
@@ -532,10 +598,8 @@ function StaffEditorModal({
 
   const submit = async () => {
     setError(null);
-    if (!employeeCode.trim()) {
-      setError("Mã nhân viên không được để trống.");
-      return;
-    }
+    const code = employeeCode.trim() || generateEmployeeCode(userId);
+    const mechanic = position === "MECHANIC" || position === "TECHNICIAN";
     if (!fullName.trim()) {
       setError("Họ tên không được để trống.");
       return;
@@ -543,7 +607,15 @@ function StaffEditorModal({
     setSaving(true);
     try {
       await onSubmit(
-        { employeeCode, fullName, phone, email, position, userId, isMechanic },
+        {
+          employeeCode: code,
+          fullName,
+          phone,
+          email,
+          position,
+          userId,
+          isMechanic: mechanic,
+        },
         initial,
       );
       close();
@@ -582,44 +654,21 @@ function StaffEditorModal({
               {error}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-ink-muted mb-1 block">
-                Mã nhân viên *
-              </label>
-              <Input
-                value={employeeCode}
-                onChange={(e) => setEmployeeCode(e.target.value)}
-                placeholder="VD: NV-010"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-ink-muted mb-1 block">
-                Chức vụ
-              </label>
-              <select
-                value={position}
-                onChange={(e) => setPosition(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
-              >
-                {POSITION_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-end">
-              <label className="flex items-center gap-2 h-11 text-sm text-ink cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={isMechanic}
-                  onChange={(e) => setIsMechanic(e.target.checked)}
-                  className="w-4 h-4 rounded border-ink/20 accent-primary"
-                />
-                Được phân công việc sửa chữa
-              </label>
-            </div>
+          <div>
+            <label className="text-xs text-ink-muted mb-1 block">
+              Chức vụ
+            </label>
+            <select
+              value={position}
+              onChange={(e) => setPosition(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
+            >
+              {POSITION_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="text-xs text-ink-muted mb-1 block">Họ tên *</label>
@@ -656,7 +705,19 @@ function StaffEditorModal({
             </label>
             <select
               value={userId}
-              onChange={(e) => setUserId(e.target.value)}
+              onChange={(e) => {
+                const id = e.target.value;
+                setUserId(id);
+                const chosen = users.find((u) => u.id === id);
+                if (!chosen) return;
+                setFullName(chosen.fullName?.trim() || chosen.username);
+                setPhone(chosen.phone ?? "");
+                setEmail(chosen.email ?? "");
+                const role = (chosen.roles ?? [])
+                  .map((r) => r.name?.toUpperCase() ?? "")
+                  .find((name) => ROLE_POSITIONS.includes(name as (typeof ROLE_POSITIONS)[number]));
+                if (role) setPosition(role);
+              }}
               className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm focus:border-primary focus:outline-none"
             >
               <option value="">-- Không liên kết --</option>
@@ -667,7 +728,8 @@ function StaffEditorModal({
               ))}
             </select>
             <p className="text-[11px] text-ink-muted mt-1.5">
-              Mỗi tài khoản chỉ được liên kết với một hồ sơ nhân viên.
+              Chọn tài khoản sẽ tự điền họ tên, SĐT, email và chức vụ. Mỗi tài
+              khoản chỉ được liên kết với một hồ sơ nhân viên.
             </p>
           </div>
         </div>

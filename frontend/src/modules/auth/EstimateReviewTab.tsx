@@ -16,14 +16,14 @@ export default function EstimateReviewTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
+  const load = async (force = false) => {
     setLoading(true);
     try {
       const pending = await estimateApi.getMyPending();
       const nextIds = pending.map((item) => item.id);
       setIds(nextIds);
       setSelectedId((current) => current && nextIds.includes(current) ? current : nextIds[0] ?? null);
-      if (nextIds[0] && (!estimate || !nextIds.includes(estimate.id))) {
+      if (nextIds[0] && (force || !estimate || !nextIds.includes(estimate.id))) {
         setEstimate(await estimateApi.getMyEstimate(nextIds[0]));
       }
     } catch (error) {
@@ -35,28 +35,23 @@ export default function EstimateReviewTab() {
 
   useEffect(() => { void load(); }, []);
 
-  const selectEstimate = async (id: string) => {
-    setSelectedId(id);
-    setDecisions({});
-    try {
-      setEstimate(await estimateApi.getMyEstimate(id));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không tải được chi tiết báo giá");
-    }
-  };
-
-  const submit = async () => {
+  const decide = async (decisionMap: Record<string, "APPROVED" | "REJECTED">) => {
     if (!estimate) return;
     const items = [
-      ...estimate.serviceLines.filter((line) => line.status === "PENDING").map((line) => ({
-        itemType: "SERVICE" as const, itemId: line.id, decision: decisions[line.id],
-      })),
-      ...estimate.partLines.filter((line) => line.status === "PENDING").map((line) => ({
-        itemType: "PART" as const, itemId: line.id, decision: decisions[line.id],
-      })),
+      ...estimate.serviceLines
+        .filter((line) => line.status === "PENDING")
+        .map((line) => ({
+          itemType: "SERVICE" as const, itemId: line.id, decision: decisionMap[line.id],
+        })),
+      // Phụ tùng đi kèm dịch vụ: mặc định đã duyệt, khách không bỏ được.
+      ...estimate.partLines
+        .filter((line) => line.status === "PENDING")
+        .map((line) => ({
+          itemType: "PART" as const, itemId: line.id, decision: "APPROVED" as const,
+        })),
     ];
     if (items.some((item) => !item.decision)) {
-      toast.error("Vui lòng chọn duyệt hoặc từ chối cho tất cả hạng mục");
+      toast.error("Vui lòng chọn duyệt hoặc từ chối cho tất cả dịch vụ");
       return;
     }
     setSaving(true);
@@ -64,12 +59,32 @@ export default function EstimateReviewTab() {
       const payload: EstimateDecisionRequest = { items: items as EstimateDecisionRequest["items"] };
       await estimateApi.decideMy(estimate.id, payload);
       toast.success("Đã gửi quyết định báo giá");
+      setDecisions({});
       setEstimate(null);
-      await load();
+      await load(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Không thể gửi quyết định báo giá");
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** Duyệt tất cả dịch vụ (gửi luôn) còn chờ trong một lần bấm. */
+  const approveAllServices = () => {
+    const next = { ...decisions };
+    estimate?.serviceLines
+      .filter((line) => line.status === "PENDING")
+      .forEach((line) => { next[line.id] = "APPROVED"; });
+    void decide(next);
+  };
+
+  const selectEstimate = async (id: string) => {
+    setSelectedId(id);
+    setDecisions({});
+    try {
+      setEstimate(await estimateApi.getMyEstimate(id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không tải được chi tiết báo giá");
     }
   };
 
@@ -84,7 +99,17 @@ export default function EstimateReviewTab() {
         </button>)}
       </div></Card>
       {estimate && <Card><div className="p-5 space-y-5">
-        <div className="flex justify-between gap-3"><div><h2 className="font-semibold text-lg">Báo giá {estimate.code}</h2><p className="text-xs text-ink-muted">{estimate.type === "INITIAL" ? "Báo giá ban đầu" : "Báo giá bổ sung"}</p></div><Badge tone="warning">Chờ duyệt</Badge></div>
+        <div className="flex justify-between gap-3 items-start"><div><h2 className="font-semibold text-lg">Báo giá {estimate.code}</h2><p className="text-xs text-ink-muted">{estimate.type === "INITIAL" ? "Báo giá ban đầu" : "Báo giá bổ sung"}</p></div><Badge tone="warning">Chờ duyệt</Badge></div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={approveAllServices}
+            disabled={saving}
+            className="px-4 py-2 rounded-lg border border-primary text-primary text-sm font-semibold bg-primary/5 hover:bg-primary/10 disabled:opacity-50"
+          >
+            Duyệt tất cả dịch vụ
+          </button>
+        </div>
         {estimate.note && (
           <section className="rounded-xl border border-primary/20 bg-primary/5 p-4">
             <h3 className="text-sm font-semibold mb-2">Ghi chú từ xưởng · Lý do đề xuất dịch vụ</h3>
@@ -92,17 +117,23 @@ export default function EstimateReviewTab() {
           </section>
         )}
         <div className="space-y-2">
-          {estimate.serviceLines.map((line) => <DecisionRow key={line.id} id={line.id} name={line.snapshotName ?? "Dịch vụ"} detail="Dịch vụ" amount={line.totalPrice} value={decisions[line.id]} onChange={(value) => setDecisions((current) => ({ ...current, [line.id]: value }))} />)}
-          {estimate.partLines.map((line) => <DecisionRow key={line.id} id={line.id} name={line.snapshotName ?? "Phụ tùng"} detail={`Phụ tùng · SL ${line.requestedQuantity}`} amount={line.totalPrice} value={decisions[line.id]} onChange={(value) => setDecisions((current) => ({ ...current, [line.id]: value }))} />)}
+          {estimate.serviceLines.map((line) => <DecisionRow key={line.id} name={line.snapshotName ?? "Dịch vụ"} detail="Dịch vụ" amount={line.totalPrice} value={decisions[line.id]} onChange={(value) => setDecisions((current) => ({ ...current, [line.id]: value }))} />)}
+          {estimate.partLines.map((line) => <div key={line.id} className="border border-ink/8 rounded-xl p-3 flex flex-wrap items-center gap-3 justify-between bg-bgsoft/40">
+            <div>
+              <div className="font-medium">{line.snapshotName ?? "Phụ tùng"}</div>
+              <div className="text-xs text-ink-muted">Phụ tùng · SL {line.requestedQuantity} · {formatFullVND(line.totalPrice)}</div>
+            </div>
+            <Badge tone="accent">Đi kèm dịch vụ</Badge>
+          </div>)}
         </div>
         <div className="flex justify-between border-t border-ink/10 pt-4 font-semibold"><span>Tổng cộng</span><span className="text-primary">{formatFullVND(estimate.totalAmount)}</span></div>
-        <Button onClick={() => void submit()} disabled={saving}>{saving ? "Đang gửi..." : "Gửi quyết định"}</Button>
+        <Button onClick={() => void decide(decisions)} disabled={saving}>{saving ? "Đang gửi..." : "Gửi quyết định"}</Button>
       </div></Card>}
     </div>
   );
 }
 
-function DecisionRow({ id, name, detail, amount, value, onChange }: { id: string; name: string; detail: string; amount: number; value?: "APPROVED" | "REJECTED"; onChange: (value: "APPROVED" | "REJECTED") => void }) {
+function DecisionRow({ name, detail, amount, value, onChange }: { name: string; detail: string; amount: number; value?: "APPROVED" | "REJECTED"; onChange: (value: "APPROVED" | "REJECTED") => void }) {
   // Kiểu segmented control: nút CHƯA chọn vẫn phải nhìn ra là nút bấm được
   // (viền + chữ cùng màu), nút ĐÃ chọn thì đảo thành nền đậm + chữ trắng.
   // Trước đây nút chưa chọn là nền trắng viền xám rất nhạt trên thẻ trắng nên

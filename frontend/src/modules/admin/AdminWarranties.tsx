@@ -103,10 +103,6 @@ export default function AdminWarranties() {
             bảo hành khi phiếu sửa chữa hoàn tất.
           </p>
         </div>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-          <IconRefresh size={14} />
-          Tải lại
-        </Button>
       </header>
 
       <div className="flex gap-2 flex-wrap">

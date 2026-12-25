@@ -5,6 +5,8 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
   hint?: string;
   error?: string;
   leftIcon?: ReactNode;
+  /** Nội dung đặt cuối ô input (ví dụ: nút hiện/ẩn mật khẩu). */
+  rightAdornment?: ReactNode;
 }
 
 export default function Input({
@@ -12,6 +14,7 @@ export default function Input({
   hint,
   error,
   leftIcon,
+  rightAdornment,
   className = "",
   id,
   ...rest
@@ -39,6 +42,9 @@ export default function Input({
           className="flex-1 bg-transparent outline-none text-sm placeholder:text-ink-muted"
           {...rest}
         />
+        {rightAdornment && (
+          <span className="flex items-center shrink-0">{rightAdornment}</span>
+        )}
       </div>
       {error ? (
         <span className="text-xs text-red-500">{error}</span>

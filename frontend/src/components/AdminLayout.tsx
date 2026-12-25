@@ -88,6 +88,8 @@ interface NavItem {
    * `config/adminAccess.ts` - cung chinh la authority ma backend kiem tra.
    */
   authority?: string[];
+  /** Ẩn mục này khỏi các role cụ thể (vd tư vấn viên không quản catalog). */
+  hideForRoles?: string[];
 }
 
 /**
@@ -122,6 +124,7 @@ function isItemVisible(
   item: NavItem,
   can: (authority: string) => boolean,
 ): boolean {
+  if (item.hideForRoles?.some((role) => can(role))) return false;
   if (!item.authority || item.authority.length === 0) return true;
   return item.authority.some((authority) => can(authority));
 }
@@ -139,7 +142,7 @@ function isItemVisible(
 const navGroups: NavGroup[] = [
   {
     items: [
-      { to: "/admin", label: "Dashboard", icon: IconDashboard },
+      { to: "/admin", label: "Dashboard", icon: IconDashboard, hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"] },
     ],
   },
   {
@@ -156,12 +159,14 @@ const navGroups: NavGroup[] = [
             label: "Dịch vụ",
             icon: IconWrench,
             authority: [CATALOG_READ],
+            hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"],
           },
           {
             to: "/admin/categories",
             label: "Nhóm danh mục",
             icon: IconList,
             authority: [CATALOG_READ],
+            hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"],
           },
         ],
       },
@@ -176,6 +181,7 @@ const navGroups: NavGroup[] = [
             label: "Phụ tùng",
             icon: IconPackage,
             authority: [INVENTORY_READ],
+            hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"],
           },
           {
             to: "/admin/suppliers",
@@ -397,6 +403,16 @@ export default function AdminLayout() {
    */
   const [openFolders, setOpenFolders] = useState<string[]>(readOpenFolders);
   const location = useLocation();
+
+  /** Tư vấn viên vào /admin → lịch hẹn; thợ → việc của mình. */
+  useEffect(() => {
+    if (location.pathname !== "/admin") return;
+    if (hasTokenAuthority("ROLE_MECHANIC")) {
+      navigate("/admin/work-orders/mine", { replace: true });
+    } else if (hasTokenAuthority("ROLE_SERVICE_ADVISOR")) {
+      navigate("/admin/bookings", { replace: true });
+    }
+  }, [location.pathname, navigate]);
 
   const toggleFolder = useCallback((id: string) => {
     setOpenFolders((prev) => {

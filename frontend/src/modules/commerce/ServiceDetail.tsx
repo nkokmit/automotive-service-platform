@@ -744,7 +744,29 @@ export default function ServiceDetail() {
                     <IconCheck size={15} className="text-primary shrink-0" />
                     <span className="flex-1 text-ink-light">
                       Đã có trong giỏ ({cartCount} dịch vụ)
+                      {cartItems.find((i) => i.id === service?.id)?.brand && (
+                        <span className="block text-xs text-ink-muted">
+                          Xe: {cartItems.find((i) => i.id === service?.id)?.brand}{" "}
+                          {cartItems.find((i) => i.id === service?.id)?.model}
+                        </span>
+                      )}
                     </span>
+                    {(brandInput.trim() || modelInput.trim()) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!service) return;
+                          addToCart(service, {
+                            brand: brandInput.trim(),
+                            model: modelInput.trim(),
+                          });
+                          t.success("Đã cập nhật thông tin xe trong giỏ");
+                        }}
+                        className="text-primary font-medium hover:underline shrink-0 text-xs"
+                      >
+                        Cập nhật xe
+                      </button>
+                    )}
                     <Link
                       to="/booking"
                       className="text-primary font-medium hover:underline shrink-0"
@@ -758,7 +780,10 @@ export default function ServiceDetail() {
                     variant="outline"
                     onClick={() => {
                       if (!service) return;
-                      addToCart(service);
+                      addToCart(service, {
+                        brand: brandInput.trim(),
+                        model: modelInput.trim(),
+                      });
                       t.success(`Đã thêm "${service.name}" vào giỏ`);
                     }}
                   >
@@ -1035,11 +1060,11 @@ export default function ServiceDetail() {
                 🚗 Biển số: {licensePlate || "(chưa nhập)"}
               </div>
               <div className="text-primary font-bold">
-                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)} (công lao động, chưa gồm phụ tùng)
+                {quote ? formatVND(quote.unitPrice) : formatVND(service.priceFrom)} (giá dịch vụ, chưa gồm phụ tùng)
               </div>
             </div>
             <p className="text-sm text-ink-light text-center mb-6">
-              Giá công lao động tham khảo, chưa gồm phụ tùng, không ràng buộc khi đặt lịch.
+              Giá dịch vụ tham khảo, chưa gồm phụ tùng, không ràng buộc khi đặt lịch.
             </p>
             <div className="space-y-2">
               <Button
