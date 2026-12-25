@@ -74,11 +74,6 @@ const columns: AdminTableColumn<PartResponse>[] = [
     render: (p) => (
       <div className="min-w-0">
         <span className="font-semibold text-sm line-clamp-1 block">{p.name}</span>
-        <div className="text-xs text-ink-muted line-clamp-1">
-          {p.sku}
-          {p.oemCode ? ` · OEM ${p.oemCode}` : ""}
-          {p.brand ? ` · ${p.brand}` : ""}
-        </div>
       </div>
     ),
   },
@@ -137,15 +132,6 @@ const columns: AdminTableColumn<PartResponse>[] = [
     },
   },
   {
-    key: "minStock",
-    label: "Tồn tối thiểu",
-    align: "center",
-    hideOnMobile: true,
-    render: (p) => (
-      <span className="text-xs text-ink-muted">{p.minStockLevel ?? 0}</span>
-    ),
-  },
-  {
     key: "status",
     label: "Trạng thái",
     align: "center",
@@ -159,15 +145,6 @@ const columns: AdminTableColumn<PartResponse>[] = [
 ];
 
 const filters: AdminTableFilter<PartResponse>[] = [
-  // "Sắp hết hàng" KHÔNG khai ở đây - nó được render bằng `serverFilters` vì
-  // backend lọc ở server (`?lowStockOnly=true`). Thêm vào đây sẽ ra 2 chip
-  // trùng nhau.
-  { id: "out", label: "Hết hàng", predicate: isOutOfStock },
-  {
-    id: "reserved",
-    label: "Đang giữ chỗ",
-    predicate: (p) => (p.reservedStock ?? 0) > 0,
-  },
   { id: "inactive", label: "Đã ẩn", predicate: (p) => p.isActive === false },
 ];
 
@@ -192,12 +169,6 @@ export default function AdminParts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  /**
-   * Chỉ xem phụ tùng sắp hết hàng - lọc ở **server** qua `?lowStockOnly=true`
-   * (backend: `onHandStock <= minStockLevel`).
-   */
-  const [lowStockOnly, setLowStockOnly] = useState(false);
-
   const canWrite = hasTokenAuthority("PART_WRITE");
 
   const load = useCallback(async () => {
@@ -208,7 +179,6 @@ export default function AdminParts() {
         inventoryApi.listParts({
           size: 100,
           sortBy: "name",
-          lowStockOnly: lowStockOnly || undefined,
         }),
         inventoryApi.listPartCategories({ size: 100 }),
       ]);
@@ -224,13 +194,11 @@ export default function AdminParts() {
     } finally {
       setLoading(false);
     }
-  }, [lowStockOnly]);
+  }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  const lowStockCount = parts.filter(isLowStock).length;
 
   const form: AdminFormProps<PartResponse> = useMemo(
     () => ({
@@ -243,14 +211,6 @@ export default function AdminParts() {
           type: "text",
           required: true,
           placeholder: "VD: Lốp Michelin 205/55R16",
-        },
-        {
-          key: "sku",
-          label: "Mã SKU",
-          type: "text",
-          required: true,
-          placeholder: "SP-LOP-MICHELIN-205-55R16",
-          hint: "Mã kho duy nhất để tra cứu. Để trống hệ thống sẽ gợi ý từ tên.",
         },
         {
           key: "brand",
@@ -287,11 +247,12 @@ export default function AdminParts() {
           placeholder: "500000",
         },
         {
-          key: "minStockLevel",
-          label: "Tồn kho tối thiểu",
+          key: "costPrice",
+          label: "Giá vốn hiện tại (VNĐ)",
           type: "number",
-          placeholder: "10",
-          hint: "Cảnh báo sắp hết khi tồn khả dụng <= mức này.",
+          readonly: true,
+          modes: ["edit"],
+          hint: "Giá vốn chỉ thay đổi qua đơn nhập hàng",
         },
         {
           key: "isActive",
@@ -302,7 +263,7 @@ export default function AdminParts() {
             { value: "false", label: "Đã ẩn" },
           ],
           modes: ["edit"],
-          hint: "Phụ tùng 'Đã ẩn' sẽ không hiện với khách hàng.",
+          hint: "",
         },
       ],
       onSubmit: async (values, initial) => {
@@ -319,16 +280,13 @@ export default function AdminParts() {
 
         const payload = {
           categoryId,
-          sku: String(values.sku ?? "").trim() || generateSku(name),
+          sku: generateSku(name),
           oemCode: oemCode || null,
           name,
           brand: String(values.brand ?? "").trim() || null,
           unit,
           sellingPrice: Number(values.sellingPrice) || 0,
-          minStockLevel:
-            values.minStockLevel === undefined || values.minStockLevel === ""
-              ? undefined
-              : Number(values.minStockLevel),
+          minStockLevel: 0,
           // Ô trạng thái chỉ có ở chế độ sửa → giữ nguyên giá trị cũ khi thêm.
           isActive:
             values.isActive === undefined
@@ -415,9 +373,7 @@ export default function AdminParts() {
         subtitle={
           loading
             ? "Đang tải danh sách phụ tùng..."
-            : `${parts.length} sản phẩm trong kho${
-                lowStockCount > 0 ? ` · ${lowStockCount} sắp hết hàng` : ""
-              }`
+            : `${parts.length} sản phẩm trong kho`
         }
         icon={<IconPackage size={20} />}
         data={parts}
@@ -425,16 +381,8 @@ export default function AdminParts() {
         columns={columns}
         searchKey="name"
         searchPlaceholder="Tìm phụ tùng theo tên..."
+        hideMoreActions
         filters={filters}
-        serverFilters={[
-          {
-            id: "low-stock",
-            label: "Sắp hết hàng",
-            active: lowStockOnly,
-            onToggle: () => setLowStockOnly((v) => !v),
-            title: "Chỉ hiện phụ tùng sắp hết hàng (lọc ở server)",
-          },
-        ]}
         addLabel="Thêm phụ tùng"
         form={form}
         onRefresh={() => void load()}

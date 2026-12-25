@@ -33,9 +33,14 @@ import { useAuth } from "../../data/authStore";
 import { useBookingCart, clearBookingCart } from "../../data/bookingCart";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import { bookingApi } from "../../api/endpoints/booking";
-import type { AvailabilitySlotResponse } from "../../api/types";
+import { inventoryApi } from "../../api/endpoints/inventory";
+import type {
+  AvailabilitySlotResponse,
+  ServiceQuoteResponse,
+} from "../../api/types";
 import { isUuid } from "../../utils/uuid";
 import { normalizeLicensePlate } from "../../utils/vehicleData";
+import { VEHICLE_BRAND_LIST, VEHICLE_BRAND_MODELS } from "../../utils/damagePricing";
 
 const formatVND = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
@@ -60,11 +65,14 @@ export default function BookingPage() {
   const navigate = useNavigate();
   const t = useToast();
   const { user } = useAuth();
-  const { items, count, totalPrice, totalDurationMin, remove } = useBookingCart();
+  const { items, count, totalDurationMin, remove, updateVehicle } =
+    useBookingCart();
 
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedSlot, setSelectedSlot] = useState<string>("");
   const [licensePlate, setLicensePlate] = useState("");
+  const [brand, setBrand] = useState(() => items.find((i) => i.brand)?.brand ?? "");
+  const [model, setModel] = useState(() => items.find((i) => i.model)?.model ?? "");
   const [customerNote, setCustomerNote] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +83,45 @@ export default function BookingPage() {
 
   const days = useMemo(() => getNextDays(AVAILABILITY_WINDOW_DAYS), []);
   const serviceIds = useMemo(() => items.map((i) => i.id), [items]);
+
+  // Báo giá theo xe cho từng dịch vụ trong giỏ - cùng API dùng ở chi tiết dịch vụ.
+  // Khi khách đổi hãng/dòng xe ở trang này, quote tự cập nhật.
+  const [quotes, setQuotes] = useState<Record<string, ServiceQuoteResponse>>({});
+  const [quotesLoading, setQuotesLoading] = useState(false);
+  useEffect(() => {
+    if (items.length === 0) {
+      setQuotes({});
+      return;
+    }
+    let cancelled = false;
+    setQuotesLoading(true);
+    const vehicle = { brand: brand.trim() || null, model: model.trim() || null };
+    void Promise.all(
+      items.map((item) =>
+        inventoryApi
+          .getServiceQuote(item.id, vehicle)
+          .then((q) => [item.id, q] as const)
+          .catch(() => null),
+      ),
+    ).then((results) => {
+      if (cancelled) return;
+      const next: Record<string, ServiceQuoteResponse> = {};
+      results.forEach((r) => {
+        if (r) next[r[0]] = r[1];
+      });
+      setQuotes(next);
+      setQuotesLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [items, brand, model]);
+
+  // Tổng tiền: dùng giá báo giá theo xe khi có, otherwise giá niêm yết.
+  const totalQuote = items.reduce(
+    (sum, i) => sum + (quotes[i.id]?.unitPrice ?? i.priceFrom),
+    0,
+  );
 
   // Chọn ngày đầu tiên khi có dịch vụ.
   useEffect(() => {
@@ -150,6 +197,8 @@ export default function BookingPage() {
         serviceIds,
         startAt: selectedSlot,
         licensePlate: normalizeLicensePlate(licensePlate),
+        vehicleBrand: brand.trim() || undefined,
+        vehicleModel: model.trim() || undefined,
         customerNote: customerNote.trim() || undefined,
       });
       setShowConfirm(false);
@@ -235,12 +284,22 @@ export default function BookingPage() {
                         {s.name}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        {s.category} · ~{s.durationMin} phút ·{" "}
-                        {s.requiredTechs} kỹ thuật viên
+                        {s.category} · ~{quotes[s.id]?.durationMinutes ?? s.durationMin} phút ·{" "}
+                        {quotes[s.id]?.requiredTechs ?? s.requiredTechs} kỹ thuật viên
                       </div>
+                      {(brand.trim() || model.trim()) && quotes[s.id] && (
+                        <div className="text-[11px] text-primary mt-0.5">
+                          {quotes[s.id].pricingSource === "EXACT"
+                            ? "Đúng dòng xe"
+                            : quotes[s.id].pricingSource === "BRAND"
+                              ? "Theo hãng xe"
+                              : "Giá niêm yết"}
+                          {quotesLoading ? " · đang cập nhật…" : ""}
+                        </div>
+                      )}
                     </div>
                     <div className="text-sm font-semibold text-primary shrink-0">
-                      {formatVND(s.priceFrom)}
+                      {formatVND(quotes[s.id]?.unitPrice ?? s.priceFrom)}
                     </div>
                     <button
                       onClick={() => remove(s.id)}
@@ -255,9 +314,9 @@ export default function BookingPage() {
               </ul>
 
               <div className="flex items-center justify-between pt-3 mt-1 border-t border-ink/8">
-                <span className="text-sm text-ink-muted">Tổng cộng</span>
+                <span className="text-sm text-ink-muted">Ước tính khoảng</span>
                 <span className="text-xl font-bold text-primary">
-                  {formatVND(totalPrice)}
+                  {formatVND(totalQuote)}
                 </span>
               </div>
 
@@ -394,6 +453,50 @@ export default function BookingPage() {
             <div className="p-5">
               <h2 className="font-semibold mb-3">Thông tin xe</h2>
               <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">
+                      Hãng xe (tuỳ chọn)
+                    </label>
+                    <input
+                      type="text"
+                      list="booking-vehicle-brands"
+                      value={brand}
+                      onChange={(e) => {
+                        setBrand(e.target.value);
+                        updateVehicle({ brand: e.target.value.trim() });
+                      }}
+                      placeholder="VD: Toyota"
+                      className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                    />
+                    <datalist id="booking-vehicle-brands">
+                      {VEHICLE_BRAND_LIST.map((b) => (
+                        <option key={b} value={b} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1.5 block">
+                      Dòng xe (tuỳ chọn)
+                    </label>
+                    <input
+                      type="text"
+                      list="booking-vehicle-models"
+                      value={model}
+                      onChange={(e) => {
+                        setModel(e.target.value);
+                        updateVehicle({ model: e.target.value.trim() });
+                      }}
+                      placeholder="VD: Vios"
+                      className="w-full h-11 px-3 rounded-xl border border-ink/15 bg-white text-sm outline-none focus:border-primary"
+                    />
+                    <datalist id="booking-vehicle-models">
+                      {(VEHICLE_BRAND_MODELS[brand.trim()] ?? []).map((m) => (
+                        <option key={m} value={m} />
+                      ))}
+                    </datalist>
+                  </div>
+                </div>
                 <div>
                   <label className="text-sm font-medium mb-1.5 block">
                     Biển số xe <span className="text-red-500">*</span>
@@ -464,15 +567,24 @@ export default function BookingPage() {
                 <div className="flex items-start gap-2">
                   <span className="w-3.5 text-center text-ink-muted shrink-0">🚗</span>
                   <span className="text-ink-light">
-                    {licensePlate || "(chưa nhập biển số)"}
+                    {[brand.trim(), model.trim()].filter(Boolean).join(" ") || "(chưa nhập hãng/dòng xe)"}
+                    {licensePlate ? ` · ${licensePlate}` : ""}
                   </span>
                 </div>
+                {(brand.trim() || model.trim()) && (
+                  <div className="flex items-start gap-2">
+                    <span className="w-3.5 text-center text-ink-muted shrink-0">💰</span>
+                    <span className="text-ink-light">
+                      Báo giá theo xe{quotesLoading ? " (đang cập nhật…)" : ""}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between pt-3 mt-3 border-t border-ink/8">
-                <span className="text-sm text-ink-muted">Tổng cộng</span>
+                <span className="text-sm text-ink-muted">Ước tính khoảng</span>
                 <span className="text-xl font-bold text-primary">
-                  {formatVND(totalPrice)}
+                  {formatVND(totalQuote)}
                 </span>
               </div>
 
@@ -538,7 +650,8 @@ export default function BookingPage() {
                   <li key={s.id} className="text-ink-light flex gap-1.5">
                     <span className="text-primary">•</span>
                     <span>
-                      {i + 1}. {s.name} - ~{s.durationMin} phút
+                      {i + 1}. {s.name} - ~{quotes[s.id]?.durationMinutes ?? s.durationMin} phút ·{" "}
+                      {formatVND(quotes[s.id]?.unitPrice ?? s.priceFrom)}
                     </span>
                   </li>
                 ))}
@@ -555,7 +668,9 @@ export default function BookingPage() {
                   })}
               </div>
               <div className="text-ink-light">🚗 Biển số: {licensePlate}</div>
-              <div className="text-primary font-bold">{formatVND(totalPrice)}</div>
+              <div className="text-primary font-bold">
+                Ước tính khoảng: {formatVND(totalQuote)}
+              </div>
             </div>
             <p className="text-sm text-ink-light text-center mb-6">
               Bạn có thể hủy miễn phí trong vòng 24h trước giờ hẹn.

@@ -35,8 +35,7 @@ const columns: AdminTableColumn<SupplierResponse>[] = [
         <div className="min-w-0">
           <span className="font-semibold text-sm line-clamp-1 block">{s.name}</span>
           <div className="text-xs text-ink-muted line-clamp-1">
-            {s.code}
-            {s.taxCode ? ` · MST ${s.taxCode}` : ""}
+            {s.taxCode && `MST ${s.taxCode}`}
           </div>
         </div>
       </div>
@@ -144,14 +143,6 @@ export default function AdminSuppliers() {
           placeholder: "Công ty TNHH Phụ Tùng XYZ",
         },
         {
-          key: "code",
-          label: "Mã nhà cung cấp",
-          type: "text",
-          required: true,
-          placeholder: "NCC-XYZ",
-          hint: "Mã duy nhất để tra cứu. Để trống hệ thống sẽ gợi ý từ tên.",
-        },
-        {
           key: "taxCode",
           label: "Mã số thuế",
           type: "text",
@@ -196,7 +187,8 @@ export default function AdminSuppliers() {
         const phone = String(values.phone ?? "").trim();
         if (!phone) throw new Error("Vui lòng nhập số điện thoại.");
 
-        const code = String(values.code ?? "").trim() || generateCode(name);
+        // Mã tự sinh khi thêm mới; khi sửa giữ nguyên mã cũ để không đổi định danh.
+        const code = String(initial?.code ?? "").trim() || generateCode(name);
 
         const payload = {
           code,
@@ -284,6 +276,7 @@ export default function AdminSuppliers() {
         onRowsChange={setSuppliers}
         columns={columns}
         searchKey="name"
+        hideMoreActions
         filters={filters}
         addLabel="Thêm nhà cung cấp"
         form={form}

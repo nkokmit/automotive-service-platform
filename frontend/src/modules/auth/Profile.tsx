@@ -6,7 +6,6 @@ import {
   IconCar,
   IconCheckCircle,
   IconClock,
-  IconShield,
   IconStar,
   IconCash,
   IconClose,
@@ -52,7 +51,7 @@ type TabId = "info" | "bookings" | "history" | "reviews" | "invoices" | "estimat
 const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "info", label: "Thông tin", icon: <IconUser size={18} /> },
   { id: "bookings", label: "Lịch hẹn", icon: <IconCalendar size={18} /> },
-  { id: "history", label: "Bảo dưỡng", icon: <IconWrench size={18} /> },
+  { id: "history", label: "Lịch sử sửa chữa", icon: <IconWrench size={18} /> },
   { id: "reviews", label: "Đánh giá", icon: <IconStar size={18} /> },
   { id: "invoices", label: "Hóa đơn", icon: <IconCash size={18} /> },
   { id: "estimates", label: "Báo giá", icon: <IconCheckCircle size={18} /> },
@@ -311,7 +310,7 @@ function InfoTab() {
   return (
     <div className="grid lg:grid-cols-3 gap-6">
       {/* Cột trái: hồ sơ thống nhất + banner liên kết */}
-      <div className="lg:col-span-2 space-y-6">
+      <div className="lg:col-span-3 space-y-6">
         {/* Banner unlinked - backend trả 403 (CustomerProfileUnresolvedException) */}
         {customerStatus === "unlinked" && (
           <Card>
@@ -379,51 +378,8 @@ function InfoTab() {
         </div>
       </div>
 
-      {/* Cột phải: bảo mật + trạng thái hồ sơ khách hàng */}
-      <div className="space-y-4">
-        <Card>
-          <div className="p-5">
-            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-              <IconShield size={16} className="text-primary" />
-              Bảo mật
-            </h3>
-            <ul className="space-y-2 text-sm">
-              <li className="flex items-center justify-between">
-                <span>Mật khẩu</span>
-                <button className="text-xs text-primary hover:underline font-medium">
-                  Đổi
-                </button>
-              </li>
-              <li className="flex items-center justify-between">
-                <span>Xác thực 2 yếu tố</span>
-                <Badge tone="warning">Tắt</Badge>
-              </li>
-              <li className="flex items-center justify-between">
-                <span>Phiên đang đăng nhập</span>
-                <span className="text-xs text-ink-muted">1 thiết bị</span>
-              </li>
-            </ul>
-          </div>
-        </Card>
-
-        {/* Trạng thái hồ sơ - phụ trợ bên sidebar để dễ theo dõi */}
-        <Card>
-          <div className="p-5">
-            <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-              <IconUser size={16} className="text-primary" />
-              Hồ sơ khách hàng
-            </h3>
-            <CustomerStatusBadge status={customerStatus} />
-            <p className="text-xs text-ink-muted mt-2">
-              {customerStatus === "linked"
-                ? `Mã hồ sơ: ${customer?.id?.slice(0, 8) ?? ""}…`
-                : customerStatus === "unlinked"
-                  ? `Liên hệ ${GARAGE.name} để kích hoạt hồ sơ.`
-                  : "Đang đồng bộ…"}
-            </p>
-          </div>
-        </Card>
-      </div>
+      {/* Bỏ sidebar "Bảo mật" (xác thực 2 yếu tố) và "Hồ sơ khách hàng"
+          theo yêu cầu: khách chỉ cần form thông tin + các tab chức năng. */}
     </div>
   );
 }
@@ -456,32 +412,6 @@ function Field({
         {present ? value : placeholder}
       </dd>
     </div>
-  );
-}
-
-function CustomerStatusBadge({
-  status,
-}: {
-  status: "unknown" | "linked" | "unlinked";
-}) {
-  if (status === "linked") {
-    return (
-      <Badge tone="accent">
-        <IconCheckCircle size={11} /> Đã liên kết
-      </Badge>
-    );
-  }
-  if (status === "unlinked") {
-    return (
-      <Badge tone="warning">
-        <IconWarning size={11} /> Chưa liên kết
-      </Badge>
-    );
-  }
-  return (
-    <Badge tone="default">
-      <IconRefresh size={11} className="animate-spin" /> Đang đồng bộ
-    </Badge>
   );
 }
 
@@ -896,6 +826,7 @@ function ServiceHistoryTab() {
   const [items, setItems] = useState<ServiceHistoryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ServiceHistoryResponse | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -950,9 +881,9 @@ function ServiceHistoryTab() {
           <div className="mx-auto w-16 h-16 rounded-2xl bg-bgsoft flex items-center justify-center mb-4">
             <IconWrench size={32} className="text-ink-muted" />
           </div>
-          <p className="font-semibold text-lg mb-1">Chưa có lịch sử bảo dưỡng</p>
+          <p className="font-semibold text-lg mb-1">Chưa có lịch sử sửa chữa</p>
           <p className="text-sm text-ink-light mb-5 max-w-sm mx-auto">
-            Sau khi bạn mang xe đến {GARAGE.name}, lịch sử bảo dưỡng sẽ xuất
+            Sau khi bạn mang xe đến {GARAGE.name}, lịch sử sửa chữa sẽ xuất
             hiện tại đây.
           </p>
         </div>
@@ -969,7 +900,11 @@ function ServiceHistoryTab() {
         };
         return (
           <Card key={h.id}>
-            <div className="p-4 md:p-5">
+            <button
+              type="button"
+              onClick={() => setSelected(h)}
+              className="w-full p-4 md:p-5 text-left hover:bg-bgsoft/50 transition-colors"
+            >
               <div className="flex items-start justify-between gap-3 flex-wrap mb-2">
                 <div className="min-w-0">
                   <h3 className="font-semibold text-ink">{h.summary}</h3>
@@ -1010,10 +945,141 @@ function ServiceHistoryTab() {
               {h.description && (
                 <p className="text-sm text-ink-light">{h.description}</p>
               )}
-            </div>
+              <p className="text-xs text-primary mt-2 font-medium">
+                Nhấn để xem chi tiết dịch vụ →
+              </p>
+            </button>
           </Card>
         );
       })}
+
+      {/* Chi tiết một lần sửa chữa - dùng dữ liệu từ API /service-history/me,
+          không gọi API work-order (API đó chỉ dành cho nhân viên). */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-ink/8 pb-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-bold text-lg">{selected.summary}</h3>
+                  <Badge tone={(RECORD_TYPE_META[selected.recordType] ?? { tone: "default" as const }).tone}>
+                    {(RECORD_TYPE_META[selected.recordType] ?? { label: selected.recordType }).label}
+                  </Badge>
+                </div>
+                <p className="text-xs text-ink-muted mt-1">
+                  Ngày sửa chữa:{" "}
+                  <strong className="text-ink">
+                    {new Date(selected.serviceDate).toLocaleString("vi-VN")}
+                  </strong>
+                  {selected.garageName && <> · Garage: {selected.garageName}</>}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelected(null)}
+                className="p-1.5 rounded-lg hover:bg-bgsoft shrink-0"
+                aria-label="Đóng"
+              >
+                <IconClose size={18} />
+              </button>
+            </div>
+
+            {selected.description && (
+              <div className="rounded-xl border border-ink/10 bg-bgsoft/40 p-4">
+                <div className="text-xs font-semibold text-ink-muted mb-1.5">
+                  Mô tả chi tiết dịch vụ
+                </div>
+                <p className="text-sm text-ink whitespace-pre-wrap">
+                  {selected.description}
+                </p>
+              </div>
+            )}
+
+            <section>
+              <h4 className="text-sm font-bold mb-2.5 flex items-center gap-1.5">
+                <IconCar size={15} className="text-primary" /> Phương tiện
+              </h4>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <HistoryInfoBox label="Biển số">
+                  {selected.licensePlate ? (
+                    <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-lg text-xs">
+                      {selected.licensePlate}
+                    </span>
+                  ) : (
+                    <span className="text-ink-muted">-</span>
+                  )}
+                </HistoryInfoBox>
+                <HistoryInfoBox label="Hãng & dòng xe">
+                  {[selected.vehicleMake, selected.vehicleModel]
+                    .filter(Boolean)
+                    .join(" ") || <span className="text-ink-muted">-</span>}
+                </HistoryInfoBox>
+                <HistoryInfoBox label="Số km lúc sửa chữa">
+                  {selected.odometerKm != null ? (
+                    <span className="font-semibold text-ink">
+                      {selected.odometerKm.toLocaleString("vi-VN")} km
+                    </span>
+                  ) : (
+                    <span className="text-ink-muted">-</span>
+                  )}
+                </HistoryInfoBox>
+                <HistoryInfoBox label="Người mang xe">
+                  {selected.customerName || (
+                    <span className="text-ink-muted">-</span>
+                  )}
+                </HistoryInfoBox>
+              </div>
+            </section>
+
+            <section>
+              <h4 className="text-sm font-bold mb-2.5 flex items-center gap-1.5">
+                <IconClock size={15} className="text-primary" /> Thông tin hệ thống
+              </h4>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <HistoryInfoBox label="Ngày ghi nhận">
+                  {new Date(selected.createdAt).toLocaleString("vi-VN")}
+                </HistoryInfoBox>
+                <HistoryInfoBox label="Loại bản ghi">
+                  {(RECORD_TYPE_META[selected.recordType] ?? { label: selected.recordType }).label}
+                </HistoryInfoBox>
+              </div>
+            </section>
+
+            {selected.workOrderId && (
+              <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-xs text-ink-light">
+                <span className="font-semibold text-ink">Mã phiếu sửa chữa hệ thống: </span>
+                <span className="font-mono">{selected.workOrderId}</span>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2 border-t border-ink/8">
+              <Button variant="outline" onClick={() => setSelected(null)}>
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HistoryInfoBox({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-ink/10 px-3.5 py-2.5">
+      <div className="text-xs text-ink-muted mb-1">{label}</div>
+      <div>{children}</div>
     </div>
   );
 }
@@ -1224,7 +1290,7 @@ function InvoicesTab() {
 
                 <div className="border-t border-ink/8 pt-3 space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-ink-light">Phí công</span>
+                    <span className="text-ink-light">Dịch vụ</span>
                     <span className="text-ink">{formatFullVND(detail.subtotalLabor)}</span>
                   </div>
                   <div className="flex justify-between">

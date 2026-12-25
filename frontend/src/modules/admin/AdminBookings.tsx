@@ -362,15 +362,6 @@ export default function AdminBookings() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-            Làm mới
-          </Button>
           {/* Chỉ hiện khi có `BOOKING_CREATE` - backend chặn 403 nếu không. */}
           {canCreateBooking && (
             <Button size="sm" onClick={() => setCreating(true)}>

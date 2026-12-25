@@ -140,10 +140,6 @@ export default function AdminNotificationTemplates() {
               : `${items.length} template trong hệ thống`}
           </p>
         </div>
-        <Button variant="outline" onClick={() => void load()}>
-          <IconRefresh size={16} />
-          Làm mới
-        </Button>
       </div>
 
       <Card hover={false}>

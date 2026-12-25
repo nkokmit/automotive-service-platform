@@ -156,6 +156,13 @@ export interface AdminTableProps<T extends { id: string }> {
    *   thêm vào bảng (dành cho nhân bản qua API).
    */
   onDuplicate?: (row: T) => void | T | Promise<void | T>;
+  /**
+   * Ẩn nút "..." (More actions) trong cột Hành động.
+   *
+   * <p>Dùng cho bảng đã có đủ nút Xem/Sửa/Xoá riêng và thấy menu thừa.
+   * Mặc định `false` - các bảng khác vẫn giữ menu Nhân bản.
+   */
+  hideMoreActions?: boolean;
   /** Empty state message */
   emptyMessage?: string;
   /**
@@ -209,6 +216,7 @@ export function AdminTable<T extends { id: string }>({
   onDelete,
   onView,
   onDuplicate,
+  hideMoreActions = false,
   toggleActive,
   emptyMessage = "Không có dữ liệu phù hợp.",
   readOnly = false,
@@ -466,12 +474,6 @@ export function AdminTable<T extends { id: string }>({
           )}
         </div>
         <div className="flex items-center gap-2">
-          {onRefresh && (
-            <Button variant="outline" size="sm" onClick={onRefresh}>
-              <IconRefresh size={14} className={refreshing ? "animate-spin" : ""} />
-              Làm mới
-            </Button>
-          )}
           {!readOnly && (
             <Button onClick={handleAddClick}>
               <IconPlus size={16} />
@@ -591,6 +593,7 @@ export function AdminTable<T extends { id: string }>({
                     {!readOnly && (
                       <td className="px-4 py-3 text-right">
                         <RowActions
+                          hideMoreActions={hideMoreActions}
                           onView={onView ? () => onView(row) : undefined}
                           onEdit={() => handleEditClick(row)}
                           onDelete={() => handleDeleteClick(row)}
@@ -747,12 +750,14 @@ function RowActions({
   onEdit,
   onDelete,
   onDuplicate,
+  hideMoreActions = false,
   toggleActive,
 }: {
   onView?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onDuplicate?: () => void;
+  hideMoreActions?: boolean;
   toggleActive?: {
     active: boolean;
     onToggle: () => void;
@@ -830,7 +835,8 @@ function RowActions({
         </button>
       )}
 
-      {/* More actions dropdown */}
+      {/* More actions dropdown - ẩn được ở bảng đã có đủ nút riêng */}
+      {!hideMoreActions && (
       <div ref={menuRef} className="relative">
         <button
           onClick={() => setOpen((v) => !v)}
@@ -911,6 +917,7 @@ function RowActions({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -984,7 +991,7 @@ export interface AdminFormProps<T> {
   ) => void | T | Promise<void | T>;
 }
 
-function FormModal({
+export function FormModal({
   mode,
   initial,
   initialValues,
@@ -1045,7 +1052,7 @@ function FormModal({
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto shadow-2xl"
       >
         <div className="flex items-center justify-between p-5 border-b border-ink/8 sticky top-0 bg-white">
           <h3 className="font-bold text-base">
@@ -1060,13 +1067,13 @@ function FormModal({
             <IconClose size={18} />
           </button>
         </div>
-        <div className="p-5 space-y-3">
+        <div className="p-5 md:p-6 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
           {visibleFields.map((f) => {
             const derived = f.derive ? f.derive(values, mode) : undefined;
             const displayValue =
               f.readonly && derived !== undefined ? derived : String(values[f.key] ?? "");
             return (
-              <div key={f.key}>
+              <div key={f.key} className={f.type === "textarea" ? "md:col-span-2" : ""}>
                 <label className="text-sm font-medium text-ink mb-1.5 block">
                   {f.label}
                   {f.required && <span className="text-red-500"> *</span>}

@@ -22,10 +22,10 @@ import { hasTokenAuthority } from "../../api/session";
 import type { CategoryResponse } from "../../api/types";
 import { mapService } from "../../data/catalog";
 import type { CatalogService } from "../../data/catalog";
-import { GARAGE } from "../../config/garage";
 import {
   formatCompactVND as compactVND,
 } from "../../utils/format";
+import { fetchAllPages } from "../../utils/pagination";
 import ServiceCategoryManager, {
   useServiceCountByCategoryId,
   useHiddenServiceCountByCategoryId,
@@ -56,9 +56,6 @@ const columns: AdminTableColumn<CatalogService>[] = [
           >
             {s.name}
           </Link>
-          <div className="text-xs text-ink-muted line-clamp-1">
-            {s.code} · {GARAGE.name}
-          </div>
         </div>
       </div>
     ),
@@ -198,8 +195,12 @@ export default function AdminServices() {
     setError(null);
     try {
       const [svcRes, catRes] = await Promise.all([
-        inventoryApi.listServices({ size: 100, sortBy: "name" }),
-        inventoryApi.listServiceCategories({ size: 100 }),
+        fetchAllPages((page) =>
+          inventoryApi.listServices({ page, size: 100, sortBy: "name" }),
+        ),
+        fetchAllPages((page) =>
+          inventoryApi.listServiceCategories({ page, size: 100 }),
+        ),
       ]);
       setServices((svcRes.items ?? []).map(mapService));
       setCategories(catRes.items ?? []);
@@ -224,7 +225,9 @@ export default function AdminServices() {
    */
   const loadCategories = useCallback(async () => {
     try {
-      const catRes = await inventoryApi.listServiceCategories({ size: 100 });
+      const catRes = await fetchAllPages((page) =>
+        inventoryApi.listServiceCategories({ page, size: 100 }),
+      );
       setCategories(catRes.items ?? []);
     } catch (err) {
       setError(
@@ -316,7 +319,7 @@ export default function AdminServices() {
         },
         {
           key: "priceFrom",
-          label: "Giá công mặc định (VNĐ)",
+          label: "Giá dịch vụ mặc định (VNĐ)",
           type: "number",
           required: true,
           placeholder: "200000",
@@ -326,7 +329,7 @@ export default function AdminServices() {
           label: "Bảo hành (tháng)",
           type: "number",
           placeholder: "0",
-          hint: "0 = không bảo hành. Hạn này được chụp lại khi thêm dịch vụ vào phiếu sửa chữa để cấp phiếu bảo hành.",
+          hint: "0 = không bảo hành.",
         },
         {
           key: "description",
@@ -344,7 +347,7 @@ export default function AdminServices() {
             { value: "false", label: "Đã ẩn" },
           ],
           modes: ["edit"],
-          hint: "Dịch vụ 'Đã ẩn' sẽ không hiện với khách hàng.",
+          hint: "",
         },
       ],
       onSubmit: async (values, initial) => {
@@ -487,6 +490,7 @@ export default function AdminServices() {
         data={sortedServices}
         onRowsChange={setServices}
         columns={columns}
+        hideMoreActions
         searchKey="name"
         filters={filters}
         addLabel="Thêm dịch vụ"

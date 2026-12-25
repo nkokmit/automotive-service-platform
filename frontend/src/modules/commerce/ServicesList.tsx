@@ -45,7 +45,6 @@ export default function ServicesList() {
 
   const [filters, setFilters] = useState({
     category: "Tất cả" as string,
-    maxPrice: 15000000,
   });
   const [sort, setSort] = useState<SortId>("popular");
   const [query, setQuery] = useState("");
@@ -62,7 +61,6 @@ export default function ServicesList() {
     let result = services.filter((s) => {
       if (filters.category !== "Tất cả" && s.category !== filters.category)
         return false;
-      if (s.priceFrom > filters.maxPrice) return false;
       if (
         query &&
         !`${s.name} ${displayDescription(s)} ${s.category}`
@@ -96,7 +94,7 @@ export default function ServicesList() {
     filtered,
     {
       pageSize: 8,
-      resetKey: `${filters.category}|${filters.maxPrice}|${sort}|${query}`,
+      resetKey: `${filters.category}|${sort}|${query}`,
     },
   );
 
@@ -161,9 +159,30 @@ export default function ServicesList() {
         </div>
       </div>
 
+      {/* Mobile/tablet: thanh loại dịch vụ dính khi cuộn (sidebar chỉ sticky
+          từ lg). Dùng chung state `filters` với sidebar. */}
+      <div className="lg:hidden sticky top-16 z-30 -mx-4 px-4 py-2 mb-4 bg-white/95 backdrop-blur border-b border-ink/8">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {categories.map((c) => (
+            <button
+              key={c}
+              onClick={() => setFilters({ ...filters, category: c })}
+              className={[
+                "shrink-0 px-3 py-1.5 rounded-full border text-xs transition-colors",
+                filters.category === c
+                  ? "bg-primary text-white border-primary"
+                  : "border-ink/15 text-ink-light",
+              ].join(" ")}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid lg:grid-cols-[280px_1fr] gap-6">
-        {/* Filter sidebar */}
-        <aside className="space-y-6">
+        {/* Filter sidebar - dính khi cuộn danh sách dịch vụ (desktop) */}
+        <aside className="lg:sticky lg:top-20 lg:self-start space-y-6">
           <FilterSection title="Loại dịch vụ">
             {categories.map((c) => (
               <button
@@ -186,35 +205,11 @@ export default function ServicesList() {
             ))}
           </FilterSection>
 
-          <FilterSection title="Khoảng giá">
-            <div className="text-sm font-medium text-primary mb-2">
-              {formatVND(filters.maxPrice)}
-            </div>
-            <input
-              type="range"
-              min={500000}
-              max={15000000}
-              step={500000}
-              value={filters.maxPrice}
-              onChange={(e) =>
-                setFilters({ ...filters, maxPrice: Number(e.target.value) })
-              }
-              className="w-full accent-primary"
-            />
-            <div className="flex justify-between text-xs text-ink-muted mt-1">
-              <span>500K</span>
-              <span>15 triệu</span>
-            </div>
-          </FilterSection>
-
           <Button
             variant="outline"
             fullWidth
             onClick={() =>
-              setFilters({
-                category: "Tất cả",
-                maxPrice: 15000000,
-              })
+              setFilters({ category: "Tất cả" })
             }
           >
             Xoá bộ lọc
@@ -343,7 +338,7 @@ function ServiceCard({ service }: { service: CatalogService }) {
 
           <div className="mt-auto flex items-end justify-between gap-3 pt-3 border-t border-ink/8">
             <div>
-              <div className="text-xs text-ink-muted">Giá công mặc định</div>
+              <div className="text-xs text-ink-muted">Giá dịch vụ mặc định</div>
               <div className="text-lg font-bold text-primary">
                 {formatVND(service.priceFrom)}
               </div>

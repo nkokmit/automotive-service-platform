@@ -56,11 +56,36 @@ export default function AdminBilling() {
   const [voidOpen, setVoidOpen] = useState(false);
   const [refundTarget, setRefundTarget] = useState<PaymentResponse | null>(null);
 
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const urlQuery = params.get("q") ?? "";
+  const invoiceParam = params.get("invoice") ?? "";
   useEffect(() => {
     if (urlQuery) setSearch(urlQuery);
   }, [urlQuery]);
+
+  /** Mở thẳng phiếu hóa đơn khi được điều hướng từ chi tiết phiếu sửa chữa. */
+  useEffect(() => {
+    if (!invoiceParam) return;
+    let alive = true;
+    setDetailLoading(true);
+    void billingApi.getInvoice(invoiceParam).then((inv) => {
+      if (!alive) return;
+      setSelected(inv);
+      setDetail(inv);
+      const next = new URLSearchParams(params);
+      next.delete("invoice");
+      setParams(next, { replace: true });
+    }).catch((err) => {
+      if (alive) {
+        t.error(err instanceof Error ? err.message : "Không mở được phiếu hóa đơn");
+      }
+    }).finally(() => {
+      if (alive) setDetailLoading(false);
+    });
+    return () => { alive = false; };
+    // Chỉ chạy khi có invoice id trên URL; params/setParams ở đây là cố định.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invoiceParam]);
 
   const canWrite = hasTokenAuthority("INVOICE_WRITE");
   const canPay = hasTokenAuthority("PAYMENT_WRITE");
@@ -193,7 +218,6 @@ export default function AdminBilling() {
           onPayment={() => setPaymentOpen(true)}
           onVoid={() => setVoidOpen(true)}
           onRefund={(p) => setRefundTarget(p)}
-          onRefresh={() => void refreshDetail()}
         />
       )}
 

@@ -28,6 +28,12 @@ public enum ErrorCode {
 
     // Authentication & Authorization (14xx)
     UNAUTHENTICATED(1401, "Chưa đăng nhập hoặc token không hợp lệ"),
+    /**
+     * Sai tài khoản hoặc mật khẩu khi đăng nhập.
+     * Dùng chung mã 1401 với UNAUTHENTICATED để giữ contract (HTTP 401),
+     * nhưng message riêng để client hiển thị đúng ngữ cảnh đăng nhập.
+     */
+    INVALID_LOGIN_CREDENTIALS(1401, "Sai tài khoản hoặc mật khẩu"),
     UNAUTHORIZED(1403, "Bạn không có quyền");
 
     private final int code;

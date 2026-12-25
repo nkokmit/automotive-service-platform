@@ -52,6 +52,8 @@ class PartsReservationResultHandlerTest {
     private WorkOrderStatusHistoryRepository statusHistoryRepository;
     @Mock
     private PartsReleaseRequestPublisher releaseRequestPublisher;
+    @Mock
+    private WorkOrderPartTransaction workOrderPartTransaction;
 
     private PartsReservationResultHandler handler;
     private Estimate estimate;
@@ -62,7 +64,7 @@ class PartsReservationResultHandlerTest {
     void setUp() {
         handler = new PartsReservationResultHandler(
                 estimateRepository, partLineRepository, workOrderRepository, statusHistoryRepository,
-                releaseRequestPublisher);
+                releaseRequestPublisher, workOrderPartTransaction);
         workOrder = WorkOrder.builder().id(workOrderId).status(WorkOrderStatus.PENDING_APPROVAL).build();
         estimate = Estimate.builder()
                 .id(estimateId)
@@ -95,6 +97,7 @@ class PartsReservationResultHandlerTest {
         verify(partLineRepository).save(partLine);
         verify(workOrderRepository).saveAndFlush(workOrder);
         verify(statusHistoryRepository).save(any());
+        verify(workOrderPartTransaction).issue(workOrderId, partLineId, 2, actorId);
     }
 
     @Test
@@ -123,6 +126,7 @@ class PartsReservationResultHandlerTest {
         verify(partLineRepository, never()).save(any());
         verify(workOrderRepository, never()).saveAndFlush(any());
         verify(statusHistoryRepository, never()).save(any());
+        verify(workOrderPartTransaction, never()).issue(any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(actorId));
     }
 
     @Test

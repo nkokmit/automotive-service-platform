@@ -17,6 +17,8 @@
  *  - PATCH  /api/estimates/{id}/decision              → ghi nhận quyết định
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import {
   IconClose,
   IconRefresh,
@@ -38,7 +40,6 @@ import { useToast } from "../../components/Toast";
 import {
   estimateApi,
   workOrderApi,
-  workOrderPartApi,
   workOrderServiceLineApi,
 } from "../../api/endpoints/workOrder";
 import { inventoryApi } from "../../api/endpoints/inventory";
@@ -138,26 +139,6 @@ const BOM_SOURCE_LABEL: Record<string, string> = {
   DEFAULT: "định mức mặc định",
 };
 
-/**
- * Giới hạn số lượng xuất/trả theo đúng công thức của backend.
- *
- * Backend (`WorkOrderPartTransaction.remainingReserved`) tính:
- *   remaining = reserved - issued - released
- * và trả lỗi 400 nếu `quantity` vượt quá `remaining`. Frontend phải clamp
- * theo đúng công thức này, nếu không người dùng sẽ thấy lỗi khó hiểu.
- */
-function clampQty(
-  line: WorkOrderPartLineResponse,
-  requested: number | undefined,
-): number {
-  const remaining = Math.max(
-    0,
-    line.reservedQuantity - line.issuedQuantity - line.releasedQuantity,
-  );
-  const qty = Math.max(1, Math.floor(requested ?? 1));
-  return Math.min(qty, Math.max(1, remaining));
-}
-
 const PART_STATUS_LABEL: Record<WorkOrderPartStatus, string> = {
   PENDING: "Chờ duyệt",  APPROVED: "Đã duyệt",
   REJECTED: "Bị từ chối",
@@ -224,16 +205,52 @@ export default function AdminWorkOrderDetail({
     [],
   );
 
+  /** Tên nhân viên theo id - để hiển thị tên thay vì uuid rút gọn. */
+  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [detail, list] = await Promise.all([
+      const [detail, list, staffList] = await Promise.all([
         workOrderApi.getWorkOrder(workOrderId),
         estimateApi.listByWorkOrder(workOrderId).catch(() => []),
+        staffApi.listStaff({ size: 200 }).catch(() => ({ items: [] })),
       ]);
       setOrder(detail);
       setEstimates(list);
+      const names: Record<string, string> = {};
+      for (const s of staffList.items ?? []) {
+        names[s.id] = s.fullName || s.employeeCode || s.id;
+      }
+      // Thợ đã gán có thể không nằm trong 200 nhân viên đầu (hoặc đã nghỉ)
+      // → lấy tên trực tiếp theo id để không hiện fallback "kỹ thuật viên".
+      const assignedIds = new Set<string>();
+      await Promise.all(detail.estimates.map(async (summary) => {
+        try {
+          const full = await estimateApi.getEstimate(summary.id);
+          for (const line of full.serviceLines ?? []) {
+            // Lấy cả thợ phụ trong assignedTechIds, không chỉ thợ chính.
+            const ids = line.assignedTechIds?.length
+              ? line.assignedTechIds
+              : line.assignedTechId ? [line.assignedTechId] : [];
+            for (const id of ids) {
+              if (id && !names[id]) assignedIds.add(id);
+            }
+          }
+        } catch {
+          // Bỏ qua báo giá không đọc được - fallback id rút gọn ở dưới.
+        }
+      }));
+      await Promise.all([...assignedIds].map(async (id) => {
+        try {
+          const s = await staffApi.getStaffById(id);
+          names[id] = s.fullName || s.employeeCode || id;
+        } catch {
+          // Giữ id rút gọn ở dưới nếu API không trả được hồ sơ.
+        }
+      }));
+      setStaffNames(names);
       return detail;
     } catch (err) {
       setOrder(null);
@@ -415,6 +432,25 @@ export default function AdminWorkOrderDetail({
     },
     [t, load, loadEstimate, activeEstimateId, onChanged],
   );
+
+  const navigate = useNavigate();
+
+  /** Mở phiếu hóa đơn của phiếu sửa chữa (API idempotent: đã có thì trả lại). */
+  const openInvoice = useCallback(async () => {
+    if (!order) return;
+    setBusy(true);
+    try {
+      const invoice = await billingApi.createFromWorkOrder(order.id);
+      onClose();
+      navigate(`/admin/invoices?invoice=${invoice.id}`);
+    } catch (err) {
+      t.error(
+        err instanceof Error ? err.message : "Không mở được phiếu hóa đơn",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [order, navigate, onClose, t]);
 
   if (loading) {
     return (
@@ -756,20 +792,9 @@ export default function AdminWorkOrderDetail({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    "Tạo hóa đơn từ phiếu sửa chữa này? Hóa đơn sẽ gom các dịch vụ đã hoàn thành và phụ tùng đã cấp.",
-                  )
-                )
-                  return;
-                void runAction(
-                  () => billingApi.createFromWorkOrder(order.id),
-                  "Đã tạo hóa đơn từ phiếu sửa chữa",
-                );
-              }}
+              onClick={() => void openInvoice()}
             >
-              <IconCash size={14} /> Tạo hóa đơn
+              <IconCash size={14} /> Phiếu hoá đơn
             </Button>
           )}
         </div>
@@ -880,6 +905,7 @@ export default function AdminWorkOrderDetail({
               }))}
               workOrder={order}
               polling={polling}
+              staffNames={staffNames}
               onChanged={async () => {
                 await load();
                 await loadEstimate(activeEstimateId);
@@ -949,6 +975,7 @@ function EstimatePanel({
   onNoteChange,
   workOrder,
   polling,
+  staffNames,
   onChanged,
   onDecided,
 }: {
@@ -958,6 +985,7 @@ function EstimatePanel({
   onNoteChange: (value: string) => void;
   workOrder: WorkOrderResponse;
   polling?: boolean;
+  staffNames: Record<string, string>;
   onChanged: () => Promise<void>;
   onDecided?: () => Promise<void> | void;
 }) {
@@ -1192,12 +1220,16 @@ function EstimatePanel({
                   </div>
                   <div className="text-[11px] text-ink-muted">
                     {line.durationMinutes ?? 0} phút ·{" "}
-                    {line.requiredTechs ?? 1} kỹ thuật viên
-                    {line.assignedTechId && (
-                      <span className="ml-1 font-mono">
-                        · đã gán {line.assignedTechId.slice(0, 8)}…
-                      </span>
-                    )}
+                    {(() => {
+                      const ids = line.assignedTechIds?.length
+                        ? line.assignedTechIds
+                        : line.assignedTechId ? [line.assignedTechId] : [];
+                      return ids.length > 0
+                        ? <span className="font-medium text-primary">
+                            Kỹ thuật viên: {ids.map((id) => staffNames[id] ?? id.slice(0, 8)).join(", ")}
+                          </span>
+                        : `${line.requiredTechs ?? 1} kỹ thuật viên · chưa gán`;
+                    })()}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1299,9 +1331,8 @@ function EstimatePanel({
                     {line.snapshotName ?? "-"}
                   </div>
                   <div className="text-[11px] text-ink-muted font-mono">
-                    {line.snapshotSku ?? "-"} · yêu cầu {line.requestedQuantity}{" "}
-                    {line.snapshotUnit ?? ""} · giữ {line.reservedQuantity} · xuất{" "}
-                    {line.issuedQuantity}
+                    {line.snapshotSku ?? "-"} · SL {line.requestedQuantity}{" "}
+                    {line.snapshotUnit ?? ""}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1456,6 +1487,9 @@ function AddServiceToEstimate({
   //
   // Lưu xong phải gọi lại quote vì giá + thời lượng + BOM đều đổi theo tầng
   // giá mới, và form "Thêm vào báo giá" phải hiển thị đúng số vừa lưu.
+  /** Box cấu hình giá catalog chỉ mở khi người dùng bấm link gợi ý. */
+  const [showPricingBox, setShowPricingBox] = useState(false);
+  const [showCustomPrice, setShowCustomPrice] = useState(false);
   const [pricings, setPricings] = useState<ServiceVehiclePricingResponse[]>([]);
   const [pricingScope, setPricingScope] = useState<
     "EXACT" | "BRAND" | "BASE"
@@ -1534,6 +1568,7 @@ function AddServiceToEstimate({
     pricingReqId.current++;
     setSelected(null); setQuote(null); setQuoteError(null); setQuoteLoading(false);
     setCustomPrice("");
+    setShowPricingBox(false); setShowCustomPrice(false);
     setPricings([]);
     setPricingPrice("");
     setPricingDuration("");
@@ -1803,10 +1838,12 @@ function AddServiceToEstimate({
           </div>
         </div>
       )}
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-3 items-start">
+      <div>
       <div className="flex items-center justify-between mb-2">
         <input
           type="text"
-          placeholder="Tìm dịch vụ theo tên..."
+          placeholder="Tìm dịch vụ theo tên hoặc mã..."
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           className="flex-1 h-9 px-3 rounded-lg border border-ink/15 bg-white text-sm outline-none focus:border-primary"
@@ -1819,7 +1856,7 @@ function AddServiceToEstimate({
           <IconClose size={16} />
         </button>
       </div>
-      <div className="max-h-48 overflow-y-auto space-y-1">
+      <div className="max-h-96 overflow-y-auto space-y-1">
         {services.length === 0 && (
           <p className="text-xs text-ink-muted">Không tìm thấy dịch vụ.</p>
         )}
@@ -1845,7 +1882,14 @@ function AddServiceToEstimate({
           </button>
         ))}
       </div>
+      </div>
 
+      <div>
+      {!selected && (
+        <div className="h-full min-h-24 rounded-lg border border-dashed border-ink/15 flex items-center justify-center px-4 text-center text-xs text-ink-muted">
+          Chọn một dịch vụ bên trái để xem giá, định mức phụ tùng và xác nhận trước khi thêm.
+        </div>
+      )}
       {selected && (
         <div className="mt-3 border border-ink/10 rounded-lg p-3 bg-white space-y-2">
           <div className="text-sm font-semibold">{selected.name}</div>
@@ -1871,42 +1915,35 @@ function AddServiceToEstimate({
                   {BOM_SOURCE_LABEL[quote.bomSource] ?? quote.bomSource}
                 </div>
                 {quote.bomParts?.length > 0 && (
-                  <div>BOM: {quote.bomParts.map((p) => `${p.partName} × ${p.quantity}`).join(", ")}</div>
+                  <div>
+                    Phụ tùng theo định mức:{" "}
+                    {quote.bomParts.map((p) => `${p.partName} × ${p.quantity}`).join(", ")}
+                  </div>
                 )}
                 {quote.isActive === false && <div className="text-red-500">Dịch vụ ngừng hoạt động</div>}
               </div>
 
-              {/* ── Lưu giá vào bảng giá dịch vụ (catalog) ──────────────────
-                  Đường chính để xử lý trường hợp xe này chưa có giá riêng.
-                  Lưu xong, quote tự nạp lại và nguồn giá chuyển BASE → EXACT,
-                  nên bấm "Thêm" là dùng giá catalog vừa lưu - không cần nhập
-                  giá thoả thuận riêng cho từng phiếu nữa. */}
-              {can("SERVICE_WRITE") && quote.isActive !== false && (
-                <div className="border border-primary/20 rounded-lg p-2.5 bg-primary/5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-primary">
-                      Lưu giá này vào bảng giá dịch vụ
-                    </span>
-                    <span className="text-[10px] text-ink-muted">
-                      {hasVehicleKey
-                        ? `${brandKey}${modelKey !== "ALL" ? ` · ${modelKey}` : ""}`
-                        : "Phiếu chưa có hãng xe"}
-                    </span>
-                  </div>
-                  {quote.pricingSource === "EXACT" && (
-                    <p className="text-[11px] text-ink-muted">
-                      Xe này đã có giá riêng: {fmtMoney(quote.unitPrice)} ·{" "}
-                      {quote.durationMinutes ?? 0} phút
+              {/* ── Trạng thái giá: gọn, chỉ mở box khi người dùng bấm link ── */}
+              {quote.isActive !== false &&
+                (can("SERVICE_WRITE") || can("ROLE_SERVICE_ADVISOR")) && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                  {quote.pricingSource === "EXACT" ? (
+                    <>
+                      <span className="font-medium text-green-700">
+                        ✓ Đã có giá riêng cho xe này
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPricingBox((v) => !v)}
+                        className="text-primary hover:underline"
+                      >
+                        {showPricingBox ? "Ẩn bảng giá" : "Sửa giá"}
+                      </button>
                       {(() => {
-                        // Tìm đúng dòng cấu hình đang áp cho xe này để cho
-                        // phép xoá khi lỡ lưu sai. Không có cũng không sao -
-                        // giá có thể đến từ tầng BRAND.
                         const exact = pricings.find(
-                          (p) =>
-                            p.brand === brandKey && p.model === modelKey,
+                          (p) => p.brand === brandKey && p.model === modelKey,
                         );
-                        if (!exact) return null;
-                        return (
+                        return exact ? (
                           <button
                             type="button"
                             disabled={pricingBusy}
@@ -1940,12 +1977,49 @@ function AddServiceToEstimate({
                                 }
                               })();
                             }}
-                            className="ml-1.5 text-red-600 hover:underline disabled:opacity-50"
+                            className="text-red-600 hover:underline disabled:opacity-50"
                           >
-                            Xoá
+                            Xoá giá riêng
                           </button>
-                        );
+                        ) : null;
                       })()}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-amber-700">
+                        Chưa có giá riêng cho xe này · đang dùng giá{" "}
+                        {quote.pricingSource === "BRAND" ? "theo hãng" : "mặc định"} —
+                        nên xác nhận lại với khách
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPricingBox((v) => !v)}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {showPricingBox ? "Ẩn" : "+ Thêm giá riêng cho xe"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Box cấu hình giá: mở theo yêu cầu, không đẩy dài phiếu mặc định */}
+              {quote.isActive !== false &&
+                (can("SERVICE_WRITE") || can("ROLE_SERVICE_ADVISOR")) &&
+                showPricingBox && (
+                <div className="border border-primary/20 rounded-lg p-2.5 bg-primary/5 space-y-2">
+                  <div className="text-xs font-semibold text-primary">
+                    Lưu giá vào bảng giá dịch vụ
+                    <span className="ml-1 font-normal text-ink-muted">
+                      {hasVehicleKey
+                        ? `${brandKey}${modelKey !== "ALL" ? ` · ${modelKey}` : ""}`
+                        : "Phiếu chưa có hãng xe"}
+                    </span>
+                  </div>
+                  {quote.pricingSource === "EXACT" && (
+                    <p className="text-[11px] text-ink-muted">
+                      Giá riêng hiện tại: {fmtMoney(quote.unitPrice)} ·{" "}
+                      {quote.durationMinutes ?? 0} phút
                     </p>
                   )}
                   <div>
@@ -2021,43 +2095,35 @@ function AddServiceToEstimate({
                 </div>
               )}
 
-              {/* Giá thoả thuận riêng cho lần sửa này. Chỉ lưu vào dòng dịch
-                  vụ, KHÔNG ghi vào catalog - dùng khi cần giảm giá cho khách
-                  quen mà không muốn đổi bảng giá chung. */}
-              <details className="text-xs">
-                <summary className="cursor-pointer text-ink-muted hover:text-ink">
-                  Giá thoả thuận riêng cho phiếu này
-                  {quote.pricingSource !== "EXACT" && (
-                    <span className="ml-1 text-amber-700">
-                      (xe chưa có giá riêng)
+              {/* Giá thoả thuận: link gọn, mở input khi cần giảm giá cho phiếu này */}
+              <div className="text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomPrice((v) => !v)}
+                  className="text-ink-muted hover:text-primary hover:underline"
+                >
+                  {showCustomPrice ? "Ẩn giá thoả thuận" : "Giá thoả thuận riêng cho phiếu này"}
+                </button>
+                {showCustomPrice && (
+                  <label className="block mt-1.5">
+                    <span className="text-ink-muted">
+                      Đơn giá áp dụng (để trống = dùng giá {fmtMoney(quote.unitPrice)}):
                     </span>
-                  )}
-                </summary>
-                <label className="block mt-2">
-                  <span className="text-ink-muted">
-                    Đơn giá áp dụng cho phiếu này (để trống = dùng giá{" "}
-                    {fmtMoney(quote.unitPrice)})
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
-                    placeholder={String(quote.unitPrice)}
-                    value={customPrice}
-                    onChange={(e) => setCustomPrice(e.target.value)}
-                    className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 text-sm outline-none focus:border-primary"
-                  />
-                </label>
-                <p className="mt-1 text-[10px] text-ink-muted">
-                  Chỉ áp dụng cho phiếu này, không thay đổi bảng giá dịch vụ.
-                </p>
-              </details>
-              {quote.pricingSource !== "EXACT" && (
-                <p className="text-[11px] text-amber-700">
-                  Chưa có giá riêng cho xe này (đang dùng giá {quote.pricingSource === "BRAND" ? "theo hãng" : "mặc định"}) -
-                  nên xác nhận lại giá với khách trước khi gửi báo giá.
-                </p>
-              )}
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      placeholder={String(quote.unitPrice)}
+                      value={customPrice}
+                      onChange={(e) => setCustomPrice(e.target.value)}
+                      className="mt-1 w-full h-9 px-2 rounded-lg border border-ink/15 text-sm outline-none focus:border-primary"
+                    />
+                    <span className="text-[10px] text-ink-muted">
+                      Chỉ áp dụng cho phiếu này, không đổi bảng giá dịch vụ.
+                    </span>
+                  </label>
+                )}
+              </div>
               <label className="flex items-center gap-2 text-xs">
                 <input
                   type="checkbox"
@@ -2073,6 +2139,8 @@ function AddServiceToEstimate({
           )}
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -2297,10 +2365,11 @@ function ServiceLineOps({
   const [staff, setStaff] = useState<StaffResponse[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [assignFor, setAssignFor] = useState<string | null>(null);
+  /** Vị trí nút Gán/Đổi thợ để popup portal nổi ngay bên cạnh, không đẩy layout. */
+  const [pickerAnchor, setPickerAnchor] = useState({ x: 0, y: 0 });
   // Nhóm thợ đang chọn trong panel phân công - khởi tạo từ nhóm hiện tại để
   // "đổi thợ" không phải chọn lại từ đầu.
   const [assignDraft, setAssignDraft] = useState<string[]>([]);
-  const [issueQty, setIssueQty] = useState<Record<string, number>>({});
   /**
    * Kỹ thuật viên rảnh/bận theo từng dòng dịch vụ, key = service line id.
    * Lấy từ backend để không hiển thị nhầm thợ ngoài ca hoặc đang bận.
@@ -2308,14 +2377,6 @@ function ServiceLineOps({
   const [availability, setAvailability] = useState<
     Record<string, AvailableMechanicResponse[]>
   >({});
-
-  /** Gán số lượng, tối thiểu 1. */
-  const setQty = useCallback((lineId: string, raw: string) => {
-    setIssueQty((prev) => ({
-      ...prev,
-      [lineId]: Math.max(1, Number(raw) || 1),
-    }));
-  }, []);
 
   const can = useCallback((a: string) => hasTokenAuthority(a), []);
 
@@ -2389,30 +2450,29 @@ function ServiceLineOps({
     }
   };
 
-  const approvedLines = estimate.serviceLines.filter(
-    (l) => l.status === "APPROVED" || l.status === "IN_PROGRESS",
+  // Hiện cả dòng COMPLETED để xưởng vẫn thấy ai đã làm (chỉ đọc, không gán lại).
+  const assignableLines = estimate.serviceLines.filter(
+    (l) => l.status === "APPROVED" || l.status === "IN_PROGRESS" || l.status === "COMPLETED",
   );
 
   return (
     <div className="px-3 py-3 border-t border-ink/8 bg-bgsoft/10 space-y-2">
       {/* Phân công */}
-      {can("SERVICE_LINE_ASSIGN") && approvedLines.length > 0 && (
+      {can("SERVICE_LINE_ASSIGN") && assignableLines.length > 0 && (
         <div>
           <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
             <IconUsers size={12} /> Phân công kỹ thuật viên
           </h5>
           <div className="space-y-1">
-            {approvedLines.map((line) => {
+            {assignableLines.map((line) => {
               const required = line.requiredTechs ?? 1;
               const assigned = line.assignedTechIds ?? [];
               const options = availability[line.id] ?? [];
-              const free = options.filter((o) => o.available);
-              const busy = options.filter((o) => !o.available);
 
               return (
                 <div
                   key={line.id}
-                  className="flex items-center justify-between gap-2 text-xs"
+                  className="relative flex items-center justify-between gap-2 text-xs"
                 >
                   <span className="truncate text-ink">
                     {line.snapshotName ?? line.id}
@@ -2431,89 +2491,130 @@ function ServiceLineOps({
                         ? `TV: ${assigned.map((id) => staffLabel(id)).join(", ")}`
                         : "chưa gán"}
                     </span>
-                    {assignFor === line.id ? (
-                      <div className="flex items-center gap-1">
-                        <select
-                          autoFocus
-                          multiple={required > 1}
-                          size={required > 1 ? Math.min(4, Math.max(2, options.length)) : undefined}
-                          value={required > 1 ? assignDraft : (assignDraft[0] ?? "")}
-                          onChange={(e) => {
-                            if (required > 1) {
-                              setAssignDraft(
-                                Array.from(e.target.selectedOptions, (o) => o.value),
-                              );
-                            } else {
-                              setAssignDraft(e.target.value ? [e.target.value] : []);
-                            }
-                          }}
-                          className="h-7 px-2 rounded-lg border border-ink/15 bg-white text-[11px] outline-none focus:border-primary"
-                        >
-                          {required === 1 && <option value="">Chọn</option>}
-                          {free.length > 0 && (
-                            <optgroup label="Đang rảnh">
-                              {free.map((o) => (
-                                <option key={o.staffId} value={o.staffId}>
+                    {assignFor === line.id && typeof document !== "undefined" ? createPortal(
+                      <>
+                      <div
+                        className="fixed inset-0 z-[70]"
+                        onClick={() => setAssignFor(null)}
+                      />
+                      <div
+                        className="fixed z-[80] w-80 rounded-xl border border-ink/10 bg-white shadow-2xl p-3 space-y-2"
+                        style={{
+                          top: Math.min(pickerAnchor.y, window.innerHeight - 360),
+                          left: Math.max(8, Math.min(pickerAnchor.x - 320, window.innerWidth - 336)),
+                        }}
+                      >
+                        <div className="flex items-center justify-between border-b border-ink/8 pb-2">
+                          <div>
+                            <div className="text-xs font-bold text-ink">Chọn kỹ thuật viên</div>
+                            <div className="text-[11px] text-ink-muted">
+                              Đã chọn {assignDraft.length}/{required} thợ · tick vào tên để chọn
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setAssignFor(null)}
+                            className="text-ink-muted hover:text-ink text-sm leading-none"
+                            title="Đóng"
+                          >
+                            ×
+                          </button>
+                        </div>
+                        <div className="max-h-52 overflow-y-auto space-y-1">
+                          {options.length === 0 && (
+                            <div className="text-xs text-ink-muted py-4 text-center">
+                              Không có kỹ thuật viên để phân công.
+                            </div>
+                          )}
+                          {options.map((o) => {
+                            const checked = assignDraft.includes(o.staffId);
+                            return (
+                              <label
+                                key={o.staffId}
+                                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border text-xs transition-colors ${
+                                  checked
+                                    ? "border-primary bg-primary/5 text-primary"
+                                    : o.available
+                                      ? "border-ink/8 hover:bg-bgsoft cursor-pointer"
+                                      : "border-ink/8 opacity-50 cursor-not-allowed"
+                                }`}
+                                title={o.available ? undefined : (o.unavailableReason ?? "Không rảnh")}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={!o.available}
+                                  onChange={() => {
+                                    if (required === 1) {
+                                      setAssignDraft(checked ? [] : [o.staffId]);
+                                      return;
+                                    }
+                                    setAssignDraft((prev) =>
+                                      checked
+                                        ? prev.filter((id) => id !== o.staffId)
+                                        : prev.length < required
+                                          ? [...prev, o.staffId]
+                                          : prev,
+                                    );
+                                  }}
+                                  className="accent-primary"
+                                />
+                                <span className="font-medium truncate">
                                   {o.fullName || o.employeeCode || o.staffId.slice(0, 8)}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                          {busy.length > 0 && (
-                            <optgroup label="Không rảnh">
-                              {busy.map((o) => (
-                                <option
-                                  key={o.staffId}
-                                  value={o.staffId}
-                                  disabled
-                                >
-                                  {o.fullName || o.employeeCode || o.staffId.slice(0, 8)} -{" "}
-                                  {o.unavailableReason}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                        <button
-                          onClick={() =>
-                            void act(
-                              line.id,
-                              () => workOrderServiceLineApi.assign(line.id, assignDraft),
-                              assigned.length > 0
-                                ? "Đã đổi kỹ thuật viên"
-                                : "Đã phân công kỹ thuật viên",
-                            )
-                          }
-                          disabled={assignDraft.length !== required}
-                          className="text-[11px] px-2 py-1 rounded-lg bg-primary text-white disabled:opacity-40"
-                          title={
-                            assignDraft.length !== required
-                              ? `Cần chọn đúng ${required} kỹ thuật viên`
-                              : undefined
-                          }
-                        >
-                          Lưu
-                        </button>
-                        <button
-                          onClick={() => setAssignFor(null)}
-                          className="text-[11px] px-2 py-1 rounded-lg border border-ink/15 text-ink-muted"
-                        >
-                          Huỷ
-                        </button>
-                      </div>
+                                </span>
+                                <span className={`text-[10px] ml-auto shrink-0 ${o.available ? "text-emerald-600" : "text-ink-muted"}`}>
+                                  {o.available ? "Rảnh" : (o.unavailableReason ?? "Bận")}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        <div className="flex justify-end gap-2 border-t border-ink/8 pt-2">
+                          <button
+                            onClick={() => setAssignFor(null)}
+                            className="text-[11px] px-3 py-1.5 rounded-lg border border-ink/15 text-ink-muted hover:bg-bgsoft"
+                          >
+                            Huỷ
+                          </button>
+                          <button
+                            onClick={() =>
+                              void act(
+                                line.id,
+                                () => workOrderServiceLineApi.assign(line.id, assignDraft),
+                                assigned.length > 0
+                                  ? "Đã đổi kỹ thuật viên"
+                                  : "Đã phân công kỹ thuật viên",
+                              )
+                            }
+                            disabled={assignDraft.length !== required}
+                            className="text-[11px] px-3 py-1.5 rounded-lg bg-primary text-white disabled:opacity-40"
+                            title={
+                              assignDraft.length !== required
+                                ? `Cần chọn đúng ${required} kỹ thuật viên`
+                                : undefined
+                            }
+                          >
+                            Lưu
+                          </button>
+                        </div>
+                      </div>,
+                      </>,
+                      document.body,
                     ) : (
                       <button
-                        onClick={() => {
+                        onClick={(e) => {
                           setAssignDraft(assigned);
+                          const r = e.currentTarget.getBoundingClientRect();
+                          setPickerAnchor({ x: r.right, y: r.bottom + 6 });
                           setAssignFor(line.id);
                         }}
-                        // Chỉ đổi được khi dòng chưa bắt đầu - backend chỉ nhận
-                        // assign cho dòng APPROVED, và đổi thợ giữa chừng sẽ
-                        // làm sai lịch sử ai đã làm việc.
+                        // Backend chỉ nhận assign cho dòng APPROVED; dòng IN_PROGRESS
+                        // hoặc COMPLETED chỉ xem, không đổi để không sai lịch sử ai làm.
                         disabled={line.status !== "APPROVED"}
                         title={
-                          line.status !== "APPROVED"
-                            ? "Dòng dịch vụ đã bắt đầu - không đổi được kỹ thuật viên"
+                          line.status === "COMPLETED"
+                            ? "Dòng dịch vụ đã hoàn thành - chỉ xem"
+                            : line.status !== "APPROVED"
+                              ? "Dòng dịch vụ đã bắt đầu - không đổi được kỹ thuật viên"
                             : assigned.length > 0
                               ? "Đổi kỹ thuật viên"
                               : "Phân công kỹ thuật viên"
@@ -2531,106 +2632,6 @@ function ServiceLineOps({
         </div>
       )}
 
-      {/* Cấp phát phụ tùng */}
-      {estimate.partLines.length > 0 &&
-        (can("PART_ISSUE") || can("PART_RELEASE")) && (
-          <div>
-            <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-              <IconPackage size={12} /> Cấp phát phụ tùng
-            </h5>
-            <p className="text-[11px] text-ink-muted mb-2">
-              <strong>Xuất kho</strong> = lấy phụ tùng đã giữ chỗ ra khỏi kho để
-              lắp lên xe (được tính tiền). <strong>Nhả giữ chỗ</strong> = trả về
-              kho phần <em>chưa</em> xuất (không tính tiền).
-            </p>
-            <div className="space-y-1">
-              {estimate.partLines.map((line) => {
-                // Backend tính phần còn lại = reserved - issued - released
-                // (xem WorkOrderPartTransaction.remainingReserved). Phải khớp
-                // đúng công thức này, nếu không sẽ cho xuất/trả vượt quá số
-                // đang giữ chỗ và backend trả lỗi 400.
-                const remaining =
-                  line.reservedQuantity -
-                  line.issuedQuantity -
-                  line.releasedQuantity;
-                return (
-                  <div
-                    key={line.id}
-                    className="flex items-center justify-between gap-2 text-xs flex-wrap"
-                  >
-                    <span className="truncate text-ink">
-                      {line.snapshotName ?? line.id}
-                      <span className="text-[11px] text-ink-muted ml-1 font-mono">
-                        giữ {line.reservedQuantity} · xuất {line.issuedQuantity}
-                        {line.releasedQuantity > 0 &&
-                          ` · nhả ${line.releasedQuantity}`}
-                        {remaining > 0 && ` · còn ${remaining}`}
-                      </span>
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <input
-                        type="number"
-                        min={1}
-                        max={Math.max(1, remaining)}
-                        value={issueQty[line.id] ?? 1}
-                        onChange={(e) =>
-                          setQty(line.id, e.target.value)
-                        }
-                        disabled={remaining === 0}
-                        className="w-14 h-7 px-2 rounded-lg border border-ink/15 text-[11px] outline-none focus:border-primary disabled:opacity-40"
-                      />
-                      {can("PART_ISSUE") && remaining > 0 && (
-                        <button
-                          disabled={busyId === line.id}
-                          onClick={() =>
-                            void act(
-                              line.id,
-                              () =>
-                                workOrderPartApi.issue(
-                                  workOrderId,
-                                  line.id,
-                                  clampQty(line, issueQty[line.id]),
-                                ),
-                              "Đã xuất phụ tùng",
-                            )
-                          }
-                          title="Lấy phụ tùng ra khỏi kho và tính vào hóa đơn"
-                          className="text-[11px] px-2 py-1 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-                        >
-                          Xuất kho
-                        </button>
-                      )}
-                      {/* Nhả giữ chỗ chỉ áp dụng cho phần CHƯA xuất. Trước đây
-                          nút hiện cả khi remaining = 0 nên bấm vào chỉ nhận
-                          lỗi "không vượt quá phần đang giữ chỗ còn lại (0)". */}
-                      {can("PART_RELEASE") && remaining > 0 && (
-                        <button
-                          disabled={busyId === line.id}
-                          onClick={() =>
-                            void act(
-                              line.id,
-                              () =>
-                                workOrderPartApi.release(
-                                  workOrderId,
-                                  line.id,
-                                  clampQty(line, issueQty[line.id]),
-                                ),
-                              "Đã nhả giữ chỗ phụ tùng",
-                            )
-                          }
-                          title="Trả về kho phần chưa xuất - không ảnh hưởng phụ tùng đã lắp"
-                          className="text-[11px] px-2 py-1 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-                        >
-                          Nhả giữ chỗ
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
     </div>
   );
 }
@@ -2660,7 +2661,7 @@ function ModalShell({
       <div
         className={[
           "bg-white rounded-2xl w-full max-h-[90vh] overflow-y-auto p-5",
-          wide ? "max-w-4xl" : "max-w-2xl",
+          wide ? "max-w-6xl" : "max-w-2xl",
         ].join(" ")}
         onClick={(e) => e.stopPropagation()}
       >

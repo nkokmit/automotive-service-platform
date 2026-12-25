@@ -17,6 +17,7 @@ import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
 import { customerVehicleApi } from "../../api/endpoints/customerVehicle";
 import type { VehicleResponse } from "../../api/types";
+import { VEHICLE_BRAND_LIST, VEHICLE_BRAND_MODELS } from "../../utils/damagePricing";
 import {
   normalizeLicensePlate,
   normalizeVehicleName,
@@ -180,17 +181,27 @@ export default function AddVehicleModal({
           <Input
             label="Hãng xe (Make) *"
             placeholder="VD: Toyota, Mazda, VinFast"
+            list="add-vehicle-brands"
             value={form.make}
             onChange={(e) => setForm({ ...form, make: e.target.value })}
             required
           />
+          <datalist id="add-vehicle-brands">
+            {VEHICLE_BRAND_LIST.map((b) => <option key={b} value={b} />)}
+          </datalist>
           <Input
             label="Dòng xe (Model) *"
             placeholder="VD: Corolla Cross, CX-5"
+            list="add-vehicle-models"
             value={form.model}
             onChange={(e) => setForm({ ...form, model: e.target.value })}
             required
           />
+          <datalist id="add-vehicle-models">
+            {(VEHICLE_BRAND_MODELS[form.make.trim()] ?? []).map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
           <Input
             label="Phiên bản (Trim)"
             placeholder="VD: 1.8V, Premium"

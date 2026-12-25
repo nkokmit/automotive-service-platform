@@ -66,7 +66,7 @@ export default function AdminCustomerVehicles() {
   const [histories, setHistories] = useState<ServiceHistoryResponse[]>([]);
 
   /**
-   * Lọc client-side cho tab "Nhật ký bảo dưỡng".
+   * Lọc client-side cho tab "Lịch sử sửa chữa".
    *
    * Backend `GET /api/service-history` không có tham số lọc theo từ khoá (giống
    * `/me` và `/customers/{id}` - thứ tự `serviceDate` giảm dần là ý nghĩa của
@@ -380,15 +380,6 @@ export default function AdminCustomerVehicles() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void loadAll()}
-            disabled={loading}
-          >
-            <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-            Làm mới
-          </Button>
           {canCreateVehicle && (
             <Button size="sm" onClick={() => setShowAddVehicle(true)}>
               <IconPlus size={14} /> Thêm xe
@@ -443,7 +434,7 @@ export default function AdminCustomerVehicles() {
             ].join(" ")}
           >
             <IconWrench size={16} />
-            Nhật ký bảo dưỡng ({historyKeyword ? filteredHistories.length : histories.length})
+            Lịch sử sửa chữa ({historyKeyword ? filteredHistories.length : histories.length})
           </button>
         </div>
 

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import { useToast } from "../../components/Toast";
-import { IconCar, IconCheck } from "../../components/icons";
+import { IconCar, IconCheck, IconEye, IconEyeOff } from "../../components/icons";
 import { useAuth } from "../../data/authStore";
 import { useCatalog } from "../../data/catalog";
 import { resolveServiceSlug } from "../../data/catalogTypes";
@@ -14,6 +14,8 @@ export default function Login() {
   const initialMode = params.get("mode") === "register" ? "register" : "login";
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [loading, setLoading] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   // Backend xác thực bằng `username` HOẶC `email`
   // (xem CustomUserDetailsService.java) - nên ô "Tài khoản" nhận được cả hai.
   const [form, setForm] = useState({
@@ -56,9 +58,15 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (mode === "register" && form.password !== form.confirmPassword) {
-      t.error("Mật khẩu xác nhận không khớp");
-      return;
+    if (mode === "register") {
+      if (form.password !== form.confirmPassword) {
+        t.error("Mật khẩu xác nhận không khớp");
+        return;
+      }
+      if (!agreed) {
+        t.error("Vui lòng đồng ý với điều khoản sử dụng và chính sách bảo mật");
+        return;
+      }
     }
 
     setLoading(true);
@@ -170,7 +178,7 @@ export default function Login() {
               />
             )}
             <Input
-              type="password"
+              type={showPassword ? "text" : "password"}
               label="Mật khẩu"
               placeholder="••••••••"
               value={form.password}
@@ -181,11 +189,22 @@ export default function Login() {
                 mode === "login" ? "current-password" : "new-password"
               }
               hint={mode === "register" ? "Ít nhất 6 ký tự" : undefined}
+              rightAdornment={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="p-1 rounded-md text-ink-muted hover:text-primary hover:bg-bgsoft transition-colors"
+                  title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? <IconEyeOff size={17} /> : <IconEye size={17} />}
+                </button>
+              }
               required
             />
             {mode === "register" && (
               <Input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 label="Xác nhận mật khẩu"
                 placeholder="••••••••"
                 value={form.confirmPassword}
@@ -193,6 +212,17 @@ export default function Login() {
                   setForm({ ...form, confirmPassword: e.target.value })
                 }
                 autoComplete="new-password"
+                rightAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="p-1 rounded-md text-ink-muted hover:text-primary hover:bg-bgsoft transition-colors"
+                    title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  >
+                    {showPassword ? <IconEyeOff size={17} /> : <IconEye size={17} />}
+                  </button>
+                }
                 required
               />
             )}
@@ -209,17 +239,30 @@ export default function Login() {
             )}
 
             {mode === "register" && (
-              <label className="text-xs text-ink-light flex items-start gap-2">
-                <input type="checkbox" className="rounded mt-0.5" />
+              <label className="text-xs text-ink-light flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="rounded mt-0.5"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                />
                 <span>
                   Tôi đồng ý với{" "}
-                  <a className="text-primary hover:underline" href="#">
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    className="text-primary hover:underline"
+                  >
                     điều khoản sử dụng
-                  </a>{" "}
+                  </Link>{" "}
                   và{" "}
-                  <a className="text-primary hover:underline" href="#">
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    className="text-primary hover:underline"
+                  >
                     chính sách bảo mật
-                  </a>
+                  </Link>
                 </span>
               </label>
             )}
@@ -239,7 +282,10 @@ export default function Login() {
           <p className="mt-6 text-sm text-ink-light text-center">
             {mode === "login" ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
             <button
-              onClick={() => setMode(mode === "login" ? "register" : "login")}
+              onClick={() => {
+              setAgreed(false);
+              setMode(mode === "login" ? "register" : "login");
+            }}
               className="text-primary font-medium hover:underline"
             >
               {mode === "login" ? "Đăng ký" : "Đăng nhập"}

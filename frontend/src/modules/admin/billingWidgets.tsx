@@ -15,6 +15,7 @@ import type {
 } from "../../api/types";
 import {
   formatCompactVND as compactVND,
+  formatFullVND as fullVND,
 } from "../../utils/format";
 import { STATUS_LABEL, STATUS_TONE, fmtDate } from "./billingShared";
 
@@ -44,10 +45,6 @@ export function BillingHeader({
           {count} hóa đơn
         </p>
       </div>
-      <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading}>
-        <IconRefresh size={14} className={loading ? "animate-spin" : ""} />
-        Làm mới
-      </Button>
     </div>
   );
 }
@@ -198,7 +195,7 @@ export function InvoiceTable({
               <th className="font-medium px-4 py-3 hidden md:table-cell">
                 Ngày phát hành
               </th>
-              <th className="font-medium px-4 py-3 text-right">Công</th>
+              <th className="font-medium px-4 py-3 text-right">Dịch vụ</th>
               <th className="font-medium px-4 py-3 text-right hidden lg:table-cell">
                 Phụ tùng
               </th>
@@ -217,11 +214,6 @@ export function InvoiceTable({
                   >
                     {i.code}
                   </button>
-                  {i.workOrderId && (
-                    <div className="text-[11px] text-ink-muted font-mono mt-0.5">
-                      WO: {i.workOrderId.slice(0, 8)}…
-                    </div>
-                  )}
                 </td>
                 <td className="px-4 py-3 hidden md:table-cell text-xs text-ink-muted">
                   {fmtDate(i.issuedAt)}
@@ -233,7 +225,7 @@ export function InvoiceTable({
                   {compactVND(i.subtotalParts)}
                 </td>
                 <td className="px-4 py-3 text-right font-semibold text-primary whitespace-nowrap">
-                  {compactVND(i.grandTotal)}
+                  {fullVND(i.grandTotal)}
                 </td>
                 <td className="px-4 py-3 text-center">
                   <Badge tone={STATUS_TONE[i.status] ?? "default"}>

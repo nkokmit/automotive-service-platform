@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import App from "./App";
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -85,6 +85,11 @@ hydrateUser().finally(() => {
       {/* BrowserRouter đặt TRÊN ErrorBoundary: nếu lỗi xảy ra trong route,
           ErrorPage vẫn dùng được <Link> mà không bị crash lần nữa. */}
       <BrowserRouter>
+        {/* React Router không tự reset scroll khi đổi route. Không có cái này,
+            click dịch vụ khác từ giữa danh sách sẽ mở trang mới ở đúng vị trí
+            cuộn cũ (thường là cuối trang). Bỏ qua khi URL có hash để link
+            neo trong trang vẫn hoạt động. */}
+        <ScrollToTop />
         <ErrorBoundary
           onError={(error, info) => {
             // eslint-disable-next-line no-console
@@ -401,6 +406,15 @@ hydrateUser().finally(() => {
     </React.StrictMode>,
   );
 });
+
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  React.useEffect(() => {
+    if (hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname, hash]);
+  return null;
+}
 
 // =========================
 // Admin placeholder pages

@@ -296,13 +296,6 @@ export default function AdminRoles() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            <IconRefresh
-              size={14}
-              className={loading ? "animate-spin" : undefined}
-            />
-            Tải lại
-          </Button>
           <Button size="sm" onClick={openCreate}>
             <IconPlus size={14} />
             Thêm vai trò

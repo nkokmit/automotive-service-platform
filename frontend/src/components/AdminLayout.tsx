@@ -35,9 +35,7 @@ import {
 } from "./icons";
 import { useAuth } from "../data/authStore";
 import { roleLabel } from "../api/types";
-import { useToast } from "./Toast";
 import Avatar from "./Avatar";
-import SearchBox from "./SearchBox";
 import NotificationBell from "./NotificationBell";
 import AdminCopilotWidget from "../modules/admin/AdminCopilotWidget";
 import { hasTokenAuthority } from "../api/session";
@@ -90,6 +88,8 @@ interface NavItem {
    * `config/adminAccess.ts` - cung chinh la authority ma backend kiem tra.
    */
   authority?: string[];
+  /** Ẩn mục này khỏi các role cụ thể (vd tư vấn viên không quản catalog). */
+  hideForRoles?: string[];
 }
 
 /**
@@ -124,6 +124,7 @@ function isItemVisible(
   item: NavItem,
   can: (authority: string) => boolean,
 ): boolean {
+  if (item.hideForRoles?.some((role) => can(role))) return false;
   if (!item.authority || item.authority.length === 0) return true;
   return item.authority.some((authority) => can(authority));
 }
@@ -141,7 +142,7 @@ function isItemVisible(
 const navGroups: NavGroup[] = [
   {
     items: [
-      { to: "/admin", label: "Dashboard", icon: IconDashboard },
+      { to: "/admin", label: "Dashboard", icon: IconDashboard, hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"] },
     ],
   },
   {
@@ -158,12 +159,14 @@ const navGroups: NavGroup[] = [
             label: "Dịch vụ",
             icon: IconWrench,
             authority: [CATALOG_READ],
+            hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"],
           },
           {
             to: "/admin/categories",
             label: "Nhóm danh mục",
             icon: IconList,
             authority: [CATALOG_READ],
+            hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"],
           },
         ],
       },
@@ -178,6 +181,7 @@ const navGroups: NavGroup[] = [
             label: "Phụ tùng",
             icon: IconPackage,
             authority: [INVENTORY_READ],
+            hideForRoles: ["ROLE_SERVICE_ADVISOR", "ROLE_MECHANIC"],
           },
           {
             to: "/admin/suppliers",
@@ -374,7 +378,6 @@ export default function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
-  const t = useToast();
 
   /**
    * Kiem tra quyen cua nguoi dung hien tai.
@@ -400,6 +403,16 @@ export default function AdminLayout() {
    */
   const [openFolders, setOpenFolders] = useState<string[]>(readOpenFolders);
   const location = useLocation();
+
+  /** Tư vấn viên vào /admin → lịch hẹn; thợ → việc của mình. */
+  useEffect(() => {
+    if (location.pathname !== "/admin") return;
+    if (hasTokenAuthority("ROLE_MECHANIC")) {
+      navigate("/admin/work-orders/mine", { replace: true });
+    } else if (hasTokenAuthority("ROLE_SERVICE_ADVISOR")) {
+      navigate("/admin/bookings", { replace: true });
+    }
+  }, [location.pathname, navigate]);
 
   const toggleFolder = useCallback((id: string) => {
     setOpenFolders((prev) => {
@@ -476,201 +489,6 @@ export default function AdminLayout() {
 
   // Panel thông báo - dùng chung component NotificationBell.
 
-  // Ô tìm kiếm admin: điều hướng tới trang phù hợp dựa trên từ khoá.
-  //
-  // Lưu ý: từ khoá chỉ mang tính "định tuyến" (ví dụ "phụ tùng" → trang phụ tùng).
-  // Ta bỏ chính từ khoá định tuyến ra khỏi chuỗi lọc để bảng không bị lọc rỗng
-  // (tìm "phụ tùng" trong danh sách phụ tùng sẽ không ra dòng nào).
-  const ADMIN_ROUTES: {
-    match: RegExp;
-    to: string;
-    /** Các từ khoá chỉ dùng để định tuyến - không đưa vào bộ lọc của bảng. */
-    routeWords: string[];
-  }[] = [
-    {
-      match: /lịch hẹn|booking|hẹn/,
-      to: "/admin/bookings",
-      routeWords: ["lịch hẹn", "lịch", "booking", "bookings", "hẹn"],
-    },
-    {
-      match: /hóa đơn|invoice|bill|thanh toán|hoàn tiền/,
-      to: "/admin/invoices",
-      routeWords: [
-        "hóa đơn",
-        "invoice",
-        "invoices",
-        "thanh toán",
-        "hoàn tiền",
-      ],
-    },
-    {
-      match: /phiếu|work.?order/,
-      to: "/admin/work-orders",
-      routeWords: ["phiếu", "work order", "work-orders"],
-    },
-    {
-      // "ca làm việc" / "ca trực" → trang ca làm việc. Phải đứng trước rule
-      // "nhân viên" vì "ca làm việc" không chứa từ khoá nhân viên, nhưng để
-      // trước cho an toàn khi người dùng gõ "ca làm việc nhân viên".
-      match: /ca làm việc|ca trực|ca làm|lịch ca|work.?shift/,
-      to: "/admin/work-shifts",
-      routeWords: [
-        "ca làm việc",
-        "ca trực",
-        "ca làm",
-        "lịch ca",
-        "work shift",
-        "work-shifts",
-      ],
-    },
-    {
-      match: /nhân viên|kỹ thuật viên|nhân sự|staff|thợ/,
-      to: "/admin/staff",
-      routeWords: [
-        "nhân viên",
-        "kỹ thuật viên",
-        "nhân sự",
-        "staff",
-        "thợ",
-      ],
-    },
-    {
-      match: /xe|vehicle|khách|customer/,
-      to: "/admin/vehicles",
-      routeWords: ["xe", "xe của khách", "vehicle", "khách", "khách hàng", "customer"],
-    },
-    {
-      // "kho" chỉ dùng khi đi kèm "tồn"/"số lượng" - nếu để đứng độc lập
-      // thì cụm "sổ kho" sẽ bị kéo về trang phụ tùng.
-      match: /phụ tùng|phụ kiện|part|tồn kho|số lượng tồn/,
-      to: "/admin/parts",
-      routeWords: [
-        "phụ tùng",
-        "phụ kiện",
-        "part",
-        "parts",
-        "tồn kho",
-        "số lượng tồn",
-      ],
-    },
-    {
-      match: /nhà cung cấp|ncc|supplier|nguồn hàng/,
-      to: "/admin/suppliers",
-      routeWords: [
-        "nhà cung cấp",
-        "ncc",
-        "supplier",
-        "suppliers",
-        "nguồn hàng",
-      ],
-    },
-    {
-      match: /đơn nhập hàng|đơn hàng|nhập hàng|purchase/,
-      to: "/admin/purchase-orders",
-      routeWords: [
-        "đơn nhập hàng",
-        "đơn hàng",
-        "nhập hàng",
-        "purchase",
-        "purchase-orders",
-      ],
-    },
-    {
-      match: /sổ kho|nhật ký|giao dịch kho|transaction/,
-      to: "/admin/inventory-transactions",
-      routeWords: [
-        "sổ kho",
-        "sổ",
-        "nhật ký",
-        "giao dịch kho",
-        "transaction",
-        "transactions",
-      ],
-    },
-    {
-      match: /tin tức|tin tuc|bài viết|bai viet|news|danh mục bài viết/,
-      to: "/admin/news",
-      routeWords: [
-        "tin tức",
-        "tin tuc",
-        "bài viết",
-        "bai viet",
-        "news",
-        "danh mục bài viết",
-      ],
-    },
-    {
-      match: /đánh giá|danh gia|review|nhận xét|nhan xet/,
-      to: "/admin/reviews",
-      routeWords: [
-        "đánh giá",
-        "danh gia",
-        "review",
-        "reviews",
-        "nhận xét",
-        "nhan xet",
-      ],
-    },
-    {
-      match: /bảo hành|bao hanh|warranty/,
-      to: "/admin/warranties",
-      routeWords: [
-        "bảo hành",
-        "bao hanh",
-        "warranty",
-        "warranties",
-        "phiếu bảo hành",
-      ],
-    },
-    {
-      match: /dịch vụ|service/,
-      to: "/admin/services",
-      routeWords: ["dịch vụ", "service", "services"],
-    },
-    {
-      match: /người dùng|user|tài khoản/,
-      to: "/admin/users",
-      routeWords: ["người dùng", "user", "users", "tài khoản"],
-    },
-    {
-      match: /quyền|permission|phân quyền/,
-      to: "/admin/permissions",
-      routeWords: ["quyền", "quyen", "permission", "permissions", "phân quyền"],
-    },
-    {
-      match: /vai trò|role/,
-      to: "/admin/roles",
-      routeWords: ["vai trò", "vai tro", "role", "roles"],
-    },
-  ];
-
-  const handleAdminSearch = (query: string) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return;
-
-    const route = ADMIN_ROUTES.find((r) => r.match.test(q));
-    if (!route) {
-      navigate(`/admin/bookings?q=${encodeURIComponent(query)}`);
-      t.info(
-        `Không xác định "${query}" thuộc mục nào - đang tìm trong danh sách lịch hẹn.`,
-      );
-      return;
-    }
-
-    // Cắt bỏ các từ khoá chỉ dùng để định tuyến, phần còn lại mới lọc bảng.
-    let filter = q;
-    for (const w of route.routeWords) {
-      filter = filter.split(w).join(" ");
-    }
-    filter = filter.replace(/\s+/g, " ").trim();
-
-    navigate(
-      filter
-        ? `${route.to}?q=${encodeURIComponent(filter)}`
-        : route.to,
-    );
-  };
-
   return (
     <div className="min-h-screen bg-bgsoft/50 flex">
       {/* ============= SIDEBAR (desktop) ============= */}
@@ -717,16 +535,6 @@ export default function AdminLayout() {
           >
             <IconMenu size={20} />
           </button>
-
-          {/* Search */}
-          <div className="hidden md:flex flex-1 max-w-md">
-            <SearchBox
-              className="w-full"
-              placeholder="Tìm lịch hẹn, khách hàng, dịch vụ..."
-              shortcut
-              onNavigate={handleAdminSearch}
-            />
-          </div>
 
           {/* Right actions - `ml-auto` đẩy cụm này sát mép phải viewport.
               KHÔNG thêm `lg:ml-2` như header giao diện khách hàng: ở breakpoint

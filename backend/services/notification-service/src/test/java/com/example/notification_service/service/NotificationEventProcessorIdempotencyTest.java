@@ -45,6 +45,9 @@ class NotificationEventProcessorIdempotencyTest {
     @Mock
     private RecipientResolverService recipientResolver;
 
+    @Mock
+    private com.example.notification_service.integration.client.BookingClient bookingClient;
+
     private DomainEventNotificationListener listener;
 
     @BeforeEach
@@ -58,7 +61,7 @@ class NotificationEventProcessorIdempotencyTest {
                 recipientResolver,
                 new TemplateRenderer()
         );
-        listener = new DomainEventNotificationListener(processor);
+        listener = new DomainEventNotificationListener(processor, bookingClient);
     }
 
     @Test

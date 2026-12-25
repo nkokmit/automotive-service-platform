@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   IconMapPin,
   IconArrowRight,
+  IconChevronLeft,
+  IconChevronRight,
   IconSparkles,
   IconWrench,
   IconStar,
@@ -38,6 +40,24 @@ export default function Home() {
   /** Danh mục dịch vụ đang chọn - "Tất cả" hoặc tên nhóm. */
   const [activeCategory, setActiveCategory] = useState("Tất cả");
 
+  // Nút lướt ngang cho dòng chip danh mục (giống thanh điều hướng phụ tùng).
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const syncChipScroll = useCallback(() => {
+    const el = chipsRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }, []);
+
+  const scrollChips = (dir: -1 | 1) => {
+    const el = chipsRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: "smooth" });
+  };
+
   // Chip danh mục dịch vụ - suy ra từ catalog đang hiển thị (API thật hoặc mẫu).
   const categoryChips = useMemo(() => {
     const names = Array.from(new Set(services.map((s) => s.category))).filter(
@@ -52,6 +72,12 @@ export default function Home() {
       })),
     ];
   }, [services]);
+
+  useEffect(() => {
+    syncChipScroll();
+    window.addEventListener("resize", syncChipScroll);
+    return () => window.removeEventListener("resize", syncChipScroll);
+  }, [syncChipScroll, categoryChips.length]);
 
   // Dịch vụ hiển thị: lọc theo danh mục đang chọn.
   const visibleServices = useMemo(() => {
@@ -230,8 +256,22 @@ export default function Home() {
         {/* Chip danh mục - dòng trên, cuộn ngang khi nhiều danh mục.
             Không dùng icon emoji: nhóm dịch vụ đến từ DB (admin tự tạo nên
             không có icon), icon cứng sẽ lệch với dữ liệu thật. */}
-        <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
-          <div className="flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-none">
+        <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex items-center gap-2">
+          {canScrollLeft && (
+            <button
+              type="button"
+              aria-label="Lùi danh mục"
+              onClick={() => scrollChips(-1)}
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-white border border-ink/10 shadow-sm text-ink hover:bg-bgsoft"
+            >
+              <IconChevronLeft size={18} />
+            </button>
+          )}
+          <div
+            ref={chipsRef}
+            onScroll={syncChipScroll}
+            className="flex gap-3 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-none flex-1"
+          >
             {categoryChips.map((s) => {
               const isActive = activeCategory === s.name;
               return (
@@ -261,6 +301,16 @@ export default function Home() {
               );
             })}
           </div>
+          {canScrollRight && (
+            <button
+              type="button"
+              aria-label="Tiếp danh mục"
+              onClick={() => scrollChips(1)}
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-white border border-ink/10 shadow-sm text-ink hover:bg-bgsoft"
+            >
+              <IconChevronRight size={18} />
+            </button>
+          )}
         </div>
 
         {/* Danh sách dịch vụ theo danh mục đang chọn */}

@@ -19,6 +19,7 @@ import Pagination, { useClientPagination } from "../../components/Pagination";
 import { useToast } from "../../components/Toast";
 import { adminUserApi } from "../../api/endpoints/user";
 import { roleApi, userRoleApi } from "../../api/endpoints/rbac";
+import { staffApi } from "../../api/endpoints/staff";
 import type { RoleResponse, UserResponse } from "../../api/types";
 import {
   getRoleLabel,
@@ -51,7 +52,7 @@ function mapRole(user: UserResponse): AdminUserRole {
   if (names.includes("ADMIN")) return "admin";
   if (
     names.some((n) =>
-      ["MANAGER", "MECHANIC", "SERVICE_ADVISOR"].includes(n),
+      ["MANAGER", "MECHANIC", "TECHNICIAN", "SERVICE_ADVISOR", "CASHIER"].includes(n),
     )
   )
     return "garage_owner";
@@ -74,6 +75,75 @@ function mapUser(dto: UserResponse): AdminUser {
     totalSpentVND: 0,
     status: dto.isActive === false ? "suspended" : "active",
   };
+}
+
+/**
+ * Các role của `/admin/users` tương ứng với một hồ sơ tại `/admin/staff`.
+ * ADMIN/CUSTOMER là role hệ thống/khách hàng → không tạo hồ sơ nhân viên.
+ */
+const STAFF_ROLE_NAMES = [
+  "MANAGER",
+  "MECHANIC",
+  "TECHNICIAN",
+  "SERVICE_ADVISOR",
+  "CASHIER",
+  "RECEPTIONIST",
+] as const;
+
+/** Role đầu tiên (theo thứ tự ưu tiên) đại diện cho chức vụ của hồ sơ staff. */
+function primaryStaffRole(roleNames: string[]): string | null {
+  const upper = roleNames.map((n) => n.toUpperCase());
+  return STAFF_ROLE_NAMES.find((name) => upper.includes(name)) ?? null;
+}
+
+/**
+ * Đảm bảo tài khoản có hồ sơ nhân viên sau khi được gán role nhân viên.
+ * - Đã có hồ sơ: cập nhật chức vụ nếu role mới khác position hiện tại.
+ * - Chưa có: tạo hồ sơ mới, liên kết `userId`, tự sinh mã NV.
+ */
+async function ensureStaffProfile(
+  target: AdminUser,
+  saved: UserResponse,
+  roleName: string,
+): Promise<void> {
+  const fullName = saved.fullName?.trim() || target.name;
+  const email = saved.email?.trim() || null;
+  const phone = saved.phone?.trim() || null;
+  const suffix = saved.id.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase();
+  const employeeCode = `NV-${suffix || "000000"}`;
+
+  try {
+    const existing = await staffApi.getStaffByUserId(saved.id);
+    // Đã có hồ sơ → chỉ cập nhật chức vụ/cờ thợ nếu cần.
+    if (
+      (existing.position ?? "").toUpperCase() !== roleName ||
+      existing.isMechanic !== (roleName === "MECHANIC")
+    ) {
+      await staffApi.updateStaff(existing.id, {
+        employeeCode: existing.employeeCode || employeeCode,
+        fullName: existing.fullName || fullName,
+        phone: existing.phone ?? phone,
+        email: existing.email ?? email,
+        position: roleName,
+        isMechanic: roleName === "MECHANIC",
+        userId: saved.id,
+      });
+    }
+    return;
+  } catch {
+    // 404 (hoặc không tra cứu được) → thử tạo; backend chặn trùng userId.
+  }
+
+  await staffApi.createStaff({
+    userId: saved.id,
+    employeeCode,
+    fullName,
+    email,
+    phone,
+    position: roleName,
+    isMechanic: roleName === "MECHANIC",
+    isActive: saved.isActive !== false,
+  });
 }
 
 export default function AdminUsers() {
@@ -183,6 +253,26 @@ export default function AdminUsers() {
         ...prev,
         [roleTarget.id]: (saved.roles ?? []).map((r) => r.id),
       }));
+
+      // Đồng bộ Users → Staff: role nhân viên vừa được gán thì đảm bảo có
+      // hồ sơ nhân viên liên kết với tài khoản này (nếu chưa có).
+      const staffRole = primaryStaffRole(
+        (saved.roles ?? []).map((r) => r.name ?? ""),
+      );
+      if (staffRole) {
+        try {
+          await ensureStaffProfile(roleTarget, saved, staffRole);
+        } catch (syncErr) {
+          // Không làm hỏng kết quả gán role: báo riêng để admin biết cần
+          // vào /admin/staff bổ sung (thường do thiếu authority STAFF_CREATE).
+          t.error(
+            `Đã lưu vai trò nhưng chưa tạo hồ sơ nhân viên: ${
+              syncErr instanceof Error ? syncErr.message : "lỗi không xác định"
+            }`,
+          );
+        }
+      }
+
       t.success(`Đã cập nhật vai trò cho "${roleTarget.name}".`);
       setRoleTarget(null);
     } catch (err) {
@@ -304,10 +394,6 @@ export default function AdminUsers() {
             )}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()}>
-          <IconRefresh size={14} />
-          Tải lại
-        </Button>
       </div>
 
       {error && (

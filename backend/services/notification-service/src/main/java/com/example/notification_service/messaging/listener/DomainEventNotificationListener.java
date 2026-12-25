@@ -2,21 +2,34 @@ package com.example.notification_service.messaging.listener;
 
 import com.example.notification_service.enums.NotificationCategory;
 import com.example.notification_service.enums.RecipientType;
+import com.example.notification_service.integration.client.BookingClient;
+import com.example.notification_service.integration.contract.BookingDetailResponse;
+import com.example.notification_service.integration.contract.ServiceApiResponse;
 import com.example.notification_service.service.NotificationEventProcessor;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class DomainEventNotificationListener {
 
     private final NotificationEventProcessor processor;
+    private final BookingClient bookingClient;
+    private static final DateTimeFormatter APPOINTMENT_FORMAT = DateTimeFormatter
+            .ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     @KafkaListener(topics = "${app.kafka.topics.work-order-completed:work-order-completed}",
             properties = "spring.json.value.default.type=com.fasterxml.jackson.databind.JsonNode")
@@ -186,8 +199,8 @@ public class DomainEventNotificationListener {
         UUID customerId = uuid(event, "customerId");
         UUID vehicleId = uuid(event, "vehicleId");
         Map<String, Object> variables = new HashMap<>();
-        variables.put("bookingCode", text(event, "bookingCode", bookingId));
-        variables.put("appointmentTime", text(event, "appointmentTime", ""));
+        variables.put("bookingCode", serviceLabel(bookingId));
+        variables.put("appointmentTime", appointmentTime(event));
         processor.process(
                 event,
                 topic,
@@ -238,6 +251,49 @@ public class DomainEventNotificationListener {
                 aggregateId,
                 variables
         );
+    }
+
+    /** Lấy tên dịch vụ thật từ booking-service; không bao giờ trả về UUID. */
+    private String serviceLabel(UUID bookingId) {
+        if (bookingId == null) return "dịch vụ đã đặt";
+        try {
+            ServiceApiResponse<BookingDetailResponse> response =
+                    bookingClient.getBooking(bookingId);
+            BookingDetailResponse detail = response == null ? null : response.result();
+            if (detail != null && detail.services() != null && !detail.services().isEmpty()) {
+                return detail.services().stream()
+                        .map(BookingDetailResponse.BookingServiceItem::serviceNameSnapshot)
+                        .filter(name -> name != null && !name.isBlank())
+                        .distinct()
+                        .collect(Collectors.joining(", "));
+            }
+        } catch (Exception exception) {
+            // Không làm mất thông báo chỉ vì booking-service chưa sẵn sàng.
+            log.warn("Không lấy được tên dịch vụ cho booking {}: {}", bookingId,
+                    exception.getMessage());
+        }
+        return "dịch vụ đã đặt";
+    }
+
+    /**
+     * Event phát `Instant` → Jackson ghi thành epoch giây (VD 1.7979192E9).
+     * Chuyển sang giờ Việt Nam dễ đọc thay vì số khoa học.
+     */
+    private String appointmentTime(JsonNode event) {
+        JsonNode value = event.get("appointmentTime");
+        if (value == null || value.isNull()) return "chưa xác định";
+        try {
+            Instant instant;
+            if (value.isNumber()) {
+                long epoch = value.asLong();
+                instant = Instant.ofEpochMilli(epoch < 1_000_000_000_000L ? epoch * 1000 : epoch);
+            } else {
+                instant = Instant.parse(value.asText());
+            }
+            return APPOINTMENT_FORMAT.format(instant);
+        } catch (RuntimeException exception) {
+            return value.asText();
+        }
     }
 
     private UUID uuid(JsonNode event, String field) {

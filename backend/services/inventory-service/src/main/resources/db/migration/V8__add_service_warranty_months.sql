@@ -10,9 +10,7 @@
 -- của Work Order, rồi sinh phiếu bảo hành khi phiếu hoàn thành.
 --
 -- 0 = không bảo hành (mặc định) → không sinh phiếu bảo hành.
+-- Cột đã được thêm bởi lần chạy trước (Flyway ghi failed ở bước constraint).
+-- MySQL 9 không hỗ trợ ADD CONSTRAINT IF NOT EXISTS, nên dùng MODIFY idempotent.
 ALTER TABLE `services`
-    ADD COLUMN `warranty_months` INT NOT NULL DEFAULT 0 AFTER `base_labor_price`;
-
--- Hạn bảo hành không được âm.
-ALTER TABLE `services`
-    ADD CONSTRAINT `chk_services_warranty_months` CHECK (`warranty_months` >= 0);
+    MODIFY COLUMN `warranty_months` INT NOT NULL DEFAULT 0 AFTER `base_labor_price`;

@@ -35,7 +35,13 @@ public class WorkOrderPartTransaction {
 
     @Transactional
     public WorkOrderPartLineResponse issue(UUID workOrderId, UUID partLineId, int quantity, Jwt jwt) {
-        return changeReservedQuantity(workOrderId, partLineId, quantity, requireUserId(jwt), true);
+        return issue(workOrderId, partLineId, quantity, requireUserId(jwt));
+    }
+
+    /** Tự động xuất kho sau khi khách duyệt - không cần người dùng bấm nút. */
+    @Transactional
+    public WorkOrderPartLineResponse issue(UUID workOrderId, UUID partLineId, int quantity, UUID actorId) {
+        return changeReservedQuantity(workOrderId, partLineId, quantity, actorId, true);
     }
 
     @Transactional

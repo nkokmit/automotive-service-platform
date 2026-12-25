@@ -420,9 +420,7 @@ export default function DamageUpload() {
           <h1 className="text-2xl md:text-3xl font-bold mb-2">
             Phân tích Diện tích Hư hỏng (cm²) & Báo giá theo Dòng xe
           </h1>
-          <p className="text-ink-light max-w-lg mx-auto">
-            Mô hình YOLOv8-seg tự động đo diện tích thực tế (cm², %, pixel), áp dụng hệ số phân khúc dòng xe và tính chiết khấu combo sửa chữa.
-          </p>
+          
         </div>
 
         {stage === "upload" && (
@@ -644,9 +642,7 @@ export default function DamageUpload() {
                   ? `AI đang phân tích song song ${previews.length} ảnh & tổng hợp báo giá...`
                   : "AI đang đo diện tích phân đoạn (cm²) & tính giá theo dòng xe..."}
               </h3>
-              <p className="text-sm text-ink-light">
-                Đang giải mã ONNX mask prototype, quy đổi diện tích cm² và áp dụng hệ số phân khúc xe (~1-3 giây)
-              </p>
+              
             </div>
           </Card>
         )}

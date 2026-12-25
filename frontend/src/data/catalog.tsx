@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Catalog dùng chung cho toàn bộ web: dịch vụ + phụ tùng.
  *
  * Nguồn dữ liệu chính là API thật:
@@ -30,6 +30,7 @@ import type {
   ServiceResponse,
 } from "../api/types";
 import { GARAGE, serviceImageFor, partImageFor } from "../config/garage";
+import { fetchAllPages } from "../utils/pagination";
 import { mockParts, mockServices } from "./mock";
 import {
   makeSlug,
@@ -40,16 +41,15 @@ import {
 
 export type { CatalogPart, CatalogService };
 export { displayDescription };
-
 export interface CatalogState {
   services: CatalogService[];
   parts: CatalogPart[];
   serviceCategories: CategoryResponse[];
   partCategories: CategoryResponse[];
   loading: boolean;
-  error: string | null;
   /** true khi rơi về dữ liệu mẫu vì API lỗi. */
   usingFallback: boolean;
+  error: string | null;
   reload: () => void;
 }
 
@@ -185,10 +185,32 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const [svcRes, partRes, svcCatRes, partCatRes] = await Promise.all([
-          inventoryApi.listServices({ isActive: true, size: 100 }),
-          inventoryApi.listParts({ isActive: true, size: 100 }),
-          inventoryApi.listServiceCategories({ size: 100 }),
-          inventoryApi.listPartCategories({ size: 100 }),
+          fetchAllPages((page) =>
+            inventoryApi.listServices({
+              isActive: true,
+              size: 100,
+              page,
+            }),
+          ),
+          fetchAllPages((page) =>
+            inventoryApi.listParts({
+              isActive: true,
+              size: 100,
+              page,
+            }),
+          ),
+          fetchAllPages((page) =>
+            inventoryApi.listServiceCategories({
+              size: 100,
+              page,
+            }),
+          ),
+          fetchAllPages((page) =>
+            inventoryApi.listPartCategories({
+              size: 100,
+              page,
+            }),
+          ),
         ]);
         if (cancelled) return;
 
